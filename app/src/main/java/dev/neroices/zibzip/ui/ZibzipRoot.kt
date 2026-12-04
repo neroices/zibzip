@@ -318,8 +318,8 @@ fun ZibzipRoot() {
                             .align(Alignment.BottomCenter)
                             .navigationBarsPadding()
                             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
-                            .padding(horizontal = 16.dp, vertical = 12.dp)
-                            .widthIn(max = 500.dp)
+                            .padding(horizontal = 20.dp, vertical = 12.dp)
+                            .widthIn(max = 420.dp)
                             .onSizeChanged { floatingChromeHeightPx = it.height },
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp),
@@ -333,7 +333,9 @@ fun ZibzipRoot() {
                         )
                         dev.neroices.zibzip.ui.audio.AudioMiniPlayer(
                             controller = app.audioPlayer,
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .widthIn(max = 352.dp)
+                                .fillMaxWidth(),
                         )
                         if (viewer == null && tab == Tab.Files && clipboard != null) {
                             PasteBar(
@@ -365,7 +367,9 @@ fun ZibzipRoot() {
                                     if (next != tab) libraryVm.onTabExit()
                                     tab = next
                                 },
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier
+                                    .widthIn(max = 352.dp)
+                                    .fillMaxWidth(),
                             )
                         }
                     }
