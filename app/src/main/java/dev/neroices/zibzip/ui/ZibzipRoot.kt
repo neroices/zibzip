@@ -54,6 +54,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 import dev.neroices.zibzip.data.CrashReportManager
 import dev.neroices.zibzip.data.OpResult
 import dev.neroices.zibzip.domain.OpState
@@ -63,8 +65,10 @@ import dev.neroices.zibzip.ui.archive.ArchivesScreen
 import dev.neroices.zibzip.ui.archive.ArchivesViewModel
 import dev.neroices.zibzip.ui.archive.ViewerDialog
 import dev.neroices.zibzip.ui.components.ArchiveSelectionBar
+import dev.neroices.zibzip.ui.components.BlurConfig
 import dev.neroices.zibzip.ui.components.CrashReportDialog
 import dev.neroices.zibzip.ui.components.FloatingNavBar
+import dev.neroices.zibzip.ui.components.LocalBlur
 import dev.neroices.zibzip.ui.components.OperationCard
 import dev.neroices.zibzip.ui.components.OperationsContainer
 import dev.neroices.zibzip.ui.components.PasteBar
@@ -239,84 +243,97 @@ fun ZibzipRoot() {
         }
 
         val clipboard = clipboardState
+        val hazeState = rememberHazeState()
 
         CompositionLocalProvider(
             dev.neroices.zibzip.ui.files.LocalFloatingBarClearance provides bottomClearance,
+            LocalBlur provides BlurConfig(
+                enabled = settings.blur,
+                hazeState = hazeState,
+            ),
         ) {
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
-            ) {
-                when (tab) {
-                    Tab.Files -> FilesScreen(
-                        vm = filesVm,
-                        onOpenArchive = archivesVm::openArchive,
-                        showFab = clipboard == null,
-                        hasActiveOperations = runningTasks.isNotEmpty(),
-                        onOpenImage = { imgs, idx -> imageViewerArgs = ImageViewerArgs(imgs, idx) },
-                        onOpenVideo = { path -> videoPlayerArgs = VideoPlayerArgs(path) },
-                        onOpenText = { path, isReadOnly -> textEditorArgs = TextEditorArgs(path, isReadOnly) },
-                        onOpenPdf = { path -> pdfViewerArgs = PdfViewerArgs(path) },
-                    )
+            Box(Modifier.fillMaxSize()) {
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .hazeSource(hazeState)
+                        .background(MaterialTheme.colorScheme.surface)
+                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
+                ) {
+                    when (tab) {
+                        Tab.Files -> FilesScreen(
+                            vm = filesVm,
+                            onOpenArchive = archivesVm::openArchive,
+                            showFab = clipboard == null,
+                            hasActiveOperations = runningTasks.isNotEmpty(),
+                            onOpenImage = { imgs, idx -> imageViewerArgs = ImageViewerArgs(imgs, idx) },
+                            onOpenVideo = { path -> videoPlayerArgs = VideoPlayerArgs(path) },
+                            onOpenText = { path, isReadOnly -> textEditorArgs = TextEditorArgs(path, isReadOnly) },
+                            onOpenPdf = { path -> pdfViewerArgs = PdfViewerArgs(path) },
+                        )
 
-                    Tab.Archives -> ArchivesScreen(archivesVm)
-                    Tab.Settings -> SettingsScreen(settings, onUpdate = { transform -> app.settings.update(transform) })
-                }
-                if (viewer != null) {
-                    ArchiveViewerScreen(
-                        vm = archivesVm,
-                        state = viewer,
-                        onOpenImage = { path -> imageViewerArgs = ImageViewerArgs(listOf(path), 0) },
-                        onOpenVideo = { path -> videoPlayerArgs = VideoPlayerArgs(path) },
-                        onOpenText = { path -> textEditorArgs = TextEditorArgs(path, isReadOnly = true) },
-                        onOpenPdf = { path -> pdfViewerArgs = PdfViewerArgs(path) },
-                    )
-                }
-            }
-        }
-
-        if (imageViewerArgs == null && videoPlayerArgs == null && textEditorArgs == null && pdfViewerArgs == null) {
-            Column(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .navigationBarsPadding()
-                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
-                    .padding(horizontal = 16.dp, vertical = 12.dp)
-                    .widthIn(max = 500.dp)
-                    .onSizeChanged { floatingChromeHeightPx = it.height },
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp),
-            ) {
-                SnackbarHost(snackbar)
-                OperationsContainer(
-                    tasks = runningTasks,
-                    onCancelTask = { id -> app.runner.cancel(id) },
-                    onCancelAll = app.runner::cancelAll,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                dev.neroices.zibzip.ui.audio.AudioMiniPlayer(
-                    controller = app.audioPlayer,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                if (viewer == null && tab == Tab.Files && clipboard != null) {
-                    PasteBar(
-                        count = clipboard.paths.size,
-                        cut = clipboard.cut,
-                        onPaste = filesVm::paste,
-                        onCancel = filesVm::cancelClipboard,
-                    )
-                }
-                when {
-                    viewer != null -> if (viewer.selection.isNotEmpty()) {
-                        ArchiveSelectionBar(
-                            onExtract = { archivesVm.showDialog(ViewerDialog.Extract(selectionOnly = true)) },
-                            onClear = archivesVm::clearSelection,
+                        Tab.Archives -> ArchivesScreen(archivesVm)
+                        Tab.Settings -> SettingsScreen(settings, onUpdate = { transform -> app.settings.update(transform) })
+                    }
+                    if (viewer != null) {
+                        ArchiveViewerScreen(
+                            vm = archivesVm,
+                            state = viewer,
+                            onOpenImage = { path -> imageViewerArgs = ImageViewerArgs(listOf(path), 0) },
+                            onOpenVideo = { path -> videoPlayerArgs = VideoPlayerArgs(path) },
+                            onOpenText = { path -> textEditorArgs = TextEditorArgs(path, isReadOnly = true) },
+                            onOpenPdf = { path -> pdfViewerArgs = PdfViewerArgs(path) },
                         )
                     }
+                }
 
-                    tab == Tab.Files && filesUi.selection.isNotEmpty() -> FilesSelectionBar(filesVm)
-                    else -> FloatingNavBar(selected = tab, onSelect = { tab = it })
+                if (imageViewerArgs == null && videoPlayerArgs == null && textEditorArgs == null && pdfViewerArgs == null) {
+                    Column(
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .navigationBarsPadding()
+                            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+                            .padding(horizontal = 16.dp, vertical = 12.dp)
+                            .widthIn(max = 500.dp)
+                            .onSizeChanged { floatingChromeHeightPx = it.height },
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp),
+                    ) {
+                        SnackbarHost(snackbar)
+                        OperationsContainer(
+                            tasks = runningTasks,
+                            onCancelTask = { id -> app.runner.cancel(id) },
+                            onCancelAll = app.runner::cancelAll,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        dev.neroices.zibzip.ui.audio.AudioMiniPlayer(
+                            controller = app.audioPlayer,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        if (viewer == null && tab == Tab.Files && clipboard != null) {
+                            PasteBar(
+                                count = clipboard.paths.size,
+                                cut = clipboard.cut,
+                                onPaste = filesVm::paste,
+                                onCancel = filesVm::cancelClipboard,
+                            )
+                        }
+                        when {
+                            viewer != null -> if (viewer.selection.isNotEmpty()) {
+                                ArchiveSelectionBar(
+                                    onExtract = { archivesVm.showDialog(ViewerDialog.Extract(selectionOnly = true)) },
+                                    onClear = archivesVm::clearSelection,
+                                )
+                            }
+
+                            tab == Tab.Files && filesUi.selection.isNotEmpty() -> FilesSelectionBar(filesVm)
+                            else -> FloatingNavBar(
+                                selected = tab,
+                                onSelect = { tab = it },
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                    }
                 }
             }
         }
