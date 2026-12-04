@@ -92,30 +92,20 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import dev.neroices.zibzip.ui.installApk
 import dev.neroices.zibzip.data.AppSettings
-import dev.neroices.zibzip.domain.ArchiveFormat
 import dev.neroices.zibzip.domain.FileItem
 import dev.neroices.zibzip.domain.FileKind
-import dev.neroices.zibzip.domain.FileTypes
 import dev.neroices.zibzip.domain.SortField
 import dev.neroices.zibzip.domain.StorageVolumeInfo
 import dev.neroices.zibzip.domain.formatSize
 import dev.neroices.zibzip.domain.itemsLabel
 import dev.neroices.zibzip.ui.components.mouseDragScroll
 import dev.neroices.zibzip.zibzipApp
-import dev.neroices.zibzip.ui.archive.CompressDialog
-import dev.neroices.zibzip.ui.components.ConfirmDialog
 import dev.neroices.zibzip.ui.components.EmptyState
-import dev.neroices.zibzip.ui.archive.ExtractDialog
 import dev.neroices.zibzip.ui.components.FileRow
 import dev.neroices.zibzip.ui.components.LoadingState
-import dev.neroices.zibzip.ui.components.NameDialog
 import dev.neroices.zibzip.ui.components.NewItemFab
-import dev.neroices.zibzip.ui.components.SelectionBar
 import dev.neroices.zibzip.ui.components.formatDate
-import dev.neroices.zibzip.ui.openFile
-import dev.neroices.zibzip.ui.shareFiles
 
 /** Space kept free at the bottom of lists so the floating bars never cover the last rows. */
 val FloatingBarClearance = 150.dp
@@ -194,30 +184,20 @@ fun FilesScreen(
                             canNavigateUp = vm.canNavigateUp(),
                             onNavigateUp = { vm.navigateUp() },
                             onClick = { item ->
-                                when {
-                                    ui.selection.isNotEmpty() -> vm.toggleSelection(item.path)
-                                    item.isDirectory -> vm.open(item.path)
-                                    item.kind == FileKind.Apk || item.name.endsWith(".apk", ignoreCase = true) -> context.installApk(item.path)
-                                    item.kind == FileKind.Archive -> onOpenArchive(item.path)
-                                    item.name.endsWith(".pdf", ignoreCase = true) -> onOpenPdf(item.path)
-                                    item.kind == FileKind.Image -> {
-                                        val imagePaths = items.filter { it.kind == FileKind.Image && !it.isDirectory }.map { it.path }
-                                        val initialIndex = imagePaths.indexOf(item.path).coerceAtLeast(0)
-                                        onOpenImage(imagePaths, initialIndex)
-                                    }
-                                    item.kind == FileKind.Video || FileTypes.isVideoFile(item.name) -> {
-                                        onOpenVideo(item.path)
-                                    }
-                                    item.kind == FileKind.Audio || FileTypes.isAudioFile(item.name) -> {
-                                        val audioPaths = items
-                                            .filter { !it.isDirectory && (it.kind == FileKind.Audio || FileTypes.isAudioFile(it.name)) }
-                                            .map { it.path }
-                                        context.zibzipApp.audioPlayer.playFile(item.path, audioPaths)
-                                    }
-                                    item.kind == FileKind.Code || FileTypes.isTextFile(item.name) || FileTypes.isTextFile(java.io.File(item.path)) -> {
-                                        onOpenText(item.path, false)
-                                    }
-                                    else -> context.openFile(item.path)
+                                if (ui.selection.isNotEmpty()) {
+                                    vm.toggleSelection(item.path)
+                                } else {
+                                    openFileItem(
+                                        context = context,
+                                        item = item,
+                                        items = items,
+                                        onOpenArchive = onOpenArchive,
+                                        onOpenImage = onOpenImage,
+                                        onOpenVideo = onOpenVideo,
+                                        onOpenText = onOpenText,
+                                        onOpenPdf = onOpenPdf,
+                                        onOpenFolder = vm::open,
+                                    )
                                 }
                             },
                             onLongClick = { item -> vm.toggleSelection(item.path) },

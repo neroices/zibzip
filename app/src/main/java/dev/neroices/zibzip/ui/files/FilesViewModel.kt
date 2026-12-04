@@ -447,16 +447,7 @@ class FilesViewModel(application: Application) : AndroidViewModel(application) {
         updateSettings { it.copy(keepScreenOn = keepScreenOn) }
         val file = File(archive.path)
         val parent = file.parentFile ?: return
-        val format = ArchiveFormat.detect(file.name)
-        val defaultFolderName = (format?.stripSuffix(file.name) ?: file.nameWithoutExtension).ifBlank { "Extracted" }
-        val dest = when (target) {
-            ExtractTarget.SameFolder -> parent
-            ExtractTarget.NamedFolder -> File(parent, defaultFolderName)
-            is ExtractTarget.CustomFolder -> {
-                val base = File(target.path)
-                if (target.createSubfolder) File(base, defaultFolderName) else base
-            }
-        }
+        val dest = extractDestination(file, parent, target)
         val started = startOp("Extracting ${file.name}", keepScreenOn = keepScreenOn) { p ->
             val n = app.archives.extract(
                 archive = file, destDir = dest, password = password?.takeIf { it.isNotEmpty() },
@@ -474,9 +465,6 @@ class FilesViewModel(application: Application) : AndroidViewModel(application) {
     fun updateSettings(transform: (AppSettings) -> AppSettings) = app.settings.update(transform)
 
     /** Name suggested in the Compress dialog. */
-    fun suggestedArchiveName(items: List<FileItem>): String = when {
-        items.size == 1 && items[0].isDirectory -> items[0].name
-        items.size == 1 -> items[0].name.substringBeforeLast('.', items[0].name)
-        else -> currentDir()?.name?.ifBlank { null } ?: "Archive"
-    }
+    fun suggestedArchiveName(items: List<FileItem>): String =
+        suggestedArchiveName(items, currentDir()?.name)
 }

@@ -33,8 +33,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.neroices.zibzip.ZibzipApp
 import dev.neroices.zibzip.data.AppSettings
 import dev.neroices.zibzip.domain.ArchiveFormat
+import dev.neroices.zibzip.domain.ConflictPolicy
+import dev.neroices.zibzip.domain.FileItem
 import dev.neroices.zibzip.domain.FileKind
 import dev.neroices.zibzip.domain.StorageVolumeInfo
 import dev.neroices.zibzip.domain.formatSize
@@ -163,56 +166,110 @@ private fun VolumeCard(volume: StorageVolumeInfo, onClick: () -> Unit) {
 fun FilesSelectionBar(vm: FilesViewModel, modifier: Modifier = Modifier) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     val items by vm.items.collectAsStateWithLifecycle()
-    val context = LocalContext.current
     val selected by remember(ui.selection, items) {
         derivedStateOf { items.filter { it.path in ui.selection } }
     }
+    ItemsSelectionBar(
+        selected = selected,
+        onCopy = { vm.copySelection(cut = false) },
+        onCut = { vm.copySelection(cut = true) },
+        onShowDialog = vm::showDialog,
+        modifier = modifier,
+    )
+}
+
+@Composable
+internal fun ItemsSelectionBar(
+    selected: List<FileItem>,
+    onCopy: () -> Unit,
+    onCut: () -> Unit,
+    onShowDialog: (FileDialog) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
     val single = selected.singleOrNull()
 
     SelectionBar(
         single = single != null,
         singleIsArchive = single != null && single.kind == FileKind.Archive,
-        onCopy = { vm.copySelection(cut = false) },
-        onCut = { vm.copySelection(cut = true) },
-        onDelete = { vm.showDialog(FileDialog.Delete(selected)) },
-        onCompress = { vm.showDialog(FileDialog.Compress(selected)) },
+        onCopy = onCopy,
+        onCut = onCut,
+        onDelete = { onShowDialog(FileDialog.Delete(selected)) },
+        onCompress = { onShowDialog(FileDialog.Compress(selected)) },
         onShare = {
             val files = selected.filter { !it.isDirectory }
             if (files.isEmpty()) context.zibzipApp.toast("Folders can't be shared. Compress them first.")
             else context.shareFiles(files.map { it.path })
         },
-        onRename = { single?.let { vm.showDialog(FileDialog.Rename(it)) } },
-        onDetails = { vm.showDialog(FileDialog.Details(selected)) },
-        onExtract = { single?.let { vm.showDialog(FileDialog.Extract(it)) } },
+        onRename = { single?.let { onShowDialog(FileDialog.Rename(it)) } },
+        onDetails = { onShowDialog(FileDialog.Details(selected)) },
+        onExtract = { single?.let { onShowDialog(FileDialog.Extract(it)) } },
         modifier = modifier,
     )
 }
 
 @Composable
 internal fun FilesDialogs(vm: FilesViewModel, dialog: FileDialog?, settings: AppSettings) {
+    val app = LocalContext.current.zibzipApp
+    FileDialogsHost(
+        app = app,
+        dialog = dialog,
+        settings = settings,
+        suggestedArchiveName = vm::suggestedArchiveName,
+        onDismiss = vm::dismissDialog,
+        onCreateFolder = vm::createFolder,
+        onCreateFile = vm::createFile,
+        onRename = vm::rename,
+        onDelete = vm::delete,
+        onCompress = vm::compress,
+        onExtract = vm::extract,
+        trashSheet = {
+            TrashBottomSheet(
+                vm = vm,
+                onDismiss = vm::dismissDialog,
+            )
+        },
+    )
+}
+
+@Composable
+internal fun FileDialogsHost(
+    app: ZibzipApp,
+    dialog: FileDialog?,
+    settings: AppSettings,
+    suggestedArchiveName: (List<FileItem>) -> String,
+    onDismiss: () -> Unit,
+    onRename: (FileItem, String) -> Unit,
+    onDelete: (List<FileItem>) -> Unit,
+    onCompress: (List<FileItem>, String, ArchiveFormat, Int, String?, Boolean) -> Unit,
+    onExtract: (FileItem, ExtractTarget, ConflictPolicy, String?, Boolean) -> Unit,
+    onCreateFolder: (String) -> Unit = {},
+    onCreateFile: (String) -> Unit = {},
+    trashSheet: @Composable () -> Unit = {},
+) {
     when (dialog) {
         null -> Unit
-        FileDialog.NewFolder -> NameDialog("New folder", "", "Create", vm::dismissDialog, vm::createFolder)
-        FileDialog.NewFile -> NameDialog("New file", "", "Create", vm::dismissDialog, vm::createFile)
+        FileDialog.NewFolder -> NameDialog("New folder", "", "Create", onDismiss, onCreateFolder)
+        FileDialog.NewFile -> NameDialog("New file", "", "Create", onDismiss, onCreateFile)
         is FileDialog.Rename -> NameDialog(
             title = "Rename",
             initial = dialog.item.name,
             confirmLabel = "Rename",
-            onDismiss = vm::dismissDialog,
-            onConfirm = { vm.rename(dialog.item, it) },
+            onDismiss = onDismiss,
+            onConfirm = { onRename(dialog.item, it) },
             selectStem = !dialog.item.isDirectory,
         )
 
         is FileDialog.Delete -> {
-            val useTrash = settings.useTrash && !dialog.items.any { vm.isInsideTrash(File(it.path)) }
+            val useTrash = settings.useTrash && !dialog.items.any { app.trash.isInsideTrash(File(it.path)) }
             val totalBytes = dialog.items.sumOf { it.size }
             ConfirmDialog(
                 title = if (useTrash) "Move ${itemsLabel(dialog.items.size)} to Trash?" else "Delete ${itemsLabel(dialog.items.size)}?",
                 subtitle = "${formatSize(totalBytes)} in total",
                 message = if (useTrash) "You can restore them from Trash." else "This can't be undone.",
                 confirmLabel = if (useTrash) "Move to Trash" else "Delete",
-                onDismiss = vm::dismissDialog,
-                onConfirm = { vm.delete(dialog.items) },
+                onDismiss = onDismiss,
+                onConfirm = { onDelete(dialog.items) },
                 items = dialog.items,
                 isTrash = useTrash,
             )
@@ -220,17 +277,18 @@ internal fun FilesDialogs(vm: FilesViewModel, dialog: FileDialog?, settings: App
 
         is FileDialog.Details -> DetailsBottomSheet(
             items = dialog.items,
-            folderStats = vm::folderStats,
-            onDismiss = vm::dismissDialog,
-            calculateSha256 = vm::calculateSha256,
+            folderStats = { path -> app.fileOps.folderStats(File(path)) },
+            onDismiss = onDismiss,
+            calculateSha256 = { path -> app.fileOps.sha256(File(path)) },
         )
+
         is FileDialog.Compress -> CompressDialog(
             items = dialog.items,
-            suggestedName = vm.suggestedArchiveName(dialog.items),
+            suggestedName = suggestedArchiveName(dialog.items),
             initialKeepScreenOn = settings.keepScreenOn,
-            onDismiss = vm::dismissDialog,
+            onDismiss = onDismiss,
             onConfirm = { name, format, level, password, keepScreenOn ->
-                vm.compress(dialog.items, name, format, level, password, keepScreenOn)
+                onCompress(dialog.items, name, format, level, password, keepScreenOn)
             },
         )
 
@@ -240,15 +298,12 @@ internal fun FilesDialogs(vm: FilesViewModel, dialog: FileDialog?, settings: App
             selectionOnly = false,
             initialPath = File(dialog.archive.path).parent,
             initialKeepScreenOn = settings.keepScreenOn,
-            onDismiss = vm::dismissDialog,
+            onDismiss = onDismiss,
             onConfirm = { target, conflict, password, keepScreenOn ->
-                vm.extract(dialog.archive, target, conflict, password, keepScreenOn)
+                onExtract(dialog.archive, target, conflict, password, keepScreenOn)
             },
         )
 
-        FileDialog.Trash -> TrashBottomSheet(
-            vm = vm,
-            onDismiss = vm::dismissDialog,
-        )
+        FileDialog.Trash -> trashSheet()
     }
 }

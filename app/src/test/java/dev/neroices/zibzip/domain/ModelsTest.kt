@@ -185,4 +185,26 @@ class ModelsTest {
             tempDir.deleteRecursively()
         }
     }
+
+    @Test
+    fun fileCategory_classifiesAllSupportedKinds() {
+        fun file(name: String, dir: Boolean = false) = FileItem("/$name", name, dir, 10, 0, false)
+
+        assertEquals(FileCategory.Archives, FileTypes.categoryOf(file("backup.tar.zst")))
+        assertEquals(FileCategory.Archives, FileTypes.categoryOf(file("data.zip")))
+        assertEquals(FileCategory.Apps, FileTypes.categoryOf(file("app.apk")))
+        assertEquals(FileCategory.Apps, FileTypes.categoryOf(file("bundle.xapk")))
+        assertEquals(FileCategory.Apps, FileTypes.categoryOf(file("split.apks")))
+        assertEquals(FileCategory.Images, FileTypes.categoryOf(file("photo.heic")))
+        assertEquals(FileCategory.Videos, FileTypes.categoryOf(file("clip.mkv")))
+        assertEquals(FileCategory.Audio, FileTypes.categoryOf(file("track.flac")))
+        assertEquals(FileCategory.Documents, FileTypes.categoryOf(file("report.pdf")))
+        assertEquals(FileCategory.Documents, FileTypes.categoryOf(file("spec.docx")))
+        assertEquals(FileCategory.Documents, FileTypes.categoryOf(file("deck.pptx")))
+        assertEquals(FileCategory.Documents, FileTypes.categoryOf(file("budget.xlsx")))
+
+        assertNull(FileTypes.categoryOf(file("Documents", dir = true)))
+        assertNull(FileTypes.categoryOf(file("Main.kt")))
+        assertNull(FileTypes.categoryOf(file("README")))
+    }
 }

@@ -61,8 +61,11 @@ import dev.neroices.zibzip.data.OpResult
 import dev.neroices.zibzip.domain.OpState
 import dev.neroices.zibzip.zibzipApp
 import dev.neroices.zibzip.ui.archive.ArchiveViewerScreen
-import dev.neroices.zibzip.ui.archive.ArchivesScreen
 import dev.neroices.zibzip.ui.archive.ArchivesViewModel
+import dev.neroices.zibzip.ui.library.CategoriesScreen
+import dev.neroices.zibzip.ui.library.LibrarySelectionBar
+import dev.neroices.zibzip.ui.library.LibraryViewModel
+import dev.neroices.zibzip.ui.library.RecentsScreen
 import dev.neroices.zibzip.ui.archive.ViewerDialog
 import dev.neroices.zibzip.ui.components.ArchiveSelectionBar
 import dev.neroices.zibzip.ui.components.BlurConfig
@@ -97,9 +100,11 @@ fun ZibzipRoot() {
     val app = context.zibzipApp
     val filesVm: FilesViewModel = viewModel()
     val archivesVm: ArchivesViewModel = viewModel()
+    val libraryVm: LibraryViewModel = viewModel()
 
     val filesUi by filesVm.ui.collectAsStateWithLifecycle()
     val viewerState by archivesVm.viewer.collectAsStateWithLifecycle()
+    val libraryUi by libraryVm.ui.collectAsStateWithLifecycle()
     val runningTasks by app.runner.tasks.collectAsStateWithLifecycle()
     val clipboardState by filesVm.clipboard.collectAsStateWithLifecycle()
     val settings by app.settings.settings.collectAsStateWithLifecycle()
@@ -210,6 +215,7 @@ fun ZibzipRoot() {
             textEditorArgs != null -> textEditorArgs = null
             imageViewerArgs != null -> imageViewerArgs = null
             viewer != null -> archivesVm.back()
+            (tab == Tab.Categories || tab == Tab.Recents) && libraryVm.handleBack() -> Unit
             tab != Tab.Files -> tab = Tab.Files
             filesUi.selection.isNotEmpty() -> filesVm.clearSelection()
             filesUi.searchOpen -> filesVm.closeSearch()
@@ -272,7 +278,26 @@ fun ZibzipRoot() {
                             onOpenPdf = { path -> pdfViewerArgs = PdfViewerArgs(path) },
                         )
 
-                        Tab.Archives -> ArchivesScreen(archivesVm)
+                        Tab.Categories -> CategoriesScreen(
+                            vm = libraryVm,
+                            settings = settings,
+                            onOpenArchive = archivesVm::openArchive,
+                            onOpenImage = { imgs, idx -> imageViewerArgs = ImageViewerArgs(imgs, idx) },
+                            onOpenVideo = { path -> videoPlayerArgs = VideoPlayerArgs(path) },
+                            onOpenText = { path, isReadOnly -> textEditorArgs = TextEditorArgs(path, isReadOnly) },
+                            onOpenPdf = { path -> pdfViewerArgs = PdfViewerArgs(path) },
+                        )
+
+                        Tab.Recents -> RecentsScreen(
+                            vm = libraryVm,
+                            settings = settings,
+                            onOpenArchive = archivesVm::openArchive,
+                            onOpenImage = { imgs, idx -> imageViewerArgs = ImageViewerArgs(imgs, idx) },
+                            onOpenVideo = { path -> videoPlayerArgs = VideoPlayerArgs(path) },
+                            onOpenText = { path, isReadOnly -> textEditorArgs = TextEditorArgs(path, isReadOnly) },
+                            onOpenPdf = { path -> pdfViewerArgs = PdfViewerArgs(path) },
+                        )
+
                         Tab.Settings -> SettingsScreen(settings, onUpdate = { transform -> app.settings.update(transform) })
                     }
                     if (viewer != null) {
@@ -327,9 +352,19 @@ fun ZibzipRoot() {
                             }
 
                             tab == Tab.Files && filesUi.selection.isNotEmpty() -> FilesSelectionBar(filesVm)
+                            (tab == Tab.Categories || tab == Tab.Recents) && libraryUi.selection.isNotEmpty() -> {
+                                LibrarySelectionBar(
+                                    vm = libraryVm,
+                                    isCategoriesTab = tab == Tab.Categories,
+                                )
+                            }
+
                             else -> FloatingNavBar(
                                 selected = tab,
-                                onSelect = { tab = it },
+                                onSelect = { next ->
+                                    if (next != tab) libraryVm.onTabExit()
+                                    tab = next
+                                },
                                 modifier = Modifier.fillMaxWidth(),
                             )
                         }
