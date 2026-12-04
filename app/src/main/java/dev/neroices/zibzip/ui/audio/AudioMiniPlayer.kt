@@ -65,7 +65,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -74,6 +73,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
@@ -85,6 +85,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.neroices.zibzip.audio.AudioPlaybackState
 import dev.neroices.zibzip.audio.AudioPlayerController
+import dev.neroices.zibzip.ui.components.FloatingBlurSurface
+import dev.neroices.zibzip.ui.components.LocalBlur
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -148,8 +150,16 @@ private fun AudioMiniPlayerContent(
 
     var isScrubbing by remember(state.sessionId) { mutableStateOf(false) }
     var scrubPosMs by remember(state.sessionId) { mutableIntStateOf(0) }
+    val blur = LocalBlur.current
+    val isDark = colorScheme.surface.luminance() < 0.5f
+    val controlContainerColor = if (blur.enabled) {
+        colorScheme.onSurface.copy(alpha = if (isDark) 0.13f else 0.09f)
+    } else {
+        colorScheme.surfaceContainerHighest
+    }
 
-    Surface(
+    FloatingBlurSurface(
+        shape = RoundedCornerShape(24.dp),
         modifier = Modifier
             .fillMaxWidth()
             .offset { IntOffset(0, offsetY.value.roundToInt()) }
@@ -158,8 +168,6 @@ private fun AudioMiniPlayerContent(
                     (1f - (offsetY.value / dismissTargetPx)).coerceIn(0f, 1f)
                 } else 1f
             }
-            .shadow(12.dp, RoundedCornerShape(22.dp))
-            .border(1.dp, colorScheme.outlineVariant.copy(alpha = 0.35f), RoundedCornerShape(22.dp))
             .pointerInput(state.sessionId) {
                 detectVerticalDragGestures(
                     onVerticalDrag = { change, dragAmount ->
@@ -209,9 +217,8 @@ private fun AudioMiniPlayerContent(
                     },
                 )
             },
-        shape = RoundedCornerShape(22.dp),
-        color = colorScheme.surfaceContainerHigh,
         tonalElevation = 6.dp,
+        shadowElevation = 8.dp,
     ) {
         val activeColor = state.track.albumAccentColor?.let { Color(it) } ?: colorScheme.primary
         val lyrics = state.track.lyrics
@@ -251,19 +258,7 @@ private fun AudioMiniPlayerContent(
             }
         }
 
-        val idleTransition = rememberInfiniteTransition(label = "idle_lyrics")
-        val idleAnimatedAlpha by idleTransition.animateFloat(
-            initialValue = 0.45f,
-            targetValue = 0.95f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 1200, easing = FastOutSlowInEasing),
-                repeatMode = RepeatMode.Reverse,
-            ),
-            label = "idle_alpha",
-        )
-        val idleAlpha = if (state.isPlaying) idleAnimatedAlpha else 0.6f
-
-        val thumbSize = if (hasLyrics) 52.dp else 46.dp
+        val thumbSize = if (hasLyrics) 52.dp else 48.dp
         val thumbIconSize = if (hasLyrics) 28.dp else 24.dp
 
         Column(modifier = Modifier.fillMaxWidth()) {
@@ -277,8 +272,8 @@ private fun AudioMiniPlayerContent(
                 Box(
                     modifier = Modifier
                         .size(thumbSize)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(colorScheme.surfaceContainerHighest),
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(controlContainerColor),
                     contentAlignment = Alignment.Center,
                 ) {
                     if (state.track.albumArt != null) {
@@ -307,8 +302,7 @@ private fun AudioMiniPlayerContent(
                     val displayTitle = state.track.title ?: state.track.name
                     Text(
                         text = displayTitle,
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Bold,
+                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
                         maxLines = 1,
                         overflow = TextOverflow.Clip,
                         color = colorScheme.onSurface,
@@ -321,14 +315,14 @@ private fun AudioMiniPlayerContent(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(top = 2.dp)
-                            .height(18.dp),
+                            .height(20.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         val displaySubtitle = state.track.artist?.takeIf { it.isNotBlank() } ?: "Unknown artist"
                         Text(
                             text = displaySubtitle,
-                            style = MaterialTheme.typography.labelSmall,
+                            style = MaterialTheme.typography.bodySmall,
                             color = colorScheme.onSurfaceVariant,
                             maxLines = 1,
                             overflow = TextOverflow.Clip,
@@ -360,13 +354,13 @@ private fun AudioMiniPlayerContent(
                                 Text(
                                     text = formattedTime,
                                     color = Color.White,
-                                    fontSize = 10.sp,
-                                    lineHeight = 12.sp,
-                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 12.sp,
+                                    lineHeight = 14.sp,
+                                    fontWeight = FontWeight.Medium,
                                     fontFamily = FontFamily.Monospace,
                                     maxLines = 1,
                                     softWrap = false,
-                                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp),
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                                 )
                             }
                         }
@@ -406,7 +400,6 @@ private fun AudioMiniPlayerContent(
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                        modifier = Modifier.graphicsLayer { alpha = idleAlpha },
                                     ) {
                                         Icon(
                                             imageVector = Icons.Rounded.MusicNote,
@@ -416,9 +409,8 @@ private fun AudioMiniPlayerContent(
                                         )
                                         Text(
                                             text = "•••",
-                                            style = MaterialTheme.typography.labelSmall.copy(
-                                                fontWeight = FontWeight.Bold,
-                                                fontSize = 11.sp,
+                                            style = MaterialTheme.typography.bodySmall.copy(
+                                                fontWeight = FontWeight.Medium,
                                                 letterSpacing = 1.5.sp,
                                             ),
                                             color = colorScheme.onSurfaceVariant,
@@ -427,9 +419,8 @@ private fun AudioMiniPlayerContent(
                                 } else {
                                     Text(
                                         text = displayState.text,
-                                        style = MaterialTheme.typography.labelSmall.copy(
-                                            fontWeight = FontWeight.SemiBold,
-                                            fontSize = 11.sp,
+                                        style = MaterialTheme.typography.bodySmall.copy(
+                                            fontWeight = FontWeight.Medium,
                                         ),
                                         color = colorScheme.onSurface,
                                         maxLines = 1,
@@ -467,7 +458,7 @@ private fun AudioMiniPlayerContent(
                         modifier = Modifier
                             .size(44.dp)
                             .clip(CircleShape)
-                            .background(colorScheme.surfaceContainerHighest)
+                            .background(controlContainerColor)
                             .clickable(onClick = controller::togglePlayPause),
                         contentAlignment = Alignment.Center,
                     ) {
@@ -531,17 +522,14 @@ private fun AudioMiniPlayerContent(
                 Text(
                     text = currentTimestamp,
                     style = MaterialTheme.typography.labelSmall.copy(
-                        fontSize = 10.sp,
-                        fontWeight = if (isScrubbing) FontWeight.Bold else FontWeight.Normal,
+                        fontWeight = if (isScrubbing) FontWeight.Medium else FontWeight.Normal,
                     ),
                     color = if (isScrubbing) colorScheme.primary else colorScheme.onSurfaceVariant,
                 )
 
                 Text(
                     text = durationTimestamp,
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontSize = 10.sp,
-                    ),
+                    style = MaterialTheme.typography.labelSmall,
                     color = colorScheme.onSurfaceVariant,
                 )
             }
