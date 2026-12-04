@@ -1,26 +1,36 @@
 package dev.neroices.zibzip.ui.components
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.NoteAdd
+import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.Inventory2
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Archive
 import androidx.compose.material.icons.rounded.Close
@@ -31,10 +41,9 @@ import androidx.compose.material.icons.rounded.CreateNewFolder
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.DriveFileRenameOutline
 import androidx.compose.material.icons.rounded.Folder
-import androidx.compose.material.icons.rounded.FolderZip
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Inventory2
 import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material.icons.automirrored.rounded.NoteAdd
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Unarchive
@@ -45,11 +54,14 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -57,80 +69,200 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import dev.chrisbanes.haze.HazeInput
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.blur.HazeBlurStyle
+import dev.chrisbanes.haze.blur.HazeColorEffect
+import dev.chrisbanes.haze.blur.hazeBlur
 import dev.neroices.zibzip.domain.OpState
 import dev.neroices.zibzip.domain.formatSize
 
-enum class Tab(val label: String, val icon: ImageVector) {
-    Files("Files", Icons.Rounded.Folder),
-    Archives("Archives", Icons.Rounded.FolderZip),
-    Settings("Settings", Icons.Rounded.Settings),
+enum class Tab(
+    val label: String,
+    val icon: ImageVector,
+    val unselectedIcon: ImageVector,
+) {
+    Files("Files", Icons.Rounded.Folder, Icons.Outlined.Folder),
+    Archives("Archives", Icons.Rounded.Inventory2, Icons.Outlined.Inventory2),
+    Settings("Settings", Icons.Rounded.Settings, Icons.Outlined.Settings),
+}
+
+data class BlurConfig(
+    val enabled: Boolean = false,
+    val hazeState: HazeState? = null,
+)
+
+val LocalBlur = compositionLocalOf { BlurConfig() }
+
+private val PillShape = RoundedCornerShape(28.dp)
+
+@Composable
+fun FloatingBlurSurface(
+    shape: RoundedCornerShape,
+    modifier: Modifier = Modifier,
+    tonalElevation: Dp = 4.dp,
+    shadowElevation: Dp = 8.dp,
+    content: @Composable () -> Unit,
+) {
+    val blur = LocalBlur.current
+    val cs = MaterialTheme.colorScheme
+    val hazeState = blur.hazeState
+    if (blur.enabled && hazeState != null) {
+        val isDark = cs.surface.luminance() < 0.5f
+        val blurTint = if (isDark) {
+            cs.surfaceContainerHigh.copy(alpha = 0.34f)
+        } else {
+            cs.surfaceContainerHigh.copy(alpha = 0.52f)
+        }
+        val fallbackTint = cs.surfaceContainerHigh.copy(alpha = if (isDark) 0.88f else 0.92f)
+        val blurStyle = remember(cs.surface, blurTint, fallbackTint) {
+            HazeBlurStyle {
+                blurEnabled(true)
+                blurRadius(28.dp)
+                noiseFactor(0f)
+                backgroundColor(cs.surface)
+                colorEffects(listOf(HazeColorEffect.tint(blurTint)))
+                fallbackColorEffect(HazeColorEffect.tint(fallbackTint))
+            }
+        }
+        val rimBrush = remember(isDark) {
+            Brush.verticalGradient(
+                colors = if (isDark) {
+                    listOf(Color.White.copy(alpha = 0.11f), Color.White.copy(alpha = 0.04f))
+                } else {
+                    listOf(Color.White.copy(alpha = 0.45f), Color.White.copy(alpha = 0.14f))
+                },
+            )
+        }
+        Box(
+            modifier = modifier
+                .shadow(
+                    elevation = 4.dp,
+                    shape = shape,
+                    clip = false,
+                    ambientColor = Color.Black.copy(alpha = 0.22f),
+                    spotColor = Color.Black.copy(alpha = 0.26f),
+                )
+                .clip(shape)
+                .hazeBlur(
+                    input = HazeInput.Sources(hazeState),
+                    style = blurStyle,
+                )
+                .border(width = 0.75.dp, brush = rimBrush, shape = shape),
+        ) {
+            CompositionLocalProvider(
+                LocalContentColor provides cs.onSurface,
+                content = content,
+            )
+        }
+    } else {
+        Surface(
+            modifier = modifier.border(1.dp, cs.outlineVariant.copy(alpha = 0.35f), shape),
+            shape = shape,
+            color = cs.surfaceContainerHigh,
+            tonalElevation = tonalElevation,
+            shadowElevation = shadowElevation,
+            content = content,
+        )
+    }
 }
 
 /** Shared look of every floating pill (navigation, selection actions, paste bar). */
 @Composable
 private fun FloatingPill(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    Surface(
+    FloatingBlurSurface(
+        shape = PillShape,
         modifier = modifier,
-        shape = CircleShape,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        tonalElevation = 4.dp,
-        shadowElevation = 10.dp,
         content = content,
     )
 }
 
-/** Floating pill navigation: the selected destination expands to show its label. */
+/** Full-width floating capsule navigation with a sliding active pill indicator. */
 @Composable
 fun FloatingNavBar(selected: Tab, onSelect: (Tab) -> Unit, modifier: Modifier = Modifier) {
-    FloatingPill(modifier) {
-        Row(
-            modifier = Modifier
-                .padding(6.dp)
-                .animateContentSize(),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Tab.entries.forEach { tab -> NavItem(tab, tab == selected) { onSelect(tab) } }
-        }
-    }
-}
-
-@Composable
-private fun NavItem(tab: Tab, selected: Boolean, onClick: () -> Unit) {
+    val blur = LocalBlur.current
     val cs = MaterialTheme.colorScheme
-    val background by animateColorAsState(
-        if (selected) cs.primaryContainer.copy(alpha = 0.45f) else Color.Transparent,
-        label = "navBackground",
-    )
-    Row(
-        modifier = Modifier
-            .height(44.dp)
-            .clip(CircleShape)
-            .background(background)
-            .clickable(role = Role.Tab, onClick = onClick)
-            .padding(horizontal = if (selected) 16.dp else 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(
-            imageVector = tab.icon,
-            contentDescription = tab.label,
-            tint = if (selected) cs.primary else cs.onSurfaceVariant,
-            modifier = Modifier.size(22.dp),
-        )
-        AnimatedVisibility(visible = selected) {
-            Text(
-                text = tab.label,
-                modifier = Modifier.padding(start = 8.dp),
-                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                color = cs.primary,
-                maxLines = 1,
+    val isDark = cs.surface.luminance() < 0.5f
+
+    FloatingPill(modifier.fillMaxWidth()) {
+        BoxWithConstraints(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(4.dp),
+        ) {
+            val tabs = Tab.entries
+            val selectedIndex = tabs.indexOf(selected).coerceAtLeast(0)
+            val tabWidth = maxWidth / tabs.size
+            val indicatorOffset by animateDpAsState(
+                targetValue = tabWidth * selectedIndex,
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioNoBouncy,
+                    stiffness = Spring.StiffnessMediumLow,
+                ),
+                label = "navIndicatorOffset",
             )
+            val indicatorColor = if (blur.enabled) {
+                cs.onSurface.copy(alpha = if (isDark) 0.13f else 0.09f)
+            } else {
+                cs.primaryContainer.copy(alpha = 0.65f)
+            }
+
+            Box(
+                modifier = Modifier
+                    .offset { IntOffset(indicatorOffset.roundToPx(), 0) }
+                    .width(tabWidth)
+                    .height(48.dp)
+                    .clip(CircleShape)
+                    .background(indicatorColor),
+            )
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .selectableGroup(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                tabs.forEach { tab ->
+                    val isSelected = tab == selected
+                    val targetTint = when {
+                        blur.enabled && isSelected -> cs.onSurface
+                        blur.enabled -> cs.onSurface.copy(alpha = if (isDark) 0.72f else 0.65f)
+                        isSelected -> cs.onPrimaryContainer
+                        else -> cs.onSurfaceVariant
+                    }
+                    val iconTint by animateColorAsState(targetTint, label = "navIconTint")
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp)
+                            .clip(CircleShape)
+                            .selectable(
+                                selected = isSelected,
+                                role = Role.Tab,
+                                onClick = { onSelect(tab) },
+                            ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = if (isSelected) tab.icon else tab.unselectedIcon,
+                            contentDescription = tab.label,
+                            tint = iconTint,
+                            modifier = Modifier.size(24.dp),
+                        )
+                    }
+                }
+            }
         }
     }
 }
@@ -341,12 +473,9 @@ fun PasteBar(count: Int, cut: Boolean, onPaste: () -> Unit, onCancel: () -> Unit
 @Composable
 fun OperationCard(state: OpState.Running, onCancel: () -> Unit, modifier: Modifier = Modifier) {
     val cs = MaterialTheme.colorScheme
-    Surface(
+    FloatingBlurSurface(
+        shape = RoundedCornerShape(24.dp),
         modifier = modifier,
-        shape = RoundedCornerShape(22.dp),
-        color = cs.surfaceContainerHighest,
-        tonalElevation = 4.dp,
-        shadowElevation = 10.dp,
     ) {
         Column(Modifier.padding(start = 16.dp, end = 12.dp, top = 12.dp, bottom = 14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -450,12 +579,9 @@ fun MultiOperationCard(
     modifier: Modifier = Modifier,
 ) {
     val cs = MaterialTheme.colorScheme
-    Surface(
+    FloatingBlurSurface(
+        shape = RoundedCornerShape(24.dp),
         modifier = modifier,
-        shape = RoundedCornerShape(22.dp),
-        color = cs.surfaceContainerHighest,
-        tonalElevation = 4.dp,
-        shadowElevation = 10.dp,
     ) {
         Column(
             Modifier.padding(start = 16.dp, end = 12.dp, top = 10.dp, bottom = 12.dp)
