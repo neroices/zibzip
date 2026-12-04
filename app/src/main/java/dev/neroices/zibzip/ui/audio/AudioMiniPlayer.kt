@@ -258,8 +258,8 @@ private fun AudioMiniPlayerContent(
             }
         }
 
-        val thumbSize = if (hasLyrics) 52.dp else 48.dp
-        val thumbIconSize = if (hasLyrics) 28.dp else 24.dp
+        val thumbSize = 48.dp
+        val thumbIconSize = 24.dp
 
         Column(modifier = Modifier.fillMaxWidth()) {
             Row(
@@ -296,7 +296,7 @@ private fun AudioMiniPlayerContent(
                 Column(
                     modifier = Modifier
                         .weight(1f)
-                        .padding(horizontal = 12.dp),
+                        .padding(start = 12.dp, end = 8.dp),
                     verticalArrangement = Arrangement.Center,
                 ) {
                     val displayTitle = state.track.title ?: state.track.name
@@ -365,77 +365,6 @@ private fun AudioMiniPlayerContent(
                             }
                         }
                     }
-
-                    if (hasLyrics) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(top = 2.dp)
-                                .height(16.dp),
-                            contentAlignment = Alignment.CenterStart,
-                        ) {
-                            AnimatedContent(
-                                targetState = lyricDisplayState,
-                                transitionSpec = {
-                                    val isForward = targetState.anchorTimeMs >= initialState.anchorTimeMs
-                                    if (isForward) {
-                                        (slideInVertically(animationSpec = tween(170, easing = FastOutSlowInEasing)) { height -> height } +
-                                                fadeIn(animationSpec = tween(130)))
-                                            .togetherWith(
-                                                slideOutVertically(animationSpec = tween(170, easing = FastOutSlowInEasing)) { height -> -height } +
-                                                        fadeOut(animationSpec = tween(130))
-                                            )
-                                    } else {
-                                        (slideInVertically(animationSpec = tween(170, easing = FastOutSlowInEasing)) { height -> -height } +
-                                                fadeIn(animationSpec = tween(130)))
-                                            .togetherWith(
-                                                slideOutVertically(animationSpec = tween(170, easing = FastOutSlowInEasing)) { height -> height } +
-                                                        fadeOut(animationSpec = tween(130))
-                                            )
-                                    }
-                                },
-                                label = "lyrics_scroll",
-                            ) { displayState ->
-                                if (displayState.isIdle) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.MusicNote,
-                                            contentDescription = null,
-                                            tint = colorScheme.primary,
-                                            modifier = Modifier.size(12.dp),
-                                        )
-                                        Text(
-                                            text = "•••",
-                                            style = MaterialTheme.typography.bodySmall.copy(
-                                                fontWeight = FontWeight.Medium,
-                                                letterSpacing = 1.5.sp,
-                                            ),
-                                            color = colorScheme.onSurfaceVariant,
-                                        )
-                                    }
-                                } else {
-                                    Text(
-                                        text = displayState.text,
-                                        style = MaterialTheme.typography.bodySmall.copy(
-                                            fontWeight = FontWeight.Medium,
-                                        ),
-                                        color = colorScheme.onSurface,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Clip,
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .basicMarquee(
-                                                initialDelayMillis = 800,
-                                                velocity = 32.dp,
-                                            ),
-                                    )
-                                }
-                            }
-                        }
-                    }
                 }
 
                 Row(
@@ -485,6 +414,78 @@ private fun AudioMiniPlayerContent(
                 }
             }
 
+            if (hasLyrics) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp)
+                        .padding(top = 8.dp)
+                        .height(20.dp),
+                    contentAlignment = Alignment.CenterStart,
+                ) {
+                    AnimatedContent(
+                        targetState = lyricDisplayState,
+                        transitionSpec = {
+                            val isForward = targetState.anchorTimeMs >= initialState.anchorTimeMs
+                            if (isForward) {
+                                (slideInVertically(animationSpec = tween(170, easing = FastOutSlowInEasing)) { height -> height } +
+                                        fadeIn(animationSpec = tween(130)))
+                                    .togetherWith(
+                                        slideOutVertically(animationSpec = tween(170, easing = FastOutSlowInEasing)) { height -> -height } +
+                                                fadeOut(animationSpec = tween(130))
+                                    )
+                            } else {
+                                (slideInVertically(animationSpec = tween(170, easing = FastOutSlowInEasing)) { height -> -height } +
+                                        fadeIn(animationSpec = tween(130)))
+                                    .togetherWith(
+                                        slideOutVertically(animationSpec = tween(170, easing = FastOutSlowInEasing)) { height -> height } +
+                                                fadeOut(animationSpec = tween(130))
+                                    )
+                            }
+                        },
+                        label = "lyrics_scroll",
+                    ) { displayState ->
+                        if (displayState.isIdle) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.MusicNote,
+                                    contentDescription = null,
+                                    tint = colorScheme.primary,
+                                    modifier = Modifier.size(12.dp),
+                                )
+                                Text(
+                                    text = "•••",
+                                    style = MaterialTheme.typography.bodySmall.copy(
+                                        fontWeight = FontWeight.Medium,
+                                        letterSpacing = 1.5.sp,
+                                    ),
+                                    color = colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        } else {
+                            Text(
+                                text = displayState.text,
+                                style = MaterialTheme.typography.bodySmall.copy(
+                                    fontWeight = FontWeight.Medium,
+                                ),
+                                color = colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Clip,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .basicMarquee(
+                                        initialDelayMillis = 800,
+                                        velocity = 32.dp,
+                                    ),
+                            )
+                        }
+                    }
+                }
+            }
+
             WavyScrubberBar(
                 durationMs = state.durationMs,
                 positionMs = if (isScrubbing) scrubPosMs else state.positionMs,
@@ -505,6 +506,7 @@ private fun AudioMiniPlayerContent(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp)
+                    .padding(top = 4.dp)
                     .height(24.dp),
             )
 
