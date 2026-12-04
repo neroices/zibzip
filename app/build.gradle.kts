@@ -21,6 +21,10 @@ val gitHash: String = runCatching {
     }.standardOutput.asText.get().trim()
 }.getOrElse { "unknown" }
 
+val isReleaseBuild = gradle.startParameter.taskNames.any {
+    it.contains("release", ignoreCase = true)
+}
+
 android {
     namespace = "dev.neroices.zibzip"
     compileSdk = 37
@@ -31,11 +35,15 @@ android {
         applicationId = "dev.neroices.zibzip"
         minSdk = 30
         targetSdk = 36
-        versionCode = gitCommitCount
+        versionCode = if (isReleaseBuild) gitCommitCount else (gitCommitCount * 10) + 2
         versionName = "$baseVersion-r$gitHash"
 
         ndk {
-            abiFilters += setOf("arm64-v8a", "armeabi-v7a", "x86_64")
+            abiFilters += if (isReleaseBuild) {
+                setOf("arm64-v8a", "armeabi-v7a", "x86_64")
+            } else {
+                setOf("arm64-v8a")
+            }
         }
     }
 
@@ -127,7 +135,7 @@ android {
 
     splits {
         abi {
-            isEnable = true
+            isEnable = isReleaseBuild
             reset()
             include("arm64-v8a", "armeabi-v7a", "x86_64")
             isUniversalApk = true
@@ -248,7 +256,9 @@ tasks.withType<Test>().configureEach {
 
 // Hook into Android's build process so the native libs are compiled when assembling APKs
 tasks.configureEach {
-    if (name == "mergeDebugJniLibFolders" || name == "mergeReleaseJniLibFolders") {
+    if (name == "mergeDebugJniLibFolders") {
+        dependsOn("cargoBuild_arm64_v8a")
+    } else if (name == "mergeReleaseJniLibFolders") {
         dependsOn("cargoNdkBuild")
     }
 }
