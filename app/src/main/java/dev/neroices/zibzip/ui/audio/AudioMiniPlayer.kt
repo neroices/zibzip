@@ -308,7 +308,10 @@ private fun AudioMiniPlayerContent(
                         color = colorScheme.onSurface,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .basicMarquee(),
+                            .basicMarquee(
+                                iterations = Int.MAX_VALUE,
+                                repeatDelayMillis = 1200,
+                            ),
                     )
 
                     Row(
@@ -328,7 +331,10 @@ private fun AudioMiniPlayerContent(
                             overflow = TextOverflow.Clip,
                             modifier = Modifier
                                 .weight(1f, fill = false)
-                                .basicMarquee(),
+                                .basicMarquee(
+                                    iterations = Int.MAX_VALUE,
+                                    repeatDelayMillis = 1200,
+                                ),
                         )
 
                         androidx.compose.animation.AnimatedVisibility(
@@ -477,6 +483,8 @@ private fun AudioMiniPlayerContent(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .basicMarquee(
+                                        iterations = Int.MAX_VALUE,
+                                        repeatDelayMillis = 1200,
                                         initialDelayMillis = 800,
                                         velocity = 32.dp,
                                     ),
