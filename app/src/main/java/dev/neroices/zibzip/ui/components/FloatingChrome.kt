@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -108,7 +109,7 @@ data class BlurConfig(
 
 val LocalBlur = compositionLocalOf { BlurConfig() }
 
-private val PillShape = RoundedCornerShape(28.dp)
+private val PillShape = RoundedCornerShape(32.dp)
 
 @Composable
 fun FloatingBlurSurface(
@@ -198,11 +199,11 @@ fun FloatingNavBar(selected: Tab, onSelect: (Tab) -> Unit, modifier: Modifier = 
     val cs = MaterialTheme.colorScheme
     val isDark = cs.surface.luminance() < 0.5f
 
-    FloatingPill(modifier.fillMaxWidth()) {
+    FloatingPill(modifier.widthIn(max = 352.dp).fillMaxWidth()) {
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(4.dp),
+                .padding(6.dp),
         ) {
             val tabs = Tab.entries
             val selectedIndex = tabs.indexOf(selected).coerceAtLeast(0)
