@@ -29,7 +29,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.NoteAdd
 import androidx.compose.material.icons.outlined.Folder
-import androidx.compose.material.icons.outlined.Inventory2
+import androidx.compose.material.icons.outlined.GridView
+import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Archive
@@ -41,9 +42,10 @@ import androidx.compose.material.icons.rounded.CreateNewFolder
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.DriveFileRenameOutline
 import androidx.compose.material.icons.rounded.Folder
+import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.Inventory2
 import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Unarchive
@@ -94,7 +96,8 @@ enum class Tab(
     val unselectedIcon: ImageVector,
 ) {
     Files("Files", Icons.Rounded.Folder, Icons.Outlined.Folder),
-    Archives("Archives", Icons.Rounded.Inventory2, Icons.Outlined.Inventory2),
+    Categories("Categories", Icons.Rounded.GridView, Icons.Outlined.GridView),
+    Recents("Recents", Icons.Rounded.Schedule, Icons.Outlined.Schedule),
     Settings("Settings", Icons.Rounded.Settings, Icons.Outlined.Settings),
 }
 

@@ -6,6 +6,16 @@ import java.io.File
 /** Broad categories used to pick an icon and tint for a file row. */
 enum class FileKind { Folder, Archive, Image, Video, Audio, Document, Code, Apk, Other }
 
+/** User-facing media and file buckets shown in the Categories tab. */
+enum class FileCategory(val title: String) {
+    Archives("Archives"),
+    Apps("Apps"),
+    Images("Images"),
+    Videos("Videos"),
+    Audio("Audio"),
+    Documents("Documents"),
+}
+
 object FileTypes {
     private val image = setOf("jpg", "jpeg", "png", "gif", "webp", "bmp", "heic", "heif", "svg", "avif")
     private val video = setOf("mp4", "mkv", "webm", "avi", "mov", "3gp", "m4v", "flv")
@@ -102,6 +112,19 @@ object FileTypes {
             "apk", "xapk", "apks" -> FileKind.Apk
             else -> FileKind.Other
         }
+    }
+
+    fun categoryOf(item: FileItem): FileCategory? =
+        if (item.isDirectory) null else categoryOf(item.kind)
+
+    fun categoryOf(kind: FileKind): FileCategory? = when (kind) {
+        FileKind.Archive -> FileCategory.Archives
+        FileKind.Apk -> FileCategory.Apps
+        FileKind.Image -> FileCategory.Images
+        FileKind.Video -> FileCategory.Videos
+        FileKind.Audio -> FileCategory.Audio
+        FileKind.Document -> FileCategory.Documents
+        FileKind.Folder, FileKind.Code, FileKind.Other -> null
     }
 }
 
