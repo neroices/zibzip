@@ -26,6 +26,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -79,7 +80,6 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.mutableFloatStateOf
@@ -554,158 +554,93 @@ private fun FolderStatusCard(
         val f = java.io.File(path)
         if (f.name.isEmpty()) currentVolume?.label ?: "Storage" else f.name
     }
-    val foldersCount = remember(items) { items.count { it.isDirectory } }
-    val filesCount = remember(items) { items.count { !it.isDirectory } }
     val totalFilesSize = remember(items) { items.filter { !it.isDirectory }.sumOf { it.size } }
-
     val freeBytes = currentVolume?.freeBytes ?: 0L
-    val totalBytes = currentVolume?.totalBytes ?: 0L
-    val usedFraction = remember(freeBytes, totalBytes) {
-        if (totalBytes > 0) ((totalBytes - freeBytes).toFloat() / totalBytes).coerceIn(0f, 1f) else 0f
+
+    val headline = when {
+        isRefreshing -> "Refreshing…"
+        isReadyToRefresh -> "Release to refresh"
+        else -> folderName
     }
-    val volumeLabel = currentVolume?.label ?: "Storage"
+    val headlineColor = if (isRefreshing || isReadyToRefresh) cs.primary else cs.onSurface
 
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 14.dp, vertical = 6.dp),
-        shape = RoundedCornerShape(20.dp),
-        color = cs.surfaceContainerHigh.copy(alpha = 0.95f),
-        tonalElevation = 6.dp,
-        shadowElevation = 6.dp,
-        border = BorderStroke(1.dp, cs.outlineVariant.copy(alpha = 0.35f)),
+            .padding(horizontal = 16.dp, vertical = 4.dp),
+        shape = RoundedCornerShape(28.dp),
+        color = cs.surfaceContainerHigh,
+        tonalElevation = 4.dp,
+        shadowElevation = 4.dp,
+        border = BorderStroke(1.dp, cs.outlineVariant.copy(alpha = 0.28f)),
     ) {
-        Column(Modifier.padding(14.dp)) {
-            // Folder title and size badge
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                    Box(
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(cs.primaryContainer.copy(alpha = 0.6f)),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Folder,
-                            contentDescription = null,
-                            tint = cs.primary,
-                            modifier = Modifier.size(20.dp),
-                        )
-                    }
-                    Spacer(Modifier.width(10.dp))
-                    Column {
-                        Text(
-                            text = folderName,
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                            color = cs.onSurface,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Text(
-                            text = "$foldersCount ${if (foldersCount == 1) "folder" else "folders"} · $filesCount ${if (filesCount == 1) "file" else "files"}",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = cs.onSurfaceVariant,
-                        )
-                    }
-                }
-                Spacer(Modifier.width(8.dp))
-                Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = cs.secondaryContainer.copy(alpha = 0.5f),
-                ) {
-                    Text(
-                        text = "Size: ${formatSize(totalFilesSize)}",
-                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                        color = cs.onSecondaryContainer,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                    )
-                }
-            }
-
-            Spacer(Modifier.height(12.dp))
-
-            // Storage bar & free space
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Text(
-                    text = "Storage: $volumeLabel",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = cs.onSurfaceVariant,
-                )
-                Text(
-                    text = "Free: ${formatSize(freeBytes)} / ${formatSize(totalBytes)}",
-                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                    color = cs.primary,
-                )
-            }
-            Spacer(Modifier.height(6.dp))
-            LinearProgressIndicator(
-                progress = { usedFraction },
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .height(6.dp)
-                    .clip(RoundedCornerShape(3.dp)),
-                color = cs.primary,
-                trackColor = cs.surfaceContainerHighest,
-            )
-
-            Spacer(Modifier.height(12.dp))
-
-            // Pull status indicator
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically,
+                    .size(36.dp)
+                    .clip(CircleShape)
+                    .background(if (isReadyToRefresh || isRefreshing) cs.primaryContainer else cs.surfaceContainerHighest),
+                contentAlignment = Alignment.Center,
             ) {
                 if (isRefreshing) {
                     CircularProgressIndicator(
-                        modifier = Modifier.size(16.dp),
+                        modifier = Modifier.size(18.dp),
                         strokeWidth = 2.dp,
                         color = cs.primary,
                     )
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        text = "Refreshing folder…",
-                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                } else {
+                    CircularProgressIndicator(
+                        progress = { pullProgress },
+                        modifier = Modifier.size(36.dp),
+                        strokeWidth = 2.5.dp,
                         color = cs.primary,
+                        trackColor = cs.outlineVariant.copy(alpha = 0.25f),
                     )
-                } else if (isReadyToRefresh) {
                     Icon(
                         imageVector = Icons.Rounded.Refresh,
                         contentDescription = null,
-                        tint = cs.primary,
+                        tint = if (isReadyToRefresh) cs.primary else cs.onSurfaceVariant,
                         modifier = Modifier
                             .size(18.dp)
-                            .graphicsLayer { rotationZ = pullProgress * 360f },
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        text = "Release to refresh",
-                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                        color = cs.primary,
-                    )
-                } else {
-                    Icon(
-                        imageVector = Icons.Rounded.ArrowDownward,
-                        contentDescription = null,
-                        tint = cs.onSurfaceVariant,
-                        modifier = Modifier.size(16.dp),
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        text = "Pull down further to refresh",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = cs.onSurfaceVariant,
+                            .graphicsLayer { rotationZ = pullProgress * 180f },
                     )
                 }
+            }
+
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(horizontal = 12.dp),
+            ) {
+                Text(
+                    text = headline,
+                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                    color = headlineColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = "${itemsLabel(items.size)} · ${formatSize(totalFilesSize)}",
+                    style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                    color = cs.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+
+            if (freeBytes > 0L) {
+                Text(
+                    text = "${formatSize(freeBytes)} free",
+                    style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                    color = cs.onSurfaceVariant,
+                    maxLines = 1,
+                    softWrap = false,
+                )
             }
         }
     }
@@ -724,14 +659,24 @@ private fun FileList(
     onRefresh: () -> Unit,
 ) {
     val density = LocalDensity.current
-    val peekHeight = 150.dp
+    val peekHeight = 76.dp
     val peekHeightPx = with(density) { peekHeight.toPx() }
-    val refreshThreshold = 200.dp
+    val refreshThreshold = 84.dp
     val refreshThresholdPx = with(density) { refreshThreshold.toPx() }
     val haptic = LocalHapticFeedback.current
 
     var pullOffsetPx by remember { mutableFloatStateOf(0f) }
     var hasTriggeredHaptic by remember { mutableStateOf(false) }
+    var isRefreshingHold by remember { mutableStateOf(false) }
+
+    LaunchedEffect(ui.loading, isRefreshingHold) {
+        if (!isRefreshingHold) return@LaunchedEffect
+        if (!ui.loading) {
+            kotlinx.coroutines.delay(250)
+            isRefreshingHold = false
+            pullOffsetPx = 0f
+        }
+    }
 
     val animatedOffset by animateFloatAsState(
         targetValue = pullOffsetPx,
@@ -776,9 +721,12 @@ private fun FileList(
 
             override suspend fun onPreFling(available: Velocity): Velocity {
                 if (pullOffsetPx >= refreshThresholdPx) {
+                    isRefreshingHold = true
+                    pullOffsetPx = peekHeightPx
                     onRefresh()
+                } else {
+                    pullOffsetPx = 0f
                 }
-                pullOffsetPx = 0f
                 hasTriggeredHaptic = false
                 return Velocity.Zero
             }
@@ -799,7 +747,7 @@ private fun FileList(
                 volumes = ui.volumes,
                 pullProgress = progress,
                 isReadyToRefresh = isReady,
-                isRefreshing = ui.loading,
+                isRefreshing = ui.loading || isRefreshingHold,
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .graphicsLayer {
