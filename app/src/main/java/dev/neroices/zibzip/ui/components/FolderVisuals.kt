@@ -2,12 +2,11 @@ package dev.neroices.zibzip.ui.components
 
 import android.graphics.Bitmap
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Alarm
 import androidx.compose.material.icons.rounded.Android
@@ -169,7 +168,7 @@ internal fun FolderTileIcon(
     folderWithBadgeSize: Dp = 28.dp,
     badgeSize: Dp = 12.dp,
     folderWithAppSize: Dp = 24.dp,
-    appBadgeSize: Dp = 18.dp,
+    appBadgeSize: Dp = 16.dp,
 ) {
     when {
         appIcon != null -> {
@@ -182,24 +181,16 @@ internal fun FolderTileIcon(
                         .align(Alignment.Center)
                         .size(folderWithAppSize),
                 )
-                Box(
+                Image(
+                    bitmap = appIcon.asImageBitmap(),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
-                        .padding(1.5.dp)
+                        .padding(2.dp)
                         .size(appBadgeSize)
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(MaterialTheme.colorScheme.surface)
-                        .padding(1.5.dp),
-                ) {
-                    Image(
-                        bitmap = appIcon.asImageBitmap(),
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .clip(RoundedCornerShape(4.dp)),
-                    )
-                }
+                        .clip(CircleShape),
+                )
             }
         }
 
