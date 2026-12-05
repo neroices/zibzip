@@ -23,9 +23,18 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -75,7 +84,10 @@ import dev.neroices.zibzip.ui.archive.ViewerDialog
 import dev.neroices.zibzip.ui.components.ArchiveSelectionBar
 import dev.neroices.zibzip.ui.components.BlurConfig
 import dev.neroices.zibzip.ui.components.CrashReportDialog
+import dev.neroices.zibzip.ui.components.FloatingBottomBarMode
 import dev.neroices.zibzip.ui.components.FloatingNavBar
+import dev.neroices.zibzip.ui.components.FloatingPillTransition
+import dev.neroices.zibzip.ui.components.resolveBottomBarMode
 import dev.neroices.zibzip.ui.components.LocalBlur
 import dev.neroices.zibzip.ui.components.OperationCard
 import dev.neroices.zibzip.ui.components.OperationsContainer
@@ -383,32 +395,63 @@ fun ZibzipRoot() {
                                     onCancel = filesVm::cancelClipboard,
                                 )
                             }
-                            when {
-                                viewer != null -> if (viewer.selection.isNotEmpty()) {
+                            if (viewer != null) {
+                                AnimatedVisibility(
+                                    visible = viewer.selection.isNotEmpty(),
+                                    enter = slideInVertically(
+                                        animationSpec = spring(
+                                            dampingRatio = Spring.DampingRatioNoBouncy,
+                                            stiffness = Spring.StiffnessMediumLow,
+                                        ),
+                                    ) { height -> height / 2 } + fadeIn(
+                                        animationSpec = tween(durationMillis = 180),
+                                    ) + scaleIn(
+                                        initialScale = 0.94f,
+                                        animationSpec = tween(durationMillis = 180),
+                                    ),
+                                    exit = slideOutVertically(
+                                        animationSpec = tween(durationMillis = 140, easing = FastOutSlowInEasing),
+                                    ) { height -> height / 2 } + fadeOut(
+                                        animationSpec = tween(durationMillis = 120),
+                                    ) + scaleOut(
+                                        targetScale = 0.94f,
+                                        animationSpec = tween(durationMillis = 120),
+                                    ),
+                                ) {
                                     ArchiveSelectionBar(
                                         onExtract = { archivesVm.showDialog(ViewerDialog.Extract(selectionOnly = true)) },
                                         onClear = archivesVm::clearSelection,
                                     )
                                 }
-
-                                tab == Tab.Files && filesUi.selection.isNotEmpty() -> FilesSelectionBar(filesVm)
-                                (tab == Tab.Categories || tab == Tab.Recents) && libraryUi.selection.isNotEmpty() -> {
-                                    LibrarySelectionBar(
-                                        vm = libraryVm,
-                                        isCategoriesTab = tab == Tab.Categories,
-                                    )
-                                }
-
-                                else -> FloatingNavBar(
-                                    selected = tab,
-                                    onSelect = { next ->
-                                        if (next != tab) libraryVm.onTabExit()
-                                        tab = next
-                                    },
+                            } else {
+                                val barMode = resolveBottomBarMode(
+                                    tab = tab,
+                                    filesHasSelection = filesUi.selection.isNotEmpty(),
+                                    libraryHasSelection = libraryUi.selection.isNotEmpty(),
+                                )
+                                FloatingPillTransition(
+                                    targetState = barMode,
+                                    isEnteringSelection = { _, target -> target != FloatingBottomBarMode.MainNav },
                                     modifier = Modifier
                                         .widthIn(max = 352.dp)
                                         .fillMaxWidth(),
-                                )
+                                ) { mode ->
+                                    when (mode) {
+                                        FloatingBottomBarMode.FilesSelection -> FilesSelectionBar(filesVm)
+                                        FloatingBottomBarMode.LibrarySelection -> LibrarySelectionBar(
+                                            vm = libraryVm,
+                                            isCategoriesTab = tab == Tab.Categories,
+                                        )
+
+                                        FloatingBottomBarMode.MainNav -> FloatingNavBar(
+                                            selected = tab,
+                                            onSelect = { next ->
+                                                if (next != tab) libraryVm.onTabExit()
+                                                tab = next
+                                            },
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
