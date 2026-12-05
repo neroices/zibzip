@@ -52,7 +52,9 @@ class FolderVisualsTest {
         assertEquals(Icons.Rounded.Podcasts, specialFolderBadgeIcon("Podcasts", "/storage/emulated/0/Podcasts"))
         assertEquals(Icons.Rounded.Mic, specialFolderBadgeIcon("Recordings", "/storage/emulated/0/Recordings"))
         assertEquals(Icons.Rounded.LibraryMusic, specialFolderBadgeIcon("Ringtones", "/storage/emulated/0/Ringtones"))
-        assertEquals(Icons.Rounded.SettingsBackupRestore, specialFolderBadgeIcon("TWRP", "/storage/emulated/0/TWRP"))
+        assertEquals(Icons.Rounded.SettingsBackupRestore, specialFolderBadgeIcon("Backup", "/storage/emulated/0/Backup"))
+        assertEquals(Icons.Rounded.SettingsBackupRestore, specialFolderBadgeIcon("Backups", "/storage/emulated/0/Backups"))
+        assertNull(specialFolderBadgeIcon("TWRP", "/storage/emulated/0/TWRP"))
 
         assertEquals(Icons.Rounded.Screenshot, specialFolderBadgeIcon("Screenshots", "/storage/emulated/0/Pictures/Screenshots"))
         assertEquals(Icons.Rounded.Apps, specialFolderBadgeIcon("data", "/storage/emulated/0/Android/data"))

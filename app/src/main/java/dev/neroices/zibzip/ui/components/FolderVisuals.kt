@@ -91,7 +91,7 @@ internal fun specialFolderBadgeIcon(name: String, path: String?): ImageVector? {
             "podcasts" -> Icons.Rounded.Podcasts
             "recordings" -> Icons.Rounded.Mic
             "ringtones" -> Icons.Rounded.LibraryMusic
-            "twrp", "backup", "backups" -> Icons.Rounded.SettingsBackupRestore
+            "backup", "backups" -> Icons.Rounded.SettingsBackupRestore
             ".zibzip_trash", "trash" -> Icons.Rounded.DeleteOutline
             else -> null
         }
