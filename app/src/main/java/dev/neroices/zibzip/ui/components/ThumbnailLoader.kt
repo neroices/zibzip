@@ -1,6 +1,7 @@
 package dev.neroices.zibzip.ui.components
 
 import android.content.Context
+import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -9,6 +10,7 @@ import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import android.media.MediaMetadataRetriever
 import android.media.ThumbnailUtils
+import android.os.Build
 import android.util.LruCache
 import android.util.Size
 import androidx.compose.runtime.Composable
@@ -38,9 +40,19 @@ object ThumbnailLoader {
     }
 
     private val noThumbnailCache = object : LruCache<String, Boolean>(2048) {}
+    private val apkVersionCache = object : LruCache<String, String>(1024) {}
+    private val noApkVersionCache = object : LruCache<String, Boolean>(1024) {}
 
     fun get(path: String, lastModified: Long): Bitmap? {
         return cache.get("$path:$lastModified")
+    }
+
+    fun getApkVersion(path: String, lastModified: Long): String? {
+        return apkVersionCache.get("$path:$lastModified")
+    }
+
+    fun hasNoApkVersion(path: String, lastModified: Long): Boolean {
+        return noApkVersionCache.get("$path:$lastModified") == true
     }
 
     fun hasNoThumbnail(path: String, lastModified: Long): Boolean {
@@ -153,10 +165,52 @@ object ThumbnailLoader {
         }
     }
 
+    suspend fun loadApkVersion(context: Context, path: String, lastModified: Long): String? {
+        val key = "$path:$lastModified"
+        apkVersionCache.get(key)?.let { return it }
+        if (noApkVersionCache.get(key) == true) return null
+
+        return withContext(Dispatchers.IO) {
+            val file = File(path)
+            if (!file.exists() || !file.canRead()) {
+                noApkVersionCache.put(key, true)
+                return@withContext null
+            }
+            val pi = archivePackageInfo(context.packageManager, file.absolutePath)
+            val version = formatApkVersionLabel(pi?.versionName, pi?.longVersionCode ?: 0L)
+            if (version != null) {
+                apkVersionCache.put(key, version)
+            } else {
+                noApkVersionCache.put(key, true)
+            }
+            version
+        }
+    }
+
+    private fun archivePackageInfo(pm: PackageManager, path: String): PackageInfo? {
+        return try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                pm.getPackageArchiveInfo(path, PackageManager.PackageInfoFlags.of(0L))
+            } else {
+                @Suppress("DEPRECATION")
+                pm.getPackageArchiveInfo(path, 0)
+            }
+        } catch (_: Throwable) {
+            null
+        }
+    }
+
     private fun decodeApkIcon(context: Context, file: File): Bitmap? {
         return try {
             val pm = context.packageManager
-            val pi = pm.getPackageArchiveInfo(file.absolutePath, 0) ?: return null
+            val pi = archivePackageInfo(pm, file.absolutePath) ?: return null
+            val key = "${file.absolutePath}:${file.lastModified()}"
+            val version = formatApkVersionLabel(pi.versionName, pi.longVersionCode)
+            if (version != null) {
+                apkVersionCache.put(key, version)
+            } else {
+                noApkVersionCache.put(key, true)
+            }
             val appInfo = pi.applicationInfo ?: return null
             appInfo.sourceDir = file.absolutePath
             appInfo.publicSourceDir = file.absolutePath
@@ -234,6 +288,13 @@ object ThumbnailLoader {
     }
 }
 
+internal fun formatApkVersionLabel(versionName: String?, versionCode: Long): String? {
+    val clean = versionName?.trim()?.removePrefix("v")?.removePrefix("V")?.trim()
+    if (!clean.isNullOrEmpty()) return "v$clean"
+    if (versionCode > 0L) return "v$versionCode"
+    return null
+}
+
 /**
  * Remembers a lightweight asynchronous thumbnail for a file row.
  */
@@ -255,6 +316,25 @@ fun rememberThumbnail(path: String?, kind: FileKind, lastModified: Long): State<
         LaunchedEffect(path, lastModified) {
             if (state.value == null && !ThumbnailLoader.hasNoThumbnail(path, lastModified)) {
                 state.value = ThumbnailLoader.loadThumbnail(context, path, kind, lastModified)
+            }
+        }
+    }
+
+    return state
+}
+
+@Composable
+fun rememberApkVersion(path: String?, kind: FileKind, lastModified: Long): State<String?> {
+    val context = LocalContext.current
+    val apkPath = path?.takeIf { kind == FileKind.Apk && it.endsWith(".apk", ignoreCase = true) }
+    val state = remember(apkPath, lastModified) {
+        mutableStateOf(apkPath?.let { ThumbnailLoader.getApkVersion(it, lastModified) })
+    }
+
+    if (apkPath != null) {
+        LaunchedEffect(apkPath, lastModified) {
+            if (state.value == null && !ThumbnailLoader.hasNoApkVersion(apkPath, lastModified)) {
+                state.value = ThumbnailLoader.loadApkVersion(context, apkPath, lastModified)
             }
         }
     }

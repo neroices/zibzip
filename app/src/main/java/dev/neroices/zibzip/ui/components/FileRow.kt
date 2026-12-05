@@ -135,6 +135,12 @@ fun FileRow(
     val cs = MaterialTheme.colorScheme
     val visual = kindVisual(kind)
     val thumbnail by rememberThumbnail(path, kind, lastModified)
+    val apkVersion by rememberApkVersion(path, kind, lastModified)
+    val effectiveSubtitle = if (kind == FileKind.Apk && !apkVersion.isNullOrBlank()) {
+        "$apkVersion · $subtitle"
+    } else {
+        subtitle
+    }
 
     Row(
         modifier = modifier
@@ -229,8 +235,8 @@ fun FileRow(
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                text = subtitle,
-                style = MaterialTheme.typography.labelSmall,
+                text = effectiveSubtitle,
+                style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
                 color = cs.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
