@@ -478,9 +478,10 @@ private fun AudioMiniPlayerContent(
                                     lineHeight = 14.sp,
                                     fontWeight = FontWeight.Medium,
                                     fontFamily = FontFamily.Monospace,
+                                    style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum"),
                                     maxLines = 1,
                                     softWrap = false,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
                                 )
                             }
                         }
@@ -647,13 +648,16 @@ private fun AudioMiniPlayerContent(
                     text = currentTimestamp,
                     style = MaterialTheme.typography.labelSmall.copy(
                         fontWeight = if (isScrubbing) FontWeight.Medium else FontWeight.Normal,
+                        fontFeatureSettings = "tnum",
                     ),
                     color = if (isScrubbing) colorScheme.primary else colorScheme.onSurfaceVariant,
                 )
 
                 Text(
                     text = durationTimestamp,
-                    style = MaterialTheme.typography.labelSmall,
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontFeatureSettings = "tnum",
+                    ),
                     color = colorScheme.onSurfaceVariant,
                 )
             }
@@ -858,9 +862,9 @@ fun AudioMiniPlayerFab(
     AnimatedVisibility(
         visible = state != null && dock != MiniPlayerDock.Expanded,
         enter = scaleIn(
-            initialScale = 0.65f,
+            initialScale = 0.72f,
             animationSpec = spring(
-                dampingRatio = Spring.DampingRatioMediumBouncy,
+                dampingRatio = Spring.DampingRatioNoBouncy,
                 stiffness = Spring.StiffnessMediumLow,
             ),
         ) + fadeIn(animationSpec = tween(160)),
