@@ -30,11 +30,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.automirrored.rounded.Sort
-import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowDropDown
-import androidx.compose.material.icons.rounded.ArrowUpward
-import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.FolderOff
@@ -44,8 +40,6 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SearchOff
 import androidx.compose.material.icons.rounded.SdCard
 import androidx.compose.material.icons.rounded.SelectAll
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -107,6 +101,8 @@ import dev.neroices.zibzip.ui.components.EmptyState
 import dev.neroices.zibzip.ui.components.FileRow
 import dev.neroices.zibzip.ui.components.LoadingState
 import dev.neroices.zibzip.ui.components.NewItemFab
+import dev.neroices.zibzip.ui.components.SortMenuButton
+import dev.neroices.zibzip.ui.components.SortToggleMenuItem
 import dev.neroices.zibzip.ui.components.formatDate
 
 /** Space kept free at the bottom of lists so the floating bars never cover the last rows. */
@@ -298,7 +294,10 @@ private fun FilesTopBar(
                     }
                     Text(
                         "${ui.selection.size} selected",
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontWeight = FontWeight.SemiBold,
+                            fontFeatureSettings = "tnum",
+                        ),
                         color = cs.onSurface,
                         modifier = Modifier.weight(1f),
                     )
@@ -374,7 +373,7 @@ private fun FilesTopBar(
             Text(
                 caption,
                 modifier = Modifier.padding(start = 18.dp, bottom = 4.dp),
-                style = MaterialTheme.typography.labelSmall,
+                style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
                 color = cs.onSurfaceVariant,
             )
         }
@@ -481,59 +480,33 @@ private fun Crumb(text: String, last: Boolean, onClick: () -> Unit) {
 
 @Composable
 private fun SortMenu(settings: AppSettings, onChange: ((AppSettings) -> AppSettings) -> Unit) {
-    var open by remember { mutableStateOf(false) }
-    val cs = MaterialTheme.colorScheme
-    Box {
-        IconButton(onClick = { open = true }) {
-            Icon(Icons.AutoMirrored.Rounded.Sort, "Sort and view", tint = cs.primary)
-        }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            SortField.entries.forEach { field ->
-                val selected = settings.sort.field == field
-                DropdownMenuItem(
-                    text = { Text(field.name) },
-                    trailingIcon = if (selected) {
-                        {
-                            Icon(
-                                if (settings.sort.ascending) Icons.Rounded.ArrowUpward else Icons.Rounded.ArrowDownward,
-                                contentDescription = if (settings.sort.ascending) "Ascending" else "Descending",
-                                tint = cs.primary,
-                                modifier = Modifier.size(18.dp),
-                            )
-                        }
-                    } else null,
-                    onClick = {
-                        onChange { s ->
-                            if (s.sort.field == field) s.copy(sort = s.sort.copy(ascending = !s.sort.ascending))
-                            else s.copy(sort = s.sort.copy(field = field, ascending = true))
-                        }
-                    },
-                )
+    SortMenuButton(
+        sort = settings.sort,
+        contentDescription = "Sort and view",
+        onSelectField = { field ->
+            onChange { s ->
+                if (s.sort.field == field) s.copy(sort = s.sort.copy(ascending = !s.sort.ascending))
+                else s.copy(sort = s.sort.copy(field = field, ascending = true))
             }
-            HorizontalDivider()
-            DropdownMenuItem(
-                text = { Text("Folders first") },
-                trailingIcon = if (settings.sort.foldersFirst) ({
-                    Icon(Icons.Rounded.Check, null, Modifier.size(18.dp), tint = cs.primary)
-                }) else null,
+        },
+        extraItems = {
+            SortToggleMenuItem(
+                label = "Folders first",
+                checked = settings.sort.foldersFirst,
                 onClick = { onChange { s -> s.copy(sort = s.sort.copy(foldersFirst = !s.sort.foldersFirst)) } },
             )
-            DropdownMenuItem(
-                text = { Text("Show hidden files") },
-                trailingIcon = if (settings.showHidden) ({
-                    Icon(Icons.Rounded.Check, null, Modifier.size(18.dp), tint = cs.primary)
-                }) else null,
+            SortToggleMenuItem(
+                label = "Show hidden files",
+                checked = settings.showHidden,
                 onClick = { onChange { s -> s.copy(showHidden = !s.showHidden) } },
             )
-            DropdownMenuItem(
-                text = { Text("Show \"..\" folder") },
-                trailingIcon = if (settings.showParentFolder) ({
-                    Icon(Icons.Rounded.Check, null, Modifier.size(18.dp), tint = cs.primary)
-                }) else null,
+            SortToggleMenuItem(
+                label = "Show \"..\" folder",
+                checked = settings.showParentFolder,
                 onClick = { onChange { s -> s.copy(showParentFolder = !s.showParentFolder) } },
             )
-        }
-    }
+        },
+    )
 }
 
 @Composable

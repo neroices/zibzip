@@ -29,8 +29,6 @@ import androidx.compose.material.icons.automirrored.rounded.NoteAdd
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.SelectAll
 import androidx.compose.material.icons.rounded.Unarchive
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -60,8 +58,11 @@ import dev.neroices.zibzip.ui.components.ConfirmDialog
 import dev.neroices.zibzip.ui.components.EmptyState
 import dev.neroices.zibzip.ui.archive.ExtractDialog
 import dev.neroices.zibzip.ui.components.FileRow
+import dev.neroices.zibzip.ui.components.FloatingDropdownMenu
+import dev.neroices.zibzip.ui.components.FloatingMenuItem
 import dev.neroices.zibzip.ui.components.LoadingState
 import dev.neroices.zibzip.ui.components.PasswordDialog
+import dev.neroices.zibzip.ui.components.ToolbarIconButton
 import dev.neroices.zibzip.ui.components.mouseDragScroll
 import dev.neroices.zibzip.ui.components.formatDate
 import dev.neroices.zibzip.ui.files.FloatingBarClearance
@@ -365,13 +366,17 @@ private fun ViewerTopBar(vm: ArchivesViewModel, state: ViewerState, canAdd: Bool
             }
             if (canAdd) {
                 Box {
-                    IconButton(onClick = { menu = true }) {
-                        Icon(Icons.Rounded.MoreVert, "More", tint = cs.primary)
-                    }
-                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                        DropdownMenuItem(
-                            text = { Text("Add copied items here") },
-                            leadingIcon = { Icon(Icons.AutoMirrored.Rounded.NoteAdd, null, tint = cs.primary) },
+                    ToolbarIconButton(
+                        icon = Icons.Rounded.MoreVert,
+                        description = "More",
+                        active = menu,
+                        tint = cs.primary,
+                        onClick = { menu = true },
+                    )
+                    FloatingDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        FloatingMenuItem(
+                            text = "Add copied items here",
+                            icon = Icons.AutoMirrored.Rounded.NoteAdd,
                             onClick = { menu = false; vm.addClipboardItems() },
                         )
                     }

@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -42,12 +43,16 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.NoteAdd
+import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Archive
+import androidx.compose.material.icons.rounded.ArrowDownward
+import androidx.compose.material.icons.rounded.ArrowUpward
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.ContentCut
@@ -110,6 +115,8 @@ import dev.chrisbanes.haze.blur.HazeBlurStyle
 import dev.chrisbanes.haze.blur.HazeColorEffect
 import dev.chrisbanes.haze.blur.hazeBlur
 import dev.neroices.zibzip.domain.OpState
+import dev.neroices.zibzip.domain.SortField
+import dev.neroices.zibzip.domain.SortOption
 import dev.neroices.zibzip.domain.formatSize
 
 enum class Tab(
@@ -487,14 +494,95 @@ private fun SpeedDialIconButton(
     }
 }
 
+@Composable
+fun FloatingDropdownMenu(
+    expanded: Boolean,
+    onDismissRequest: () -> Unit,
+    modifier: Modifier = Modifier,
+    offset: DpOffset = DpOffset(x = (-8).dp, y = 6.dp),
+    containerColor: Color? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val cs = MaterialTheme.colorScheme
+    val isDark = cs.surface.luminance() < 0.5f
+    val resolvedContainer = containerColor ?: if (isDark) cs.surfaceContainerHighest else cs.surfaceContainerHigh
+    val borderColor = if (isDark) cs.onSurface.copy(alpha = 0.12f) else cs.outlineVariant.copy(alpha = 0.45f)
+
+    DropdownMenu(
+        expanded = expanded,
+        onDismissRequest = onDismissRequest,
+        modifier = modifier,
+        offset = offset,
+        shape = RoundedCornerShape(16.dp),
+        containerColor = resolvedContainer,
+        tonalElevation = 0.dp,
+        shadowElevation = if (isDark) 0.dp else 4.dp,
+        border = BorderStroke(1.dp, borderColor),
+        content = content,
+    )
+}
+
+@Composable
+fun FloatingMenuItem(
+    text: String,
+    icon: ImageVector? = null,
+    tint: Color = MaterialTheme.colorScheme.primary,
+    textColor: Color = MaterialTheme.colorScheme.onSurface,
+    checked: Boolean = false,
+    tabularNumbers: Boolean = false,
+    onClick: () -> Unit,
+) {
+    val cs = MaterialTheme.colorScheme
+    val baseStyle = MaterialTheme.typography.bodyMedium.let {
+        if (tabularNumbers) it.copy(fontFeatureSettings = "tnum") else it
+    }
+    DropdownMenuItem(
+        text = {
+            Text(
+                text = text,
+                style = baseStyle,
+                color = textColor,
+            )
+        },
+        leadingIcon = if (icon != null) {
+            {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = tint,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+        } else {
+            null
+        },
+        trailingIcon = if (checked) {
+            {
+                Icon(
+                    imageVector = Icons.Rounded.Check,
+                    contentDescription = null,
+                    tint = cs.primary,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+        } else {
+            null
+        },
+        onClick = onClick,
+    )
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun BarAction(
+fun ToolbarIconButton(
     icon: ImageVector,
     description: String,
-    tint: Color = MaterialTheme.colorScheme.primary,
-    selected: Boolean = false,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    active: Boolean = false,
+    tint: Color = MaterialTheme.colorScheme.primary,
+    tooltipAbove: Boolean = false,
+    tooltipSpacing: Dp = 6.dp,
 ) {
     val blur = LocalBlur.current
     val cs = MaterialTheme.colorScheme
@@ -505,15 +593,15 @@ private fun BarAction(
         cs.primaryContainer.copy(alpha = 0.65f)
     }
     val resolvedTint = when {
-        selected && blur.enabled -> cs.onSurface
-        selected -> cs.onPrimaryContainer
+        active && blur.enabled -> cs.onSurface
+        active -> cs.onPrimaryContainer
         else -> tint
     }
 
     TooltipBox(
         positionProvider = TooltipDefaults.rememberTooltipPositionProvider(
-            positioning = TooltipAnchorPosition.Above,
-            spacingBetweenTooltipAndAnchor = 10.dp,
+            positioning = if (tooltipAbove) TooltipAnchorPosition.Above else TooltipAnchorPosition.Below,
+            spacingBetweenTooltipAndAnchor = tooltipSpacing,
         ),
         tooltip = {
             PlainTooltip(
@@ -530,12 +618,13 @@ private fun BarAction(
             }
         },
         state = rememberTooltipState(),
+        modifier = modifier,
     ) {
         Box(
             modifier = Modifier
                 .size(48.dp)
                 .clip(CircleShape)
-                .then(if (selected) Modifier.background(activeBg) else Modifier),
+                .then(if (active) Modifier.background(activeBg) else Modifier),
             contentAlignment = Alignment.Center,
         ) {
             IconButton(onClick = onClick, modifier = Modifier.size(48.dp)) {
@@ -548,6 +637,123 @@ private fun BarAction(
             }
         }
     }
+}
+
+@Composable
+fun SortMenuButton(
+    sort: SortOption,
+    onSelectField: (SortField) -> Unit,
+    modifier: Modifier = Modifier,
+    contentDescription: String = "Sort",
+    dismissOnFieldClick: Boolean = false,
+    extraItems: (@Composable ColumnScope.(dismiss: () -> Unit) -> Unit)? = null,
+) {
+    var open by remember { mutableStateOf(false) }
+    val cs = MaterialTheme.colorScheme
+
+    Box(modifier = modifier) {
+        ToolbarIconButton(
+            icon = Icons.AutoMirrored.Rounded.Sort,
+            description = contentDescription,
+            active = open,
+            tint = cs.primary,
+            onClick = { open = true },
+        )
+        FloatingDropdownMenu(
+            expanded = open,
+            onDismissRequest = { open = false },
+        ) {
+            SortField.entries.forEach { field ->
+                val selected = field == sort.field
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            text = field.name,
+                            style = MaterialTheme.typography.bodyMedium.copy(
+                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                            ),
+                            color = if (selected) cs.primary else cs.onSurface,
+                        )
+                    },
+                    trailingIcon = if (selected) {
+                        {
+                            Icon(
+                                imageVector = if (sort.ascending) Icons.Rounded.ArrowUpward else Icons.Rounded.ArrowDownward,
+                                contentDescription = if (sort.ascending) "Ascending" else "Descending",
+                                tint = cs.primary,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                    } else {
+                        null
+                    },
+                    onClick = {
+                        onSelectField(field)
+                        if (dismissOnFieldClick) open = false
+                    },
+                )
+            }
+            if (extraItems != null) {
+                HorizontalDivider(
+                    color = cs.outlineVariant.copy(alpha = 0.25f),
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                )
+                extraItems { open = false }
+            }
+        }
+    }
+}
+
+@Composable
+fun SortToggleMenuItem(
+    label: String,
+    checked: Boolean,
+    onClick: () -> Unit,
+) {
+    val cs = MaterialTheme.colorScheme
+    DropdownMenuItem(
+        text = {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    fontWeight = if (checked) FontWeight.Medium else FontWeight.Normal,
+                ),
+                color = if (checked) cs.primary else cs.onSurface,
+            )
+        },
+        trailingIcon = if (checked) {
+            {
+                Icon(
+                    imageVector = Icons.Rounded.Check,
+                    contentDescription = null,
+                    tint = cs.primary,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+        } else {
+            null
+        },
+        onClick = onClick,
+    )
+}
+
+@Composable
+private fun BarAction(
+    icon: ImageVector,
+    description: String,
+    tint: Color = MaterialTheme.colorScheme.primary,
+    selected: Boolean = false,
+    onClick: () -> Unit,
+) {
+    ToolbarIconButton(
+        icon = icon,
+        description = description,
+        active = selected,
+        tint = tint,
+        tooltipAbove = true,
+        tooltipSpacing = 10.dp,
+        onClick = onClick,
+    )
 }
 
 internal data class SelectionMenuEntry(
@@ -624,33 +830,15 @@ fun SelectionBar(
                         selected = menu,
                         onClick = { menu = true },
                     )
-                    DropdownMenu(
+                    FloatingDropdownMenu(
                         expanded = menu,
                         onDismissRequest = { menu = false },
-                        offset = DpOffset(x = 0.dp, y = (-8).dp),
-                        shape = RoundedCornerShape(20.dp),
-                        containerColor = cs.surfaceContainerHigh,
-                        tonalElevation = 4.dp,
-                        shadowElevation = 8.dp,
-                        border = BorderStroke(1.dp, cs.outlineVariant.copy(alpha = 0.35f)),
+                        offset = DpOffset(x = (-8).dp, y = (-10).dp),
                     ) {
                         menuEntries.forEach { entry ->
-                            DropdownMenuItem(
-                                text = {
-                                    Text(
-                                        text = entry.label,
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = cs.onSurface,
-                                    )
-                                },
-                                leadingIcon = {
-                                    Icon(
-                                        imageVector = entry.icon,
-                                        contentDescription = null,
-                                        tint = cs.primary,
-                                        modifier = Modifier.size(20.dp),
-                                    )
-                                },
+                            FloatingMenuItem(
+                                text = entry.label,
+                                icon = entry.icon,
                                 onClick = {
                                     menu = false
                                     entry.onClick()
