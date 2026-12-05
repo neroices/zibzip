@@ -13,8 +13,10 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -67,6 +69,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
+import dev.neroices.zibzip.ui.components.FloatingFabSize
 import dev.neroices.zibzip.data.CrashReportManager
 import dev.neroices.zibzip.data.OpResult
 import dev.neroices.zibzip.data.withToggledPinnedShortcut
@@ -75,7 +78,6 @@ import dev.neroices.zibzip.zibzipApp
 import dev.neroices.zibzip.ui.archive.ArchiveViewerScreen
 import dev.neroices.zibzip.ui.archive.ArchivesViewModel
 import dev.neroices.zibzip.ui.audio.AudioMiniPlayer
-import dev.neroices.zibzip.ui.audio.AudioMiniPlayerFab
 import dev.neroices.zibzip.ui.audio.MiniPlayerDock
 import dev.neroices.zibzip.ui.library.CategoriesScreen
 import dev.neroices.zibzip.ui.library.LibrarySelectionBar
@@ -145,10 +147,43 @@ fun ZibzipRoot() {
     val density = LocalDensity.current
     var floatingChromeHeightPx by remember { mutableIntStateOf(0) }
     var navBaseHeightPx by remember { mutableIntStateOf(0) }
+    var expandedAudioHeightPx by remember { mutableIntStateOf(0) }
+    var tasksHeightPx by remember { mutableIntStateOf(0) }
     val hasTasks = runningTasks.isNotEmpty()
 
     val isExpandedAudioVisible = isAudioActive && miniPlayerDock == MiniPlayerDock.Expanded
-    val fallbackChromeHeight = 80.dp + (if (isExpandedAudioVisible) 130.dp else 0.dp) + (if (hasTasks) 64.dp else 0.dp)
+    val navBaseHeight = if (navBaseHeightPx > 0) with(density) { navBaseHeightPx.toDp() } else 60.dp
+    val expandedAudioExtra = if (expandedAudioHeightPx > 0) {
+        with(density) { expandedAudioHeightPx.toDp() } + 12.dp
+    } else {
+        130.dp
+    }
+    val audioSlotHeightTarget = when {
+        isExpandedAudioVisible -> (expandedAudioExtra - 12.dp).coerceAtLeast(0.dp)
+        isAudioActive -> FloatingFabSize
+        else -> 0.dp
+    }
+    val audioColumnSpacerHeight by animateDpAsState(
+        targetValue = audioSlotHeightTarget,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessMediumLow,
+        ),
+        label = "audioColumnSpacerHeight",
+    )
+    val tasksExtra = when {
+        !hasTasks -> 0.dp
+        tasksHeightPx > 0 -> with(density) { tasksHeightPx.toDp() } + 12.dp
+        else -> 64.dp
+    }
+    val navFabAnchor = navBaseHeight + 18.dp
+    val fabBottomTarget = navFabAnchor + tasksExtra + when {
+        isExpandedAudioVisible -> expandedAudioExtra
+        isAudioActive && miniPlayerDock == MiniPlayerDock.Right -> FloatingFabSize + 12.dp
+        else -> 0.dp
+    }
+
+    val fallbackChromeHeight = 80.dp + (if (isExpandedAudioVisible) expandedAudioExtra else 0.dp) + tasksExtra
     val effectiveChromeHeight = if (floatingChromeHeightPx > 0) with(density) { floatingChromeHeightPx.toDp() } else fallbackChromeHeight
     val targetClearance = effectiveChromeHeight + 76.dp
     val bottomClearance by animateDpAsState(
@@ -160,7 +195,7 @@ fun ZibzipRoot() {
         label = "floatingBarClearance",
     )
     val navFabAnchorBottom by animateDpAsState(
-        targetValue = if (navBaseHeightPx > 0) with(density) { navBaseHeightPx.toDp() } + 18.dp else 78.dp,
+        targetValue = navFabAnchor,
         animationSpec = spring(
             dampingRatio = Spring.DampingRatioNoBouncy,
             stiffness = Spring.StiffnessMediumLow,
@@ -315,8 +350,7 @@ fun ZibzipRoot() {
                             vm = filesVm,
                             onOpenArchive = archivesVm::openArchive,
                             showFab = clipboard == null,
-                            hasActiveOperations = runningTasks.isNotEmpty(),
-                            isAudioDockedRight = isAudioActive && miniPlayerDock == MiniPlayerDock.Right,
+                            fabBottomTarget = fabBottomTarget,
                             onOpenImage = { imgs, idx -> imageViewerArgs = ImageViewerArgs(imgs, idx) },
                             onOpenVideo = { path -> videoPlayerArgs = VideoPlayerArgs(path) },
                             onOpenText = { path, isReadOnly -> textEditorArgs = TextEditorArgs(path, isReadOnly) },
@@ -390,17 +424,13 @@ fun ZibzipRoot() {
                             tasks = runningTasks,
                             onCancelTask = { id -> app.runner.cancel(id) },
                             onCancelAll = app.runner::cancelAll,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        AudioMiniPlayer(
-                            controller = app.audioPlayer,
-                            dock = miniPlayerDock,
-                            dockSideForTransition = lastDockedSide,
-                            onDockChange = setMiniPlayerDock,
                             modifier = Modifier
-                                .widthIn(max = 352.dp)
-                                .fillMaxWidth(),
+                                .fillMaxWidth()
+                                .onSizeChanged { tasksHeightPx = it.height },
                         )
+                        if (audioColumnSpacerHeight > 0.dp) {
+                            Spacer(modifier = Modifier.height(audioColumnSpacerHeight))
+                        }
                         Column(
                             modifier = Modifier.onSizeChanged { navBaseHeightPx = it.height },
                             horizontalAlignment = Alignment.CenterHorizontally,
@@ -475,16 +505,19 @@ fun ZibzipRoot() {
                         }
                     }
 
-                    AudioMiniPlayerFab(
+                    AudioMiniPlayer(
                         controller = app.audioPlayer,
                         dock = miniPlayerDock,
+                        dockSideForTransition = lastDockedSide,
+                        navBaseHeight = navBaseHeight,
+                        navFabAnchorBottom = navFabAnchorBottom,
                         onDockChange = setMiniPlayerDock,
+                        onMeasuredHeightPx = { expandedAudioHeightPx = it },
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
                             .navigationBarsPadding()
                             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
                             .padding(horizontal = 16.dp)
-                            .padding(bottom = navFabAnchorBottom)
                             .fillMaxWidth(),
                     )
                 }
