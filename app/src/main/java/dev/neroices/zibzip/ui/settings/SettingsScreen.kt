@@ -1,8 +1,7 @@
 package dev.neroices.zibzip.ui.settings
 
+import android.content.Context
 import android.os.Build
-import dev.neroices.zibzip.BuildConfig
-import dev.neroices.zibzip.data.CrashReportManager
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -15,17 +14,21 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -37,19 +40,18 @@ import androidx.compose.material.icons.automirrored.outlined.Sort
 import androidx.compose.material.icons.outlined.BlurOn
 import androidx.compose.material.icons.outlined.BugReport
 import androidx.compose.material.icons.outlined.Code
+import androidx.compose.material.icons.outlined.ColorLens
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.DeleteSweep
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.DriveFolderUpload
 import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.Folder
-import androidx.compose.material.icons.outlined.FolderZip
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Visibility
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -66,31 +68,46 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import dev.neroices.zibzip.BuildConfig
 import dev.neroices.zibzip.R
-import dev.neroices.zibzip.domain.formatSize
 import dev.neroices.zibzip.data.AppSettings
+import dev.neroices.zibzip.data.CrashReportManager
 import dev.neroices.zibzip.data.ThemeMode
+import dev.neroices.zibzip.data.TrashStats
 import dev.neroices.zibzip.domain.SortField
+import dev.neroices.zibzip.domain.formatSize
 import dev.neroices.zibzip.ui.components.ConfirmDialog
-import dev.neroices.zibzip.ui.files.FloatingBarClearance
 import dev.neroices.zibzip.ui.files.LocalFloatingBarClearance
 import dev.neroices.zibzip.ui.shareTextFile
 import dev.neroices.zibzip.zibzipApp
+import java.io.OutputStream
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** Open-source engine & library credits. */
 data class Library(val name: String, val purpose: String, val license: String, val url: String)
@@ -100,115 +117,115 @@ val OpenSourceLibraries = listOf(
         "zip (deflate-zlib-ng)",
         "ZIP compression, extraction, and AES encryption",
         "MIT",
-        "https://github.com/zip-rs/zip2"
+        "https://github.com/zip-rs/zip2",
     ),
     Library(
         "sevenz-rust2",
         "7-Zip LZMA, LZMA2, and AES archive compression and decompression",
         "Apache-2.0",
-        "https://github.com/hasenbanck/sevenz-rust2"
+        "https://github.com/hasenbanck/sevenz-rust2",
     ),
     Library(
         "rars",
         "RAR archive creation, extraction, and inspection",
         "Apache-2.0",
-        "https://github.com/bitplane/rars"
+        "https://github.com/bitplane/rars",
     ),
     Library(
         "rayon",
         "Parallel multi-threaded file scanning and sorting",
         "MIT / Apache-2.0",
-        "https://github.com/rayon-rs/rayon"
+        "https://github.com/rayon-rs/rayon",
     ),
     Library(
         "flate2",
         "DEFLATE and GZIP compression and decompression",
         "MIT / Apache-2.0",
-        "https://github.com/rust-lang/flate2-rs"
+        "https://github.com/rust-lang/flate2-rs",
     ),
     Library(
         "zstd",
         "Zstandard compression and decompression codecs",
         "MIT / Apache-2.0",
-        "https://github.com/gyscos/zstd-rs"
+        "https://github.com/gyscos/zstd-rs",
     ),
     Library(
         "tar",
         "TAR archive reading, creation, and extraction",
         "MIT / Apache-2.0",
-        "https://github.com/composefs/tar-rs"
+        "https://github.com/composefs/tar-rs",
     ),
     Library(
         "bzip2 (libbz2-rs-sys)",
         "Pure-Rust BZIP2 compression and decompression",
         "MIT / Apache-2.0",
-        "https://github.com/trifectatechfoundation/bzip2-rs"
+        "https://github.com/trifectatechfoundation/bzip2-rs",
     ),
     Library(
         "lzma-rust2",
         "Pure-Rust LZMA, LZMA2, and XZ streaming compression and decompression",
         "Apache-2.0",
-        "https://github.com/hasenbanck/lzma-rust2"
+        "https://github.com/hasenbanck/lzma-rust2",
     ),
     Library(
         "walkdir",
         "Fast recursive directory traversal for file scanning and search",
         "Unlicense / MIT",
-        "https://github.com/BurntSushi/walkdir"
+        "https://github.com/BurntSushi/walkdir",
     ),
     Library(
         "chrono",
         "Date and time handling for entry modification timestamps",
         "MIT / Apache-2.0",
-        "https://github.com/chronotope/chrono"
+        "https://github.com/chronotope/chrono",
     ),
     Library(
         "jni",
         "Rust JNI bindings for Kotlin and Android runtime interoperability",
         "MIT / Apache-2.0",
-        "https://github.com/jni-rs/jni-rs"
+        "https://github.com/jni-rs/jni-rs",
     ),
     Library(
         "Jetpack Compose",
         "Declarative UI toolkit for Android",
         "Apache-2.0",
-        "https://developer.android.com/compose"
+        "https://developer.android.com/compose",
     ),
     Library(
         "Material 3",
         "Material Design 3 components and dynamic theming",
         "Apache-2.0",
-        "https://m3.material.io"
+        "https://m3.material.io",
     ),
     Library(
         "Kotlinx Coroutines",
         "Asynchronous programming and structured concurrency",
         "Apache-2.0",
-        "https://github.com/Kotlin/kotlinx.coroutines"
+        "https://github.com/Kotlin/kotlinx.coroutines",
     ),
     Library(
         "AndroidX",
         "Activity Compose, Core KTX, and Lifecycle architecture components",
         "Apache-2.0",
-        "https://developer.android.com/jetpack/androidx"
+        "https://developer.android.com/jetpack/androidx",
     ),
     Library(
         "AndroidX Media3 (ExoPlayer)",
         "Video and media playback engine, UI components, and media session integration",
         "Apache-2.0",
-        "https://developer.android.com/media/media3"
+        "https://developer.android.com/media/media3",
     ),
     Library(
         "Kotlinx Serialization",
         "Structured JSON serialization for trash metadata and state persistence",
         "Apache-2.0",
-        "https://github.com/Kotlin/kotlinx.serialization"
+        "https://github.com/Kotlin/kotlinx.serialization",
     ),
     Library(
         "sora-editor",
-        "A cool and optimized code editor",
+        "Code editor component with syntax highlighting",
         "LGPL-2.1",
-        "https://github.com/Rosemoe/sora-editor"
+        "https://github.com/Rosemoe/sora-editor",
     ),
 )
 
@@ -219,7 +236,56 @@ enum class SettingsSubpage {
     Diagnostics,
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+internal sealed interface TrashUiState {
+    data object Loading : TrashUiState
+    data class Loaded(val stats: TrashStats) : TrashUiState
+    data object Error : TrashUiState
+}
+
+internal fun emptyTrashTitle(state: TrashUiState): String =
+    if (state is TrashUiState.Loaded && state.stats.totalBytes > 0L) {
+        "Empty trash (${formatSize(state.stats.totalBytes)})"
+    } else {
+        "Empty trash"
+    }
+
+internal fun emptyTrashSubtitle(state: TrashUiState): String = when (state) {
+    TrashUiState.Loading -> "Checking trash..."
+    TrashUiState.Error -> "Unable to read trash status"
+    is TrashUiState.Loaded -> {
+        if (state.stats.count == 0) {
+            "Trash is empty"
+        } else {
+            val unit = if (state.stats.count == 1) "item" else "items"
+            "${state.stats.count} $unit · ${formatSize(state.stats.totalBytes)} in trash"
+        }
+    }
+}
+
+internal fun emptyTrashConfirmMessage(state: TrashUiState): String {
+    val sizeLabel = if (state is TrashUiState.Loaded && state.stats.totalBytes > 0L) {
+        " (${formatSize(state.stats.totalBytes)})"
+    } else {
+        ""
+    }
+    return "All items$sizeLabel in trash will be permanently deleted.\n\nThis cannot be undone."
+}
+
+internal fun writeUtf8Text(openStream: () -> OutputStream?, content: String) {
+    val stream = openStream() ?: error("Unable to open output stream")
+    stream.use { it.write(content.toByteArray(Charsets.UTF_8)) }
+}
+
+private fun openExternalUri(context: Context, uriHandler: UriHandler, url: String) {
+    try {
+        uriHandler.openUri(url)
+    } catch (_: Exception) {
+        context.zibzipApp.toast("No app found to open link")
+    }
+}
+
+private fun TextStyle.tabular(): TextStyle = copy(fontFeatureSettings = "tnum")
+
 @Composable
 fun SettingsScreen(
     settings: AppSettings,
@@ -241,12 +307,12 @@ fun SettingsScreen(
         targetState = subpage,
         transitionSpec = {
             if (targetState.ordinal > initialState.ordinal) {
-                (slideInHorizontally { width -> width } + fadeIn()).togetherWith(
-                    slideOutHorizontally { width -> -width } + fadeOut()
+                (slideInHorizontally { width -> width / 4 } + fadeIn()).togetherWith(
+                    slideOutHorizontally { width -> -width / 4 } + fadeOut(),
                 )
             } else {
-                (slideInHorizontally { width -> -width } + fadeIn()).togetherWith(
-                    slideOutHorizontally { width -> width } + fadeOut()
+                (slideInHorizontally { width -> -width / 4 } + fadeIn()).togetherWith(
+                    slideOutHorizontally { width -> width / 4 } + fadeOut(),
                 )
             }
         },
@@ -277,7 +343,6 @@ fun SettingsScreen(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun MainSettingsPage(
     settings: AppSettings,
@@ -287,59 +352,30 @@ private fun MainSettingsPage(
     val context = LocalContext.current
     val cs = MaterialTheme.colorScheme
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .statusBarsPadding()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
+    SettingsPageContainer {
         Text(
             text = "Settings",
             style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.SemiBold),
             color = cs.onSurface,
-            modifier = Modifier.padding(top = 16.dp, bottom = 4.dp),
+            modifier = Modifier
+                .padding(top = 16.dp, bottom = 4.dp)
+                .semantics { heading() },
         )
 
         SectionHeader(icon = Icons.Outlined.Palette, title = "Appearance")
         SettingsCard {
-            Text(
-                text = "Theme",
-                style = MaterialTheme.typography.labelMedium,
-                color = cs.onSurfaceVariant,
-                modifier = Modifier.padding(start = 16.dp, top = 14.dp, bottom = 8.dp),
+            SettingsSegmentedSelector(
+                label = "Theme",
+                options = ThemeMode.entries,
+                selected = settings.theme,
+                optionLabel = { if (it == ThemeMode.System) "System" else it.name },
+                onSelect = { mode -> onUpdate { it.copy(theme = mode) } },
             )
-            SingleChoiceSegmentedButtonRow(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 2.dp),
-            ) {
-                val themeModes = listOf(ThemeMode.System, ThemeMode.Light, ThemeMode.Dark)
-                themeModes.forEachIndexed { index, mode ->
-                    SegmentedButton(
-                        selected = settings.theme == mode,
-                        onClick = { onUpdate { it.copy(theme = mode) } },
-                        shape = SegmentedButtonDefaults.itemShape(index = index, count = themeModes.size),
-                        colors = SegmentedButtonDefaults.colors(
-                            activeContainerColor = cs.primaryContainer,
-                            activeContentColor = cs.onPrimaryContainer,
-                            inactiveContainerColor = cs.surfaceContainer,
-                            inactiveContentColor = cs.onSurfaceVariant,
-                        ),
-                    ) {
-                        Text(
-                            text = if (mode == ThemeMode.System) "System" else mode.name,
-                            style = MaterialTheme.typography.labelMedium,
-                        )
-                    }
-                }
-            }
 
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 CardDivider()
                 SettingsSwitchRow(
-                    icon = Icons.Outlined.Palette,
+                    icon = Icons.Outlined.ColorLens,
                     title = "Dynamic color",
                     subtitle = "Use colors from your wallpaper",
                     checked = settings.dynamicColor,
@@ -359,37 +395,13 @@ private fun MainSettingsPage(
 
         SectionHeader(icon = Icons.Outlined.Folder, title = "Files")
         SettingsCard {
-            Text(
-                text = "Sort by",
-                style = MaterialTheme.typography.labelMedium,
-                color = cs.onSurfaceVariant,
-                modifier = Modifier.padding(start = 16.dp, top = 14.dp, bottom = 8.dp),
+            SettingsSegmentedSelector(
+                label = "Sort by",
+                options = SortField.entries,
+                selected = settings.sort.field,
+                optionLabel = { it.name },
+                onSelect = { field -> onUpdate { it.copy(sort = it.sort.copy(field = field)) } },
             )
-            SingleChoiceSegmentedButtonRow(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 2.dp),
-            ) {
-                val sortFields = SortField.entries
-                sortFields.forEachIndexed { index, field ->
-                    SegmentedButton(
-                        selected = settings.sort.field == field,
-                        onClick = { onUpdate { it.copy(sort = it.sort.copy(field = field)) } },
-                        shape = SegmentedButtonDefaults.itemShape(index = index, count = sortFields.size),
-                        colors = SegmentedButtonDefaults.colors(
-                            activeContainerColor = cs.primaryContainer,
-                            activeContentColor = cs.onPrimaryContainer,
-                            inactiveContainerColor = cs.surfaceContainer,
-                            inactiveContentColor = cs.onSurfaceVariant,
-                        ),
-                    ) {
-                        Text(
-                            text = field.name,
-                            style = MaterialTheme.typography.labelMedium,
-                        )
-                    }
-                }
-            }
 
             CardDivider()
             SettingsSwitchRow(
@@ -439,60 +451,35 @@ private fun MainSettingsPage(
             if (settings.useTrash) {
                 CardDivider()
                 var showEmptyConfirm by remember { mutableStateOf(false) }
-                var trashStats by remember { mutableStateOf<dev.neroices.zibzip.data.TrashStats?>(null) }
+                var trashState by remember { mutableStateOf<TrashUiState>(TrashUiState.Loading) }
                 LaunchedEffect(settings.useTrash) {
-                    trashStats = context.zibzipApp.trash.getTrashStats()
-                }
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { showEmptyConfirm = true }
-                        .padding(horizontal = 16.dp, vertical = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.DeleteSweep,
-                        contentDescription = null,
-                        tint = cs.error,
-                        modifier = Modifier.size(24.dp),
-                    )
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .padding(horizontal = 14.dp),
-                    ) {
-                        Text(
-                            text = if (trashStats != null && trashStats!!.totalBytes > 0) {
-                                "Empty trash (${formatSize(trashStats!!.totalBytes)})"
-                            } else {
-                                "Empty trash"
-                            },
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = cs.onSurface,
-                        )
-                        Text(
-                            text = when {
-                                trashStats == null -> "Permanently remove all trashed items"
-                                trashStats!!.count == 0 -> "Trash is empty"
-                                else -> {
-                                    val count = trashStats!!.count
-                                    val unit = if (count == 1) "item" else "items"
-                                    val bytes = formatSize(trashStats!!.totalBytes)
-                                    "$count $unit · $bytes in trash"
-                                }
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = cs.onSurfaceVariant,
-                        )
+                    trashState = TrashUiState.Loading
+                    trashState = try {
+                        TrashUiState.Loaded(context.zibzipApp.trash.getTrashStats())
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        TrashUiState.Error
                     }
                 }
 
+                val canEmptyTrash = trashState !is TrashUiState.Loading &&
+                    (trashState as? TrashUiState.Loaded)?.stats?.count != 0
+
+                SettingsActionRow(
+                    title = emptyTrashTitle(trashState),
+                    subtitle = emptyTrashSubtitle(trashState),
+                    icon = Icons.Outlined.DeleteSweep,
+                    iconTint = cs.error,
+                    enabled = canEmptyTrash,
+                    tabularNumbers = true,
+                    onClick = { showEmptyConfirm = true },
+                )
+
                 if (showEmptyConfirm) {
-                    val sizeLabel = if (trashStats != null && trashStats!!.totalBytes > 0) " (${formatSize(trashStats!!.totalBytes)})" else ""
                     ConfirmDialog(
-                        title = "Empty Trash?",
-                        message = "All items$sizeLabel in Trash will be permanently deleted.\n\nThis cannot be undone.",
+                        title = "Empty trash?",
+                        message = emptyTrashConfirmMessage(trashState),
                         confirmLabel = "Empty",
                         onDismiss = { showEmptyConfirm = false },
                         onConfirm = {
@@ -500,7 +487,13 @@ private fun MainSettingsPage(
                             val app = context.zibzipApp
                             val started = app.runner.start("Emptying trash", trackSpeed = false) { p ->
                                 val count = app.trash.emptyTrash(p)
-                                trashStats = app.trash.getTrashStats()
+                                trashState = try {
+                                    TrashUiState.Loaded(app.trash.getTrashStats())
+                                } catch (e: CancellationException) {
+                                    throw e
+                                } catch (_: Exception) {
+                                    TrashUiState.Error
+                                }
                                 if (count > 0) "Emptied $count items from trash" else "Trash is already empty"
                             }
                             if (!started) app.toast("Too many operations running")
@@ -513,46 +506,30 @@ private fun MainSettingsPage(
 
         SectionHeader(icon = Icons.Outlined.Info, title = "About")
         SettingsCard {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { onNavigateToAbout() }
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Image(
-                    painter = painterResource(R.drawable.ic_app_logo),
-                    contentDescription = "zibzip",
-                    modifier = Modifier
-                        .size(28.dp)
-                        .clip(RoundedCornerShape(7.dp)),
-                )
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(horizontal = 14.dp),
-                ) {
-                    Text(
-                        text = "zibzip",
-                        style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
-                        color = cs.onSurface,
+            SettingsActionRow(
+                title = "zibzip",
+                subtitle = "Version ${BuildConfig.VERSION_NAME} · Developer · Licenses",
+                tabularNumbers = true,
+                leading = {
+                    Image(
+                        painter = painterResource(R.drawable.ic_app_logo),
+                        contentDescription = null,
+                        modifier = Modifier
+                            .size(28.dp)
+                            .clip(RoundedCornerShape(8.dp)),
                     )
-                    Text(
-                        text = "Version ${BuildConfig.VERSION_NAME} · Developer · Licenses",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = cs.onSurfaceVariant,
+                },
+                trailing = {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                        contentDescription = null,
+                        tint = cs.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp),
                     )
-                }
-                Icon(
-                    imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
-                    contentDescription = null,
-                    tint = cs.onSurfaceVariant,
-                    modifier = Modifier.size(20.dp),
-                )
-            }
+                },
+                onClick = onNavigateToAbout,
+            )
         }
-
-        Spacer(Modifier.height(LocalFloatingBarClearance.current))
     }
 }
 
@@ -562,40 +539,13 @@ private fun AboutDeveloperPage(
     onNavigateToLibraries: () -> Unit,
     onNavigateToDiagnostics: () -> Unit,
 ) {
+    val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
     val cs = MaterialTheme.colorScheme
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .statusBarsPadding()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        // Top Navigation Bar
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 8.dp),
-        ) {
-            IconButton(onClick = onBack) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                    contentDescription = "Back",
-                    tint = cs.onSurface,
-                )
-            }
-            Text(
-                text = "About",
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                color = cs.onSurface,
-                modifier = Modifier.padding(start = 4.dp),
-            )
-        }
+    SettingsPageContainer {
+        SubpageTopBar(title = "About", onBack = onBack)
 
-        // Hero Header
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -604,25 +554,25 @@ private fun AboutDeveloperPage(
         ) {
             Image(
                 painter = painterResource(R.drawable.ic_app_logo),
-                contentDescription = "zibzip",
+                contentDescription = null,
                 modifier = Modifier
                     .size(76.dp)
                     .clip(CircleShape),
             )
             Text(
                 text = "zibzip",
-                style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
+                style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.SemiBold),
                 color = cs.onSurface,
                 modifier = Modifier.padding(top = 12.dp),
             )
             Text(
                 text = "Version ${BuildConfig.VERSION_NAME}",
-                style = MaterialTheme.typography.labelMedium,
+                style = MaterialTheme.typography.labelMedium.tabular(),
                 color = cs.primary,
-                modifier = Modifier.padding(top = 2.dp),
+                modifier = Modifier.padding(top = 4.dp),
             )
             Text(
-                text = "An archive and file manager for Android, built with Jetpack Compose, Material 3, and a native Rust core.",
+                text = "An archive and file manager for Android, built with Jetpack Compose, Material 3, and a native Rust core",
                 style = MaterialTheme.typography.bodySmall,
                 color = cs.onSurfaceVariant,
                 textAlign = TextAlign.Center,
@@ -630,30 +580,36 @@ private fun AboutDeveloperPage(
                     .fillMaxWidth(0.9f)
                     .padding(top = 8.dp),
             )
-            Text(
-                text = "Licensed under GPL-3.0",
-                style = MaterialTheme.typography.labelSmall,
-                color = cs.onSurfaceVariant,
+            Box(
+                contentAlignment = Alignment.Center,
                 modifier = Modifier
-                    .padding(top = 8.dp)
-                    .clip(RoundedCornerShape(6.dp))
-                    .clickable { runCatching { uriHandler.openUri("https://www.gnu.org/licenses/gpl-3.0.html") } }
-                    .padding(horizontal = 6.dp, vertical = 2.dp),
-            )
+                    .padding(top = 4.dp)
+                    .defaultMinSize(minHeight = 48.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable(role = Role.Button) {
+                        openExternalUri(context, uriHandler, "https://www.gnu.org/licenses/gpl-3.0.html")
+                    }
+                    .padding(horizontal = 12.dp),
+            ) {
+                Text(
+                    text = "Licensed under GPL-3.0",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = cs.onSurfaceVariant,
+                )
+            }
         }
 
-        // Developer Section (email removed as requested)
         SectionHeader(icon = Icons.Outlined.Code, title = "Developer")
         SettingsCard {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Image(
                     painter = painterResource(R.drawable.avatar_neroices),
-                    contentDescription = "neroices",
+                    contentDescription = null,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
                         .size(44.dp)
@@ -662,7 +618,7 @@ private fun AboutDeveloperPage(
                 Column(
                     modifier = Modifier
                         .weight(1f)
-                        .padding(horizontal = 14.dp),
+                        .padding(horizontal = 16.dp),
                 ) {
                     Text(
                         text = "neroices",
@@ -678,203 +634,80 @@ private fun AboutDeveloperPage(
             }
 
             CardDivider()
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { runCatching { uriHandler.openUri("https://github.com/neroices") } }
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_github),
-                    contentDescription = null,
-                    tint = cs.onSurfaceVariant,
-                    modifier = Modifier.size(24.dp),
-                )
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(horizontal = 14.dp),
-                ) {
-                    Text(
-                        text = "GitHub",
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = cs.onSurface,
+            SettingsActionRow(
+                title = "GitHub",
+                subtitle = "@neroices",
+                leading = {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_github),
+                        contentDescription = null,
+                        tint = cs.onSurfaceVariant,
+                        modifier = Modifier.size(24.dp),
                     )
-                    Text(
-                        text = "@neroices",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = cs.onSurfaceVariant,
-                    )
-                }
-                Icon(
-                    imageVector = Icons.AutoMirrored.Outlined.OpenInNew,
-                    contentDescription = null,
-                    tint = cs.onSurfaceVariant,
-                    modifier = Modifier.size(18.dp),
-                )
-            }
+                },
+                trailing = { ExternalLinkTrailingIcon() },
+                onClick = { openExternalUri(context, uriHandler, "https://github.com/neroices") },
+            )
 
             CardDivider()
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { runCatching { uriHandler.openUri("https://x.com/xeroices") } }
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_x),
-                    contentDescription = null,
-                    tint = cs.onSurfaceVariant,
-                    modifier = Modifier.size(24.dp),
-                )
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(horizontal = 14.dp),
-                ) {
-                    Text(
-                        text = "X",
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = cs.onSurface,
+            SettingsActionRow(
+                title = "X",
+                subtitle = "@xeroices",
+                leading = {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_x),
+                        contentDescription = null,
+                        tint = cs.onSurfaceVariant,
+                        modifier = Modifier.size(24.dp),
                     )
-                    Text(
-                        text = "@xeroices",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = cs.onSurfaceVariant,
-                    )
-                }
-                Icon(
-                    imageVector = Icons.AutoMirrored.Outlined.OpenInNew,
-                    contentDescription = null,
-                    tint = cs.onSurfaceVariant,
-                    modifier = Modifier.size(18.dp),
-                )
-            }
+                },
+                trailing = { ExternalLinkTrailingIcon() },
+                onClick = { openExternalUri(context, uriHandler, "https://x.com/xeroices") },
+            )
 
             CardDivider()
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { runCatching { uriHandler.openUri("https://neroices.github.io") } }
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.Language,
-                    contentDescription = null,
-                    tint = cs.onSurfaceVariant,
-                    modifier = Modifier.size(24.dp),
-                )
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(horizontal = 14.dp),
-                ) {
-                    Text(
-                        text = "Website",
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = cs.onSurface,
-                    )
-                    Text(
-                        text = "Visit developer site",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = cs.onSurfaceVariant,
-                    )
-                }
-                Icon(
-                    imageVector = Icons.AutoMirrored.Outlined.OpenInNew,
-                    contentDescription = null,
-                    tint = cs.onSurfaceVariant,
-                    modifier = Modifier.size(18.dp),
-                )
-            }
+            SettingsActionRow(
+                title = "Website",
+                subtitle = "Visit developer site",
+                icon = Icons.Outlined.Language,
+                trailing = { ExternalLinkTrailingIcon() },
+                onClick = { openExternalUri(context, uriHandler, "https://neroices.github.io") },
+            )
         }
 
-        // Open Source Libraries Section
-        SectionHeader(icon = Icons.Outlined.Description, title = "Open source libraries")
+        SectionHeader(icon = Icons.Outlined.Info, title = "Resources")
         SettingsCard {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { onNavigateToLibraries() }
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.Description,
-                    contentDescription = null,
-                    tint = cs.onSurfaceVariant,
-                    modifier = Modifier.size(24.dp),
-                )
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(horizontal = 14.dp),
-                ) {
-                    Text(
-                        text = "Open source libraries",
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = cs.onSurface,
+            SettingsActionRow(
+                title = "Open source libraries",
+                subtitle = "Third-party components & licenses",
+                icon = Icons.Outlined.Description,
+                trailing = {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                        contentDescription = null,
+                        tint = cs.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp),
                     )
-                    Text(
-                        text = "Third-party components & licenses",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = cs.onSurfaceVariant,
-                    )
-                }
-                Icon(
-                    imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
-                    contentDescription = null,
-                    tint = cs.onSurfaceVariant,
-                    modifier = Modifier.size(20.dp),
-                )
-            }
-        }
+                },
+                onClick = onNavigateToLibraries,
+            )
 
-        // Diagnostics Section
-        SectionHeader(icon = Icons.Outlined.BugReport, title = "Diagnostics")
-        SettingsCard {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { onNavigateToDiagnostics() }
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.BugReport,
-                    contentDescription = null,
-                    tint = cs.onSurfaceVariant,
-                    modifier = Modifier.size(24.dp),
-                )
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(horizontal = 14.dp),
-                ) {
-                    Text(
-                        text = "Diagnostics & logs",
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = cs.onSurface,
+            CardDivider()
+            SettingsActionRow(
+                title = "Diagnostics & logs",
+                subtitle = "Save logs, share diagnostics, or report issues",
+                icon = Icons.Outlined.BugReport,
+                trailing = {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                        contentDescription = null,
+                        tint = cs.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp),
                     )
-                    Text(
-                        text = "Save logs, share diagnostics, or report issues",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = cs.onSurfaceVariant,
-                    )
-                }
-                Icon(
-                    imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
-                    contentDescription = null,
-                    tint = cs.onSurfaceVariant,
-                    modifier = Modifier.size(20.dp),
-                )
-            }
+                },
+                onClick = onNavigateToDiagnostics,
+            )
         }
-
-        Spacer(Modifier.height(LocalFloatingBarClearance.current))
     }
 }
 
@@ -884,170 +717,93 @@ private fun DiagnosticsPage(
 ) {
     val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
-    val cs = MaterialTheme.colorScheme
+    val scope = rememberCoroutineScope()
+    val logFileName = remember { CrashReportManager.getLogFileName() }
+    var isExporting by remember { mutableStateOf(false) }
 
     val saveLogLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.CreateDocument("text/plain")
+        contract = ActivityResultContracts.CreateDocument("text/plain"),
     ) { uri ->
         if (uri != null) {
-            val report = CrashReportManager.buildFullDiagnosticReport()
-            runCatching {
-                context.contentResolver.openOutputStream(uri)?.use { os ->
-                    os.write(report.toByteArray(Charsets.UTF_8))
+            scope.launch {
+                isExporting = true
+                try {
+                    withContext(Dispatchers.IO) {
+                        val report = CrashReportManager.buildFullDiagnosticReport()
+                        writeUtf8Text({ context.contentResolver.openOutputStream(uri) }, report)
+                    }
+                    context.zibzipApp.toast("Log saved successfully")
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    context.zibzipApp.toast("Failed to save log file")
+                } finally {
+                    isExporting = false
                 }
-                context.zibzipApp.toast("Log saved successfully")
-            }.onFailure {
-                context.zibzipApp.toast("Failed to save log file")
             }
         }
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .statusBarsPadding()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        // Top Navigation Bar
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 8.dp),
-        ) {
-            IconButton(onClick = onBack) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                    contentDescription = "Back",
-                    tint = cs.onSurface,
-                )
-            }
-            Text(
-                text = "Diagnostics",
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                color = cs.onSurface,
-                modifier = Modifier.padding(start = 4.dp),
-            )
-        }
+    SettingsPageContainer {
+        SubpageTopBar(title = "Diagnostics", onBack = onBack)
 
         SectionHeader(icon = Icons.Outlined.BugReport, title = "Logs")
         SettingsCard {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { saveLogLauncher.launch(CrashReportManager.getLogFileName()) }
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.FileDownload,
-                    contentDescription = null,
-                    tint = cs.onSurfaceVariant,
-                    modifier = Modifier.size(24.dp),
-                )
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(horizontal = 14.dp),
-                ) {
-                    Text(
-                        text = "Save log to file",
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = cs.onSurface,
-                    )
-                    Text(
-                        text = "Choose folder to save ${CrashReportManager.getLogFileName()}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = cs.onSurfaceVariant,
-                    )
-                }
-            }
+            SettingsActionRow(
+                title = "Save log to file",
+                subtitle = "Choose folder to save $logFileName",
+                icon = Icons.Outlined.FileDownload,
+                enabled = !isExporting,
+                tabularNumbers = true,
+                onClick = { saveLogLauncher.launch(logFileName) },
+            )
 
             CardDivider()
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable {
-                        val report = CrashReportManager.buildFullDiagnosticReport()
-                        context.shareTextFile(report, CrashReportManager.getLogFileName())
+            SettingsActionRow(
+                title = "Share log",
+                subtitle = "Send log to other apps or nearby devices",
+                icon = Icons.Outlined.Share,
+                enabled = !isExporting,
+                trailing = { ExternalLinkTrailingIcon() },
+                onClick = {
+                    scope.launch {
+                        isExporting = true
+                        try {
+                            val report = withContext(Dispatchers.IO) {
+                                CrashReportManager.buildFullDiagnosticReport()
+                            }
+                            context.shareTextFile(report, logFileName)
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (_: Exception) {
+                            context.zibzipApp.toast("Failed to share log file")
+                        } finally {
+                            isExporting = false
+                        }
                     }
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.Share,
-                    contentDescription = null,
-                    tint = cs.onSurfaceVariant,
-                    modifier = Modifier.size(24.dp),
-                )
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(horizontal = 14.dp),
-                ) {
-                    Text(
-                        text = "Share log",
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = cs.onSurface,
-                    )
-                    Text(
-                        text = "Send log to other apps or nearby devices",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = cs.onSurfaceVariant,
-                    )
-                }
-                Icon(
-                    imageVector = Icons.AutoMirrored.Outlined.OpenInNew,
-                    contentDescription = null,
-                    tint = cs.onSurfaceVariant,
-                    modifier = Modifier.size(18.dp),
-                )
-            }
+                },
+            )
         }
 
         SectionHeader(icon = Icons.Outlined.Info, title = "Support")
         SettingsCard {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { runCatching { uriHandler.openUri("https://github.com/neroices/zibzip/issues/new") } }
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_github),
-                    contentDescription = null,
-                    tint = cs.onSurfaceVariant,
-                    modifier = Modifier.size(24.dp),
-                )
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(horizontal = 14.dp),
-                ) {
-                    Text(
-                        text = "Report an issue on GitHub",
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = cs.onSurface,
+            SettingsActionRow(
+                title = "Report an issue on GitHub",
+                subtitle = "Open issue tracker in browser",
+                leading = {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_github),
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(24.dp),
                     )
-                    Text(
-                        text = "Open issue tracker in browser",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = cs.onSurfaceVariant,
-                    )
-                }
-                Icon(
-                    imageVector = Icons.AutoMirrored.Outlined.OpenInNew,
-                    contentDescription = null,
-                    tint = cs.onSurfaceVariant,
-                    modifier = Modifier.size(18.dp),
-                )
-            }
+                },
+                trailing = { ExternalLinkTrailingIcon() },
+                onClick = {
+                    openExternalUri(context, uriHandler, "https://github.com/neroices/zibzip/issues/new")
+                },
+            )
         }
-
-        Spacer(Modifier.height(LocalFloatingBarClearance.current))
     }
 }
 
@@ -1055,51 +811,28 @@ private fun DiagnosticsPage(
 private fun OpenSourceLibrariesPage(
     onBack: () -> Unit,
 ) {
+    val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
     val cs = MaterialTheme.colorScheme
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .statusBarsPadding()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        // Top Navigation Bar
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 8.dp, bottom = 4.dp),
-        ) {
-            IconButton(onClick = onBack) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                    contentDescription = "Back",
-                    tint = cs.onSurface,
-                )
-            }
-            Text(
-                text = "Open source libraries",
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                color = cs.onSurface,
-                modifier = Modifier.padding(start = 4.dp),
-            )
-        }
+    SettingsPageContainer(verticalSpacing = 12.dp) {
+        SubpageTopBar(title = "Open source libraries", onBack = onBack)
 
         OpenSourceLibraries.forEach { lib ->
             Surface(
-                shape = RoundedCornerShape(18.dp),
+                shape = RoundedCornerShape(16.dp),
                 color = cs.surfaceContainer,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable { runCatching { uriHandler.openUri(lib.url) } },
+                    .clip(RoundedCornerShape(16.dp))
+                    .clickable(role = Role.Button) {
+                        openExternalUri(context, uriHandler, lib.url)
+                    },
             ) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 13.dp),
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -1110,41 +843,153 @@ private fun OpenSourceLibrariesPage(
                             text = lib.name,
                             style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
                             color = cs.onSurface,
-                            modifier = Modifier.weight(1f, fill = false),
+                            modifier = Modifier.weight(1f),
                         )
-                        Surface(
-                            shape = RoundedCornerShape(6.dp),
-                            color = cs.surfaceContainerHigh,
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                             modifier = Modifier.padding(start = 8.dp),
                         ) {
-                            Text(
-                                text = lib.license,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = cs.onSurfaceVariant,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                            )
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = cs.surfaceContainerHigh,
+                            ) {
+                                Text(
+                                    text = lib.license,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = cs.onSurfaceVariant,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                )
+                            }
+                            ExternalLinkTrailingIcon()
                         }
                     }
                     Text(
                         text = lib.purpose,
                         style = MaterialTheme.typography.bodySmall,
                         color = cs.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 6.dp),
+                        modifier = Modifier.padding(top = 8.dp),
                     )
                 }
             }
         }
-
-        Spacer(Modifier.height(LocalFloatingBarClearance.current))
     }
+}
+
+@Composable
+private fun SettingsPageContainer(
+    verticalSpacing: Dp = 16.dp,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .statusBarsPadding(),
+        contentAlignment = Alignment.TopCenter,
+    ) {
+        Column(
+            modifier = Modifier
+                .widthIn(max = 640.dp)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(verticalSpacing),
+        ) {
+            content()
+            Spacer(Modifier.height(LocalFloatingBarClearance.current))
+        }
+    }
+}
+
+@Composable
+private fun SubpageTopBar(title: String, onBack: () -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 8.dp),
+    ) {
+        IconButton(onClick = onBack) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
+                contentDescription = "Back",
+                tint = cs.onSurface,
+            )
+        }
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+            color = cs.onSurface,
+            modifier = Modifier
+                .padding(start = 4.dp)
+                .semantics { heading() },
+        )
+    }
+}
+
+@Composable
+private fun <T> SettingsSegmentedSelector(
+    label: String,
+    options: List<T>,
+    selected: T,
+    optionLabel: (T) -> String,
+    onSelect: (T) -> Unit,
+) {
+    val cs = MaterialTheme.colorScheme
+    Text(
+        text = label,
+        style = MaterialTheme.typography.labelMedium,
+        color = cs.onSurfaceVariant,
+        modifier = Modifier.padding(start = 16.dp, top = 12.dp, bottom = 8.dp),
+    )
+    SingleChoiceSegmentedButtonRow(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 4.dp),
+    ) {
+        options.forEachIndexed { index, option ->
+            SegmentedButton(
+                selected = selected == option,
+                onClick = { onSelect(option) },
+                shape = SegmentedButtonDefaults.itemShape(index = index, count = options.size),
+                colors = SegmentedButtonDefaults.colors(
+                    activeContainerColor = cs.primaryContainer,
+                    activeContentColor = cs.onPrimaryContainer,
+                    inactiveContainerColor = cs.surfaceContainer,
+                    inactiveContentColor = cs.onSurfaceVariant,
+                ),
+            ) {
+                Text(
+                    text = optionLabel(option),
+                    style = MaterialTheme.typography.labelMedium,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ExternalLinkTrailingIcon() {
+    Icon(
+        imageVector = Icons.AutoMirrored.Outlined.OpenInNew,
+        contentDescription = null,
+        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.size(18.dp),
+    )
 }
 
 @Composable
 private fun SectionHeader(icon: ImageVector, title: String) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        modifier = Modifier.padding(start = 6.dp, top = 2.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier
+            .padding(start = 4.dp, top = 4.dp)
+            .semantics { heading() },
     ) {
         Icon(
             imageVector = icon,
@@ -1186,6 +1031,63 @@ private fun CardDivider() {
 }
 
 @Composable
+private fun SettingsActionRow(
+    title: String,
+    subtitle: String?,
+    onClick: () -> Unit,
+    enabled: Boolean = true,
+    tabularNumbers: Boolean = false,
+    icon: ImageVector? = null,
+    iconTint: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+    leading: (@Composable () -> Unit)? = null,
+    trailing: (@Composable () -> Unit)? = null,
+) {
+    val cs = MaterialTheme.colorScheme
+    val titleStyle = if (tabularNumbers) MaterialTheme.typography.bodyLarge.tabular() else MaterialTheme.typography.bodyLarge
+    val subtitleStyle = if (tabularNumbers) MaterialTheme.typography.bodySmall.tabular() else MaterialTheme.typography.bodySmall
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .alpha(if (enabled) 1f else 0.38f)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        when {
+            leading != null -> leading()
+            icon != null -> Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = iconTint,
+                modifier = Modifier.size(24.dp),
+            )
+        }
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .padding(horizontal = 16.dp),
+        ) {
+            Text(
+                text = title,
+                style = titleStyle,
+                color = cs.onSurface,
+            )
+            if (subtitle != null) {
+                Text(
+                    text = subtitle,
+                    style = subtitleStyle,
+                    color = cs.onSurfaceVariant,
+                )
+            }
+        }
+        if (trailing != null) {
+            trailing()
+        }
+    }
+}
+
+@Composable
 private fun SettingsSwitchRow(
     icon: ImageVector,
     title: String,
@@ -1197,8 +1099,12 @@ private fun SettingsSwitchRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable { onCheckedChange(!checked) }
-            .padding(horizontal = 16.dp, vertical = 11.dp),
+            .toggleable(
+                value = checked,
+                role = Role.Switch,
+                onValueChange = onCheckedChange,
+            )
+            .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
@@ -1210,7 +1116,7 @@ private fun SettingsSwitchRow(
         Column(
             modifier = Modifier
                 .weight(1f)
-                .padding(horizontal = 14.dp),
+                .padding(horizontal = 16.dp),
         ) {
             Text(
                 text = title,
@@ -1227,7 +1133,7 @@ private fun SettingsSwitchRow(
         }
         Switch(
             checked = checked,
-            onCheckedChange = onCheckedChange,
+            onCheckedChange = null,
             colors = SwitchDefaults.colors(
                 checkedThumbColor = cs.onPrimary,
                 checkedTrackColor = cs.primary,
