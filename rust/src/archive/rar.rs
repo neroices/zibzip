@@ -25,7 +25,13 @@ pub(crate) fn list_rar(
         } else {
             norm
         };
-        let last_modified = member.meta.file_time.unwrap_or(0) as i64 * 1000;
+        let last_modified = member
+            .times()
+            .ok()
+            .and_then(|times| times.modified)
+            .or_else(|| member.meta.modification_time())
+            .map(|ts| ts.unix_seconds() * 1000 + i64::from(ts.nanoseconds() / 1_000_000))
+            .unwrap_or(0);
         out.push(ArchiveEntryData {
             path,
             is_directory: is_dir,
@@ -185,11 +191,10 @@ pub(crate) fn create_rar(
             }
 
             let meta = entry.metadata().ok();
-            let mtime = meta.as_ref().and_then(|m| m.modified().ok()).and_then(|t| {
-                t.duration_since(std::time::UNIX_EPOCH)
-                    .ok()
-                    .map(|d| d.as_secs() as u32)
-            });
+            let mtime = meta
+                .as_ref()
+                .and_then(|m| m.modified().ok())
+                .and_then(|t| rars::Timestamp::try_from(t).ok());
 
             if entry.file_type().is_dir() {
                 builder

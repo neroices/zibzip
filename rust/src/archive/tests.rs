@@ -698,3 +698,63 @@ fn test_extract_compound_extension_collision_keep_both() {
 
     let _ = fs::remove_dir_all(&temp_dir);
 }
+
+#[test]
+fn test_rar_roundtrip_and_mtime() {
+    let temp_dir = std::env::temp_dir().join(format!(
+        "zibzip_rar_test_{}",
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    let src_dir = temp_dir.join("src");
+    let sub_dir = src_dir.join("nested");
+    fs::create_dir_all(&sub_dir).unwrap();
+    fs::write(src_dir.join("hello.txt"), b"rar payload").unwrap();
+    fs::write(sub_dir.join("data.bin"), vec![7u8; 64 * 1024]).unwrap();
+
+    let rar_path = temp_dir.join("bundle.rar");
+    create_archive(
+        &[src_dir],
+        &rar_path,
+        "RAR",
+        3,
+        None,
+        std::ptr::null(),
+        |_, _, _| Ok(()),
+    )
+    .expect("Failed to create RAR archive");
+
+    let entries = list_entries(&rar_path, None).expect("Failed to list RAR archive");
+    let hello_entry = entries
+        .iter()
+        .find(|e| e.path == "src/hello.txt")
+        .expect("Missing src/hello.txt in RAR listing");
+    assert!(
+        hello_entry.last_modified > 0,
+        "RAR entry should preserve non-zero last_modified"
+    );
+    assert!(entries.iter().any(|e| e.path == "src/nested/data.bin"));
+
+    let dest_dir = temp_dir.join("dest");
+    let count = extract_archive(
+        &rar_path,
+        &dest_dir,
+        None,
+        "",
+        None,
+        0,
+        std::ptr::null(),
+        |_, _, _| Ok(()),
+    )
+    .expect("Failed to extract RAR archive");
+    assert!(count >= 2);
+    assert_eq!(fs::read(dest_dir.join("src/hello.txt")).unwrap(), b"rar payload");
+    assert_eq!(
+        fs::read(dest_dir.join("src/nested/data.bin")).unwrap(),
+        vec![7u8; 64 * 1024]
+    );
+
+    let _ = fs::remove_dir_all(&temp_dir);
+}
