@@ -516,7 +516,7 @@ internal fun TextEditorErrorView(
     ) {
         ZibzipMascot(
             expression = MascotExpression.Sad,
-            modifier = Modifier.size(96.dp),
+            modifier = Modifier.size(84.dp),
         )
         Spacer(Modifier.height(16.dp))
         Text(

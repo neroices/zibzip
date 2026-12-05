@@ -313,7 +313,7 @@ fun PdfViewerScreen(
                     ZibzipMascot(
                         expression = MascotExpression.Locked,
                         onDarkCanvas = true,
-                        modifier = Modifier.size(96.dp),
+                        modifier = Modifier.size(84.dp),
                     )
 
                     Text(
@@ -351,7 +351,7 @@ fun PdfViewerScreen(
                     ZibzipMascot(
                         expression = MascotExpression.Sad,
                         onDarkCanvas = true,
-                        modifier = Modifier.size(96.dp),
+                        modifier = Modifier.size(84.dp),
                     )
 
                     Text(
