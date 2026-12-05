@@ -217,15 +217,27 @@ val OpenSourceLibraries = listOf(
     ),
     Library(
         "Kotlinx Serialization",
-        "Structured JSON serialization for trash metadata and state persistence",
+        "Structured JSON serialization for trash metadata and app settings",
         "Apache-2.0",
         "https://github.com/Kotlin/kotlinx.serialization",
+    ),
+    Library(
+        "Haze",
+        "Realtime frosted glass blur effects for floating navigation and toolbars",
+        "Apache-2.0",
+        "https://github.com/chrisbanes/haze",
     ),
     Library(
         "sora-editor",
         "Code editor component with syntax highlighting",
         "LGPL-2.1",
         "https://github.com/Rosemoe/sora-editor",
+    ),
+    Library(
+        "Shizuku API",
+        "Privileged IPC service for browsing and managing Android/data and Android/obb",
+        "Apache-2.0",
+        "https://github.com/RikkaApps/Shizuku-API",
     ),
 )
 
