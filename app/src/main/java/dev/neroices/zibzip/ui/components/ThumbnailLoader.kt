@@ -62,15 +62,19 @@ object ThumbnailLoader {
                 return@withContext cached
             }
 
-            val file = File(path)
-            if (!file.exists() || !file.canRead()) return@withContext null
-
-            val bitmap: Bitmap? = when (kind) {
-                FileKind.Image -> decodeImageThumbnail(file, 96, 96)
-                FileKind.Video -> decodeVideoThumbnail(file, 96, 96)
-                FileKind.Apk -> decodeApkIcon(context, file)
-                FileKind.Audio -> decodeAudioThumbnail(file, 96, 96)
-                else -> null
+            val packageName = if (kind == FileKind.Folder) androidPackageNameForFolder(path) else null
+            val bitmap: Bitmap? = if (packageName != null) {
+                decodePackageIcon(context, packageName)
+            } else {
+                val file = File(path)
+                if (!file.exists() || !file.canRead()) return@withContext null
+                when (kind) {
+                    FileKind.Image -> decodeImageThumbnail(file, 96, 96)
+                    FileKind.Video -> decodeVideoThumbnail(file, 96, 96)
+                    FileKind.Apk -> decodeApkIcon(context, file)
+                    FileKind.Audio -> decodeAudioThumbnail(file, 96, 96)
+                    else -> null
+                }
             }
 
             if (bitmap != null) {
@@ -163,6 +167,17 @@ object ThumbnailLoader {
         }
     }
 
+    private fun decodePackageIcon(context: Context, packageName: String): Bitmap? {
+        return try {
+            val iconDrawable = context.packageManager.getApplicationIcon(packageName)
+            drawableToBitmap(iconDrawable, 96, 96)
+        } catch (_: PackageManager.NameNotFoundException) {
+            null
+        } catch (_: Throwable) {
+            null
+        }
+    }
+
     private fun decodeAudioThumbnail(file: File, targetW: Int, targetH: Int): Bitmap? {
         try {
             return ThumbnailUtils.createAudioThumbnail(file, Size(targetW, targetH), null)
@@ -229,7 +244,14 @@ fun rememberThumbnail(path: String?, kind: FileKind, lastModified: Long): State<
         mutableStateOf(path?.let { ThumbnailLoader.get(it, lastModified) })
     }
 
-    if (path != null && (kind == FileKind.Image || kind == FileKind.Video || kind == FileKind.Apk || kind == FileKind.Audio)) {
+    val shouldLoad = path != null && (
+        kind == FileKind.Image ||
+            kind == FileKind.Video ||
+            kind == FileKind.Apk ||
+            kind == FileKind.Audio ||
+            (kind == FileKind.Folder && androidPackageNameForFolder(path) != null)
+        )
+    if (path != null && shouldLoad) {
         LaunchedEffect(path, lastModified) {
             if (state.value == null && !ThumbnailLoader.hasNoThumbnail(path, lastModified)) {
                 state.value = ThumbnailLoader.loadThumbnail(context, path, kind, lastModified)
