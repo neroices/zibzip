@@ -302,7 +302,6 @@ fun <T> FloatingPillTransition(
 fun FloatingNavBar(selected: Tab, onSelect: (Tab) -> Unit, modifier: Modifier = Modifier) {
     val blur = LocalBlur.current
     val cs = MaterialTheme.colorScheme
-    val isDark = cs.surface.luminance() < 0.5f
 
     PillShellIfNeeded(modifier.widthIn(max = 352.dp).fillMaxWidth()) {
         BoxWithConstraints(
@@ -321,11 +320,7 @@ fun FloatingNavBar(selected: Tab, onSelect: (Tab) -> Unit, modifier: Modifier = 
                 ),
                 label = "navIndicatorOffset",
             )
-            val indicatorColor = if (blur.enabled) {
-                cs.onSurface.copy(alpha = if (isDark) 0.13f else 0.09f)
-            } else {
-                cs.primaryContainer.copy(alpha = 0.65f)
-            }
+            val indicatorColor = cs.primaryContainer.copy(alpha = if (blur.enabled) 0.56f else 0.65f)
 
             Box(
                 modifier = Modifier
@@ -344,11 +339,10 @@ fun FloatingNavBar(selected: Tab, onSelect: (Tab) -> Unit, modifier: Modifier = 
             ) {
                 tabs.forEach { tab ->
                     val isSelected = tab == selected
-                    val targetTint = when {
-                        blur.enabled && isSelected -> cs.onSurface
-                        blur.enabled -> cs.onSurface.copy(alpha = if (isDark) 0.72f else 0.65f)
-                        isSelected -> cs.onPrimaryContainer
-                        else -> cs.onSurfaceVariant
+                    val targetTint = if (isSelected) {
+                        cs.onPrimaryContainer
+                    } else {
+                        cs.primary.copy(alpha = 0.82f)
                     }
                     val iconTint by animateColorAsState(targetTint, label = "navIconTint")
                     Box(
@@ -588,17 +582,8 @@ fun ToolbarIconButton(
 ) {
     val blur = LocalBlur.current
     val cs = MaterialTheme.colorScheme
-    val isDark = cs.surface.luminance() < 0.5f
-    val activeBg = if (blur.enabled) {
-        cs.onSurface.copy(alpha = if (isDark) 0.13f else 0.09f)
-    } else {
-        cs.primaryContainer.copy(alpha = 0.65f)
-    }
-    val resolvedTint = when {
-        active && blur.enabled -> cs.onSurface
-        active -> cs.onPrimaryContainer
-        else -> tint
-    }
+    val activeBg = cs.primaryContainer.copy(alpha = if (blur.enabled) 0.56f else 0.65f)
+    val resolvedTint = if (active) cs.onPrimaryContainer else tint
 
     TooltipBox(
         positionProvider = TooltipDefaults.rememberTooltipPositionProvider(
