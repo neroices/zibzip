@@ -1,7 +1,9 @@
 package dev.neroices.zibzip.ui.files
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -220,10 +222,33 @@ fun FilesScreen(
             }
         }
 
-        if (showFab && ui.path != null && ui.selection.isEmpty() && !ui.searchOpen) {
+        val fabVisible = showFab && ui.path != null && ui.selection.isEmpty() && !ui.searchOpen
+        var fabExpanded by remember { mutableStateOf(false) }
+        LaunchedEffect(fabVisible) {
+            if (!fabVisible) fabExpanded = false
+        }
+        BackHandler(enabled = fabExpanded) {
+            fabExpanded = false
+        }
+
+        if (fabVisible) {
+            if (fabExpanded) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = { fabExpanded = false },
+                        ),
+                )
+            }
             NewItemFab(
+                expanded = fabExpanded,
+                onExpandedChange = { fabExpanded = it },
                 onNewFolder = { vm.showDialog(FileDialog.NewFolder) },
                 onNewFile = { vm.showDialog(FileDialog.NewFile) },
+                onNewArchive = { vm.showDialog(FileDialog.Compress(emptyList())) },
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
                     .navigationBarsPadding()

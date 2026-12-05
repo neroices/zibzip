@@ -434,7 +434,8 @@ class FilesViewModel(application: Application) : AndroidViewModel(application) {
         val clean = baseName.trim().ifEmpty { "Archive" }
         val fileName = if (clean.lowercase().endsWith(format.primarySuffix)) clean else clean + format.primarySuffix
         val files = items.map { File(it.path) }
-        val started = startOp("Compressing to $fileName", keepScreenOn = keepScreenOn) { p ->
+        val opTitle = if (files.isEmpty()) "Creating $fileName" else "Compressing to $fileName"
+        val started = startOp(opTitle, keepScreenOn = keepScreenOn) { p ->
             val out = IoSupport.uniqueChild(dir, fileName)
             app.archives.create(files, out, format, level, password?.takeIf { it.isNotEmpty() }, p)
             "Created ${out.name}"
