@@ -16,6 +16,7 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -100,6 +101,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import dev.chrisbanes.haze.HazeInput
@@ -491,9 +493,23 @@ private fun BarAction(
     icon: ImageVector,
     description: String,
     tint: Color = MaterialTheme.colorScheme.primary,
+    selected: Boolean = false,
     onClick: () -> Unit,
 ) {
+    val blur = LocalBlur.current
     val cs = MaterialTheme.colorScheme
+    val isDark = cs.surface.luminance() < 0.5f
+    val activeBg = if (blur.enabled) {
+        cs.onSurface.copy(alpha = if (isDark) 0.13f else 0.09f)
+    } else {
+        cs.primaryContainer.copy(alpha = 0.65f)
+    }
+    val resolvedTint = when {
+        selected && blur.enabled -> cs.onSurface
+        selected -> cs.onPrimaryContainer
+        else -> tint
+    }
+
     TooltipBox(
         positionProvider = TooltipDefaults.rememberTooltipPositionProvider(
             positioning = TooltipAnchorPosition.Above,
@@ -515,15 +531,43 @@ private fun BarAction(
         },
         state = rememberTooltipState(),
     ) {
-        IconButton(onClick = onClick, modifier = Modifier.size(48.dp)) {
-            Icon(
-                imageVector = icon,
-                contentDescription = description,
-                tint = tint,
-                modifier = Modifier.size(22.dp),
-            )
+        Box(
+            modifier = Modifier
+                .size(48.dp)
+                .clip(CircleShape)
+                .then(if (selected) Modifier.background(activeBg) else Modifier),
+            contentAlignment = Alignment.Center,
+        ) {
+            IconButton(onClick = onClick, modifier = Modifier.size(48.dp)) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = description,
+                    tint = resolvedTint,
+                    modifier = Modifier.size(22.dp),
+                )
+            }
         }
     }
+}
+
+internal data class SelectionMenuEntry(
+    val label: String,
+    val icon: ImageVector,
+    val onClick: () -> Unit,
+)
+
+internal fun selectionMenuEntries(
+    single: Boolean,
+    singleIsArchive: Boolean,
+    onExtract: () -> Unit = {},
+    onRename: () -> Unit = {},
+    onShare: () -> Unit = {},
+    onDetails: () -> Unit = {},
+): List<SelectionMenuEntry> = buildList {
+    if (singleIsArchive) add(SelectionMenuEntry("Extract", Icons.Rounded.Unarchive, onExtract))
+    if (single) add(SelectionMenuEntry("Rename", Icons.Rounded.DriveFileRenameOutline, onRename))
+    add(SelectionMenuEntry("Share", Icons.Rounded.Share, onShare))
+    add(SelectionMenuEntry("Details", Icons.Rounded.Info, onDetails))
 }
 
 /** Replaces the navigation pill while items are selected, matching the main nav footprint. */
@@ -543,6 +587,14 @@ fun SelectionBar(
 ) {
     var menu by remember { mutableStateOf(false) }
     val cs = MaterialTheme.colorScheme
+    val menuEntries = selectionMenuEntries(
+        single = single,
+        singleIsArchive = singleIsArchive,
+        onExtract = onExtract,
+        onRename = onRename,
+        onShare = onShare,
+        onDetails = onDetails,
+    )
 
     PillShellIfNeeded(modifier.widthIn(max = 352.dp).fillMaxWidth()) {
         Row(
@@ -565,56 +617,46 @@ fun SelectionBar(
             }
             Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                 Box {
-                    BarAction(Icons.Rounded.MoreVert, "More", tint = cs.primary) { menu = true }
-                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                        if (singleIsArchive) {
+                    BarAction(
+                        icon = Icons.Rounded.MoreVert,
+                        description = "More",
+                        tint = cs.primary,
+                        selected = menu,
+                        onClick = { menu = true },
+                    )
+                    DropdownMenu(
+                        expanded = menu,
+                        onDismissRequest = { menu = false },
+                        offset = DpOffset(x = 0.dp, y = (-8).dp),
+                        shape = RoundedCornerShape(20.dp),
+                        containerColor = cs.surfaceContainerHigh,
+                        tonalElevation = 4.dp,
+                        shadowElevation = 8.dp,
+                        border = BorderStroke(1.dp, cs.outlineVariant.copy(alpha = 0.35f)),
+                    ) {
+                        menuEntries.forEach { entry ->
                             DropdownMenuItem(
-                                text = { Text("Extract…") },
-                                leadingIcon = {
-                                    Icon(
-                                        Icons.Rounded.Unarchive,
-                                        contentDescription = null,
-                                        tint = cs.primary,
+                                text = {
+                                    Text(
+                                        text = entry.label,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = cs.onSurface,
                                     )
                                 },
-                                onClick = { menu = false; onExtract() },
-                            )
-                        }
-                        if (single) {
-                            DropdownMenuItem(
-                                text = { Text("Rename") },
                                 leadingIcon = {
                                     Icon(
-                                        Icons.Rounded.DriveFileRenameOutline,
+                                        imageVector = entry.icon,
                                         contentDescription = null,
                                         tint = cs.primary,
+                                        modifier = Modifier.size(20.dp),
                                     )
                                 },
-                                onClick = { menu = false; onRename() },
+                                onClick = {
+                                    menu = false
+                                    entry.onClick()
+                                },
                             )
                         }
-                        DropdownMenuItem(
-                            text = { Text("Share") },
-                            leadingIcon = {
-                                Icon(
-                                    Icons.Rounded.Share,
-                                    contentDescription = null,
-                                    tint = cs.primary,
-                                )
-                            },
-                            onClick = { menu = false; onShare() },
-                        )
-                        DropdownMenuItem(
-                            text = { Text("Details") },
-                            leadingIcon = {
-                                Icon(
-                                    Icons.Rounded.Info,
-                                    contentDescription = null,
-                                    tint = cs.primary,
-                                )
-                            },
-                            onClick = { menu = false; onDetails() },
-                        )
                     }
                 }
             }
