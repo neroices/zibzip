@@ -82,4 +82,23 @@ class FolderVisualsTest {
         assertNull(androidPackageNameForFolder("/storage/emulated/0/Android/media"))
         assertNull(androidPackageNameForFolder(null))
     }
+
+    @Test
+    fun appFolderPackageResolution_handlesBackupAppsAndIgnoresSystemNames() {
+        assertEquals("swiftbackup", appFolderLookupKey("/storage/emulated/0/SwiftBackup"))
+        assertEquals("databackup", appFolderLookupKey("/storage/emulated/0/DataBackup"))
+        assertEquals(
+            listOf("org.swiftapps.swiftbackup"),
+            appPackageCandidatesForFolder("/storage/emulated/0/SwiftBackup"),
+        )
+        assertTrue(
+            appPackageCandidatesForFolder("/storage/emulated/0/DataBackup")
+                .containsAll(listOf("com.xayah.databackup", "com.xayah.databackup.foss")),
+        )
+
+        assertNull(appFolderLookupKey("/storage/emulated/0/Backup"))
+        assertNull(appFolderLookupKey("/storage/emulated/0/TWRP"))
+        assertNull(appFolderLookupKey("/storage/emulated/0/Files"))
+        assertNull(appFolderLookupKey("/storage/emulated/0/Work/SwiftBackup"))
+    }
 }
