@@ -215,7 +215,21 @@ fun DetailsBottomSheet(
                         contentAlignment = Alignment.Center,
                     ) {
                         val thumb = thumbnail
-                        if (thumb != null) {
+                        if (single.kind == FileKind.Folder) {
+                            val badge = remember(single.name, single.path) {
+                                specialFolderBadgeIcon(single.name, single.path)
+                            }
+                            FolderTileIcon(
+                                visual = visual,
+                                badgeIcon = badge,
+                                appIcon = thumb,
+                                iconSize = 28.dp,
+                                folderWithBadgeSize = 34.dp,
+                                badgeSize = 14.dp,
+                                folderWithAppSize = 30.dp,
+                                appBadgeSize = 22.dp,
+                            )
+                        } else if (thumb != null) {
                             Image(
                                 bitmap = thumb.asImageBitmap(),
                                 contentDescription = null,
@@ -251,17 +265,6 @@ fun DetailsBottomSheet(
                                     )
                                 }
                             }
-                        } else if (single.kind == FileKind.Folder) {
-                            val badge = remember(single.name, single.path) {
-                                specialFolderBadgeIcon(single.name, single.path)
-                            }
-                            FolderTileIcon(
-                                visual = visual,
-                                badgeIcon = badge,
-                                iconSize = 28.dp,
-                                folderWithBadgeSize = 32.dp,
-                                badgeSize = 14.dp,
-                            )
                         } else {
                             Icon(
                                 imageVector = visual.icon,

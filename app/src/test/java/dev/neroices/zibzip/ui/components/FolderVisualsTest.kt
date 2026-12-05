@@ -67,4 +67,17 @@ class FolderVisualsTest {
         assertNull(specialFolderBadgeIcon("Projects", "/storage/emulated/0/Projects"))
         assertNull(specialFolderBadgeIcon("Download", null))
     }
+
+    @Test
+    fun androidPackageNameForFolder_recognizesPackageDirectories() {
+        assertEquals("com.whatsapp", androidPackageNameForFolder("/storage/emulated/0/Android/media/com.whatsapp"))
+        assertEquals("org.telegram.messenger", androidPackageNameForFolder("/storage/emulated/0/Android/data/org.telegram.messenger/"))
+        assertEquals("com.example.game_hd", androidPackageNameForFolder("/storage/1A2B-3C4D/Android/obb/com.example.game_hd"))
+
+        assertNull(androidPackageNameForFolder("/storage/emulated/0/Android/media/com.whatsapp/WhatsApp"))
+        assertNull(androidPackageNameForFolder("/storage/emulated/0/Android/media/.nomedia"))
+        assertNull(androidPackageNameForFolder("/storage/emulated/0/Work/Android/media/com.whatsapp"))
+        assertNull(androidPackageNameForFolder("/storage/emulated/0/Android/media"))
+        assertNull(androidPackageNameForFolder(null))
+    }
 }

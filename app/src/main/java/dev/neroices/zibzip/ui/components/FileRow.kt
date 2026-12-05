@@ -161,6 +161,15 @@ fun FileRow(
                     tint = cs.onPrimary,
                     modifier = Modifier.size(20.dp),
                 )
+            } else if (kind == FileKind.Folder) {
+                val folderBadge = remember(title, path) {
+                    specialFolderBadgeIcon(title, path)
+                }
+                FolderTileIcon(
+                    visual = visual,
+                    badgeIcon = folderBadge,
+                    appIcon = thumbnail,
+                )
             } else if (thumbnail != null) {
                 val thumb = thumbnail
                 if (thumb != null) {
@@ -201,19 +210,12 @@ fun FileRow(
                     }
                 }
             } else {
-                val folderBadge = remember(kind, title, path) {
-                    if (kind == FileKind.Folder) specialFolderBadgeIcon(title, path) else null
-                }
-                if (kind == FileKind.Folder) {
-                    FolderTileIcon(visual = visual, badgeIcon = folderBadge)
-                } else {
-                    Icon(
-                        imageVector = visual.icon,
-                        contentDescription = null,
-                        tint = visual.content,
-                        modifier = Modifier.size(20.dp),
-                    )
-                }
+                Icon(
+                    imageVector = visual.icon,
+                    contentDescription = null,
+                    tint = visual.content,
+                    modifier = Modifier.size(20.dp),
+                )
             }
         }
         Spacer(Modifier.width(12.dp))
