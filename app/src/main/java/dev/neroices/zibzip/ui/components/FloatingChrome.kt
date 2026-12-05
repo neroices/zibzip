@@ -1,5 +1,6 @@
 package dev.neroices.zibzip.ui.components
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -14,6 +15,7 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -113,6 +115,22 @@ enum class Tab(
     Settings("Settings", Icons.Rounded.Settings, Icons.Outlined.Settings),
 }
 
+internal enum class FloatingBottomBarMode {
+    MainNav,
+    FilesSelection,
+    LibrarySelection,
+}
+
+internal fun resolveBottomBarMode(
+    tab: Tab,
+    filesHasSelection: Boolean,
+    libraryHasSelection: Boolean,
+): FloatingBottomBarMode = when {
+    tab == Tab.Files && filesHasSelection -> FloatingBottomBarMode.FilesSelection
+    (tab == Tab.Categories || tab == Tab.Recents) && libraryHasSelection -> FloatingBottomBarMode.LibrarySelection
+    else -> FloatingBottomBarMode.MainNav
+}
+
 data class BlurConfig(
     val enabled: Boolean = false,
     val hazeState: HazeState? = null,
@@ -194,6 +212,8 @@ fun FloatingBlurSurface(
     }
 }
 
+private val LocalInsideFloatingPill = compositionLocalOf { false }
+
 /** Shared look of every floating pill (navigation, selection actions, paste bar). */
 @Composable
 private fun FloatingPill(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
@@ -204,6 +224,62 @@ private fun FloatingPill(modifier: Modifier = Modifier, content: @Composable () 
     )
 }
 
+@Composable
+private fun PillShellIfNeeded(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    if (LocalInsideFloatingPill.current) {
+        Box(modifier = modifier, contentAlignment = Alignment.Center) { content() }
+    } else {
+        FloatingPill(modifier = modifier, content = content)
+    }
+}
+
+/** Smoothly swaps inner chrome (nav tabs <-> selection actions) inside one shared pill. */
+@Composable
+fun <T> FloatingPillTransition(
+    targetState: T,
+    isEnteringSelection: (initial: T, target: T) -> Boolean,
+    modifier: Modifier = Modifier,
+    content: @Composable (T) -> Unit,
+) {
+    FloatingPill(modifier.widthIn(max = 352.dp).fillMaxWidth()) {
+        AnimatedContent(
+            targetState = targetState,
+            transitionSpec = {
+                val forward = isEnteringSelection(initialState, targetState)
+                val enterOffset: (Int) -> Int = { height -> if (forward) height / 2 else -height / 2 }
+                val exitOffset: (Int) -> Int = { height -> if (forward) -height / 2 else height / 2 }
+                (slideInVertically(
+                    animationSpec = spring(
+                        dampingRatio = Spring.DampingRatioNoBouncy,
+                        stiffness = Spring.StiffnessMediumLow,
+                    ),
+                    initialOffsetY = enterOffset,
+                ) + fadeIn(
+                    animationSpec = tween(durationMillis = 180, delayMillis = 30),
+                ) + scaleIn(
+                    initialScale = 0.94f,
+                    animationSpec = tween(durationMillis = 180, delayMillis = 30),
+                )).togetherWith(
+                    slideOutVertically(
+                        animationSpec = tween(durationMillis = 130, easing = FastOutSlowInEasing),
+                        targetOffsetY = exitOffset,
+                    ) + fadeOut(
+                        animationSpec = tween(durationMillis = 120),
+                    ),
+                )
+            },
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(PillShape),
+            label = "floatingPillTransition",
+        ) { state ->
+            CompositionLocalProvider(LocalInsideFloatingPill provides true) {
+                content(state)
+            }
+        }
+    }
+}
+
 /** Full-width floating capsule navigation with a sliding active pill indicator. */
 @Composable
 fun FloatingNavBar(selected: Tab, onSelect: (Tab) -> Unit, modifier: Modifier = Modifier) {
@@ -211,7 +287,7 @@ fun FloatingNavBar(selected: Tab, onSelect: (Tab) -> Unit, modifier: Modifier = 
     val cs = MaterialTheme.colorScheme
     val isDark = cs.surface.luminance() < 0.5f
 
-    FloatingPill(modifier.widthIn(max = 352.dp).fillMaxWidth()) {
+    PillShellIfNeeded(modifier.widthIn(max = 352.dp).fillMaxWidth()) {
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
@@ -420,7 +496,7 @@ private fun BarAction(
     }
 }
 
-/** Replaces the navigation pill while items are selected. */
+/** Replaces the navigation pill while items are selected, matching the main nav footprint. */
 @Composable
 fun SelectionBar(
     single: Boolean,
@@ -437,66 +513,78 @@ fun SelectionBar(
 ) {
     var menu by remember { mutableStateOf(false) }
     val cs = MaterialTheme.colorScheme
-    FloatingPill(modifier) {
+    PillShellIfNeeded(modifier.widthIn(max = 352.dp).fillMaxWidth()) {
         Row(
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            BarAction(Icons.Rounded.ContentCopy, "Copy", tint = cs.primary, onClick = onCopy)
-            BarAction(Icons.Rounded.ContentCut, "Move", tint = cs.primary, onClick = onCut)
-            BarAction(Icons.Rounded.Archive, "Compress", tint = cs.primary, onClick = onCompress)
-            BarAction(Icons.Rounded.Delete, "Delete", tint = cs.error, onClick = onDelete)
-            Box {
-                BarAction(Icons.Rounded.MoreVert, "More", tint = cs.primary) { menu = true }
-                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    if (singleIsArchive) {
+            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                BarAction(Icons.Rounded.ContentCopy, "Copy", tint = cs.primary, onClick = onCopy)
+            }
+            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                BarAction(Icons.Rounded.ContentCut, "Move", tint = cs.primary, onClick = onCut)
+            }
+            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                BarAction(Icons.Rounded.Archive, "Compress", tint = cs.primary, onClick = onCompress)
+            }
+            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                BarAction(Icons.Rounded.Delete, "Delete", tint = cs.error, onClick = onDelete)
+            }
+            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                Box {
+                    BarAction(Icons.Rounded.MoreVert, "More", tint = cs.primary) { menu = true }
+                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        if (singleIsArchive) {
+                            DropdownMenuItem(
+                                text = { Text("Extract…") },
+                                leadingIcon = {
+                                    Icon(
+                                        Icons.Rounded.Unarchive,
+                                        contentDescription = null,
+                                        tint = cs.primary,
+                                    )
+                                },
+                                onClick = { menu = false; onExtract() },
+                            )
+                        }
+                        if (single) {
+                            DropdownMenuItem(
+                                text = { Text("Rename") },
+                                leadingIcon = {
+                                    Icon(
+                                        Icons.Rounded.DriveFileRenameOutline,
+                                        contentDescription = null,
+                                        tint = cs.primary,
+                                    )
+                                },
+                                onClick = { menu = false; onRename() },
+                            )
+                        }
                         DropdownMenuItem(
-                            text = { Text("Extract…") },
+                            text = { Text("Share") },
                             leadingIcon = {
                                 Icon(
-                                    Icons.Rounded.Unarchive,
+                                    Icons.Rounded.Share,
                                     contentDescription = null,
                                     tint = cs.primary,
                                 )
                             },
-                            onClick = { menu = false; onExtract() },
+                            onClick = { menu = false; onShare() },
                         )
-                    }
-                    if (single) {
                         DropdownMenuItem(
-                            text = { Text("Rename") },
+                            text = { Text("Details") },
                             leadingIcon = {
                                 Icon(
-                                    Icons.Rounded.DriveFileRenameOutline,
+                                    Icons.Rounded.Info,
                                     contentDescription = null,
                                     tint = cs.primary,
                                 )
                             },
-                            onClick = { menu = false; onRename() },
+                            onClick = { menu = false; onDetails() },
                         )
                     }
-                    DropdownMenuItem(
-                        text = { Text("Share") },
-                        leadingIcon = {
-                            Icon(
-                                Icons.Rounded.Share,
-                                contentDescription = null,
-                                tint = cs.primary,
-                            )
-                        },
-                        onClick = { menu = false; onShare() },
-                    )
-                    DropdownMenuItem(
-                        text = { Text("Details") },
-                        leadingIcon = {
-                            Icon(
-                                Icons.Rounded.Info,
-                                contentDescription = null,
-                                tint = cs.primary,
-                            )
-                        },
-                        onClick = { menu = false; onDetails() },
-                    )
                 }
             }
         }
@@ -509,7 +597,7 @@ fun ArchiveSelectionBar(onExtract: () -> Unit, onClear: () -> Unit, modifier: Mo
     val cs = MaterialTheme.colorScheme
     FloatingPill(modifier) {
         Row(
-            modifier = Modifier.padding(start = 8.dp, end = 6.dp, top = 5.dp, bottom = 5.dp),
+            modifier = Modifier.padding(start = 10.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             TextButton(onClick = onExtract) {
