@@ -155,9 +155,9 @@ fun FloatingBlurSurface(
         val rimBrush = remember(isDark) {
             Brush.verticalGradient(
                 colors = if (isDark) {
-                    listOf(Color.White.copy(alpha = 0.11f), Color.White.copy(alpha = 0.04f))
+                    listOf(Color.White.copy(alpha = 0.09f), Color.White.copy(alpha = 0.03f))
                 } else {
-                    listOf(Color.White.copy(alpha = 0.45f), Color.White.copy(alpha = 0.14f))
+                    listOf(Color.White.copy(alpha = 0.28f), Color.White.copy(alpha = 0.08f))
                 },
             )
         }
@@ -297,7 +297,7 @@ fun NewItemFab(
     val iconRotation by animateFloatAsState(
         targetValue = if (expanded) 45f else 0f,
         animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
+            dampingRatio = Spring.DampingRatioNoBouncy,
             stiffness = Spring.StiffnessMediumLow,
         ),
         label = "newFabRotation",
@@ -316,7 +316,7 @@ fun NewItemFab(
     Column(
         modifier = modifier,
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         val actions = listOf(
             Triple(Icons.Rounded.Archive, "Create archive", onNewArchive),
@@ -410,7 +410,7 @@ private fun BarAction(
     tint: Color = MaterialTheme.colorScheme.primary,
     onClick: () -> Unit,
 ) {
-    IconButton(onClick = onClick, modifier = Modifier.size(46.dp)) {
+    IconButton(onClick = onClick, modifier = Modifier.size(48.dp)) {
         Icon(
             imageVector = icon,
             contentDescription = description,
@@ -439,7 +439,7 @@ fun SelectionBar(
     val cs = MaterialTheme.colorScheme
     FloatingPill(modifier) {
         Row(
-            modifier = Modifier.padding(horizontal = 6.dp, vertical = 5.dp),
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             BarAction(Icons.Rounded.ContentCopy, "Copy", tint = cs.primary, onClick = onCopy)
@@ -537,7 +537,7 @@ fun PasteBar(count: Int, cut: Boolean, onPaste: () -> Unit, onCancel: () -> Unit
     val cs = MaterialTheme.colorScheme
     FloatingPill(modifier) {
         Row(
-            modifier = Modifier.padding(start = 16.dp, end = 4.dp, top = 2.dp, bottom = 2.dp),
+            modifier = Modifier.padding(start = 16.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
@@ -548,8 +548,8 @@ fun PasteBar(count: Int, cut: Boolean, onPaste: () -> Unit, onCancel: () -> Unit
             )
             Text(
                 text = (if (cut) "Move " else "Copy ") + count + if (count == 1) " item" else " items",
-                modifier = Modifier.padding(horizontal = 10.dp),
-                style = MaterialTheme.typography.labelLarge,
+                modifier = Modifier.padding(horizontal = 12.dp),
+                style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
                 color = cs.onSurface,
             )
             TextButton(onClick = onPaste) {
@@ -572,7 +572,7 @@ fun OperationCard(state: OpState.Running, onCancel: () -> Unit, modifier: Modifi
         shape = RoundedCornerShape(24.dp),
         modifier = modifier,
     ) {
-        Column(Modifier.padding(start = 16.dp, end = 12.dp, top = 12.dp, bottom = 14.dp)) {
+        Column(Modifier.padding(start = 16.dp, end = 12.dp, top = 12.dp, bottom = 16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = state.title,
@@ -590,7 +590,10 @@ fun OperationCard(state: OpState.Running, onCancel: () -> Unit, modifier: Modifi
                 if (progressLabel.isNotEmpty()) {
                     Text(
                         text = progressLabel,
-                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontWeight = FontWeight.SemiBold,
+                            fontFeatureSettings = "tnum",
+                        ),
                         color = cs.primary,
                     )
                 }
@@ -690,7 +693,10 @@ fun MultiOperationCard(
             ) {
                 Text(
                     text = "${tasks.size} active tasks",
-                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                    style = MaterialTheme.typography.titleSmall.copy(
+                        fontWeight = FontWeight.SemiBold,
+                        fontFeatureSettings = "tnum",
+                    ),
                     color = cs.onSurface,
                     modifier = Modifier.weight(1f),
                 )
@@ -748,7 +754,10 @@ private fun OperationTaskRow(task: OpState.Running, onCancel: () -> Unit) {
             if (progressLabel.isNotEmpty()) {
                 Text(
                     text = progressLabel,
-                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontWeight = FontWeight.SemiBold,
+                        fontFeatureSettings = "tnum",
+                    ),
                     color = cs.primary,
                     modifier = Modifier.padding(end = 4.dp),
                 )
