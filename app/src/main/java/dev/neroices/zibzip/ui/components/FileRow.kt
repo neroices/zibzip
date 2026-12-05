@@ -41,6 +41,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -200,12 +201,19 @@ fun FileRow(
                     }
                 }
             } else {
-                Icon(
-                    imageVector = visual.icon,
-                    contentDescription = null,
-                    tint = visual.content,
-                    modifier = Modifier.size(20.dp),
-                )
+                val folderBadge = remember(kind, title, path) {
+                    if (kind == FileKind.Folder) specialFolderBadgeIcon(title, path) else null
+                }
+                if (kind == FileKind.Folder) {
+                    FolderTileIcon(visual = visual, badgeIcon = folderBadge)
+                } else {
+                    Icon(
+                        imageVector = visual.icon,
+                        contentDescription = null,
+                        tint = visual.content,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
             }
         }
         Spacer(Modifier.width(12.dp))

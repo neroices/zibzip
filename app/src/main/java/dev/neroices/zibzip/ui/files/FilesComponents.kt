@@ -100,6 +100,7 @@ internal fun StorageOverview(volumes: List<StorageVolumeInfo>, onOpen: (String) 
                     selected = false,
                     onClick = { onOpen(dir.path) },
                     onLongClick = {},
+                    path = dir.path,
                 )
             }
         }

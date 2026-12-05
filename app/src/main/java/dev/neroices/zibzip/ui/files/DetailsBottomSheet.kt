@@ -67,10 +67,12 @@ import dev.neroices.zibzip.domain.FileItem
 import dev.neroices.zibzip.domain.FileKind
 import dev.neroices.zibzip.domain.formatSize
 import dev.neroices.zibzip.domain.itemsLabel
+import dev.neroices.zibzip.ui.components.FolderTileIcon
 import dev.neroices.zibzip.ui.components.formatDate
 import dev.neroices.zibzip.ui.components.kindVisual
 import dev.neroices.zibzip.ui.components.mouseDragScroll
 import dev.neroices.zibzip.ui.components.rememberThumbnail
+import dev.neroices.zibzip.ui.components.specialFolderBadgeIcon
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
@@ -249,6 +251,17 @@ fun DetailsBottomSheet(
                                     )
                                 }
                             }
+                        } else if (single.kind == FileKind.Folder) {
+                            val badge = remember(single.name, single.path) {
+                                specialFolderBadgeIcon(single.name, single.path)
+                            }
+                            FolderTileIcon(
+                                visual = visual,
+                                badgeIcon = badge,
+                                iconSize = 28.dp,
+                                folderWithBadgeSize = 32.dp,
+                                badgeSize = 14.dp,
+                            )
                         } else {
                             Icon(
                                 imageVector = visual.icon,
