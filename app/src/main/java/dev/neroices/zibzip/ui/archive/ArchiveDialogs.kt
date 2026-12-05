@@ -61,6 +61,7 @@ fun CompressDialog(
     onConfirm: (name: String, format: ArchiveFormat, level: Int, password: String?, keepScreenOn: Boolean) -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
+    val isEmptyArchive = items.isEmpty()
     val singleFile = items.size == 1 && !items[0].isDirectory
     val formats = remember(singleFile) { ArchiveFormat.creatable.filter { singleFile || it.multiFile } }
     var name by remember { mutableStateOf(suggestedName) }
@@ -75,9 +76,9 @@ fun CompressDialog(
         icon = Icons.Rounded.Archive,
         iconContainerColor = cs.primaryContainer,
         iconContentColor = cs.primary,
-        title = "Compress ${itemsLabel(items.size)}",
-        subtitle = "${formatSize(totalBytes)} in total",
-        confirmLabel = "Compress",
+        title = if (isEmptyArchive) "Create archive" else "Compress ${itemsLabel(items.size)}",
+        subtitle = if (isEmptyArchive) "Empty archive in current folder" else "${formatSize(totalBytes)} in total",
+        confirmLabel = if (isEmptyArchive) "Create" else "Compress",
         confirmEnabled = name.isNotBlank(),
         onConfirm = { onConfirm(name, format, level.toInt(), if (format.passwordOnCreate) password else null, keepScreenOn) },
     ) {

@@ -250,4 +250,16 @@ class ArchiveManagerTest {
             job.join()
         }
     }
+
+    @Test
+    fun create_emptyArchive_succeedsForMultiFileFormats() {
+        runBlocking {
+            for (format in ArchiveFormat.creatable.filter { it.multiFile }) {
+                val out = File(tmp.root, "empty_${format.name}${format.primarySuffix}")
+                val created = mgr.create(emptyList(), out, format, level = 3)
+                assertTrue("Expected empty archive to exist for $format", created.exists())
+                assertTrue("Expected empty entry list for $format", mgr.list(created).isEmpty())
+            }
+        }
+    }
 }

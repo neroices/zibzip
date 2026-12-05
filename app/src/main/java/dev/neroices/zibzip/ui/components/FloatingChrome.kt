@@ -1,12 +1,22 @@
 package dev.neroices.zibzip.ui.components
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -75,6 +85,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
@@ -272,42 +283,121 @@ fun FloatingNavBar(selected: Tab, onSelect: (Tab) -> Unit, modifier: Modifier = 
     }
 }
 
-/** Small "+" button with a New folder / New file menu. */
+/** "+" speed-dial button with 3 icon-only actions scrolling upward cleanly above it. */
 @Composable
-fun NewItemFab(onNewFolder: () -> Unit, onNewFile: () -> Unit, modifier: Modifier = Modifier) {
-    var open by remember { mutableStateOf(false) }
-    Box(modifier) {
+fun NewItemFab(
+    expanded: Boolean,
+    onExpandedChange: (Boolean) -> Unit,
+    onNewFolder: () -> Unit,
+    onNewFile: () -> Unit,
+    onNewArchive: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val cs = MaterialTheme.colorScheme
+    val iconRotation by animateFloatAsState(
+        targetValue = if (expanded) 45f else 0f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMediumLow,
+        ),
+        label = "newFabRotation",
+    )
+    val containerColor by animateColorAsState(
+        targetValue = if (expanded) cs.surfaceContainerHighest else cs.primary,
+        animationSpec = tween(durationMillis = 160),
+        label = "newFabContainer",
+    )
+    val contentColor by animateColorAsState(
+        targetValue = if (expanded) cs.onSurface else cs.onPrimary,
+        animationSpec = tween(durationMillis = 160),
+        label = "newFabContent",
+    )
+
+    Column(
+        modifier = modifier,
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        val actions = listOf(
+            Triple(Icons.Rounded.Archive, "Create archive", onNewArchive),
+            Triple(Icons.AutoMirrored.Rounded.NoteAdd, "Create file", onNewFile),
+            Triple(Icons.Rounded.CreateNewFolder, "Create folder", onNewFolder),
+        )
+        actions.forEachIndexed { index, (icon, description, action) ->
+            val indexFromBottom = actions.lastIndex - index
+            AnimatedVisibility(
+                visible = expanded,
+                enter = slideInVertically(
+                    animationSpec = spring(
+                        dampingRatio = Spring.DampingRatioNoBouncy,
+                        stiffness = Spring.StiffnessMediumLow,
+                    ),
+                ) { height -> height * (indexFromBottom + 1) } + scaleIn(
+                    initialScale = 0.78f,
+                    animationSpec = tween(durationMillis = 160, delayMillis = indexFromBottom * 35),
+                ) + fadeIn(
+                    animationSpec = tween(durationMillis = 150, delayMillis = indexFromBottom * 35),
+                ),
+                exit = slideOutVertically(
+                    animationSpec = tween(durationMillis = 140, easing = FastOutSlowInEasing),
+                ) { height -> (height * (indexFromBottom + 1)) / 2 } + scaleOut(
+                    targetScale = 0.78f,
+                    animationSpec = tween(durationMillis = 120),
+                ) + fadeOut(
+                    animationSpec = tween(durationMillis = 110),
+                ),
+            ) {
+                SpeedDialIconButton(
+                    icon = icon,
+                    contentDescription = description,
+                    onClick = {
+                        onExpandedChange(false)
+                        action()
+                    },
+                )
+            }
+        }
+
         FloatingActionButton(
-            onClick = { open = true },
+            onClick = { onExpandedChange(!expanded) },
             shape = CircleShape,
-            containerColor = MaterialTheme.colorScheme.primary,
-            contentColor = MaterialTheme.colorScheme.onPrimary,
+            containerColor = containerColor,
+            contentColor = contentColor,
             modifier = Modifier.size(FloatingFabSize),
         ) {
-            Icon(Icons.Rounded.Add, contentDescription = "New")
-        }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            DropdownMenuItem(
-                text = { Text("New folder") },
-                leadingIcon = {
-                    Icon(
-                        Icons.Rounded.CreateNewFolder,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                    )
-                },
-                onClick = { open = false; onNewFolder() },
+            Icon(
+                imageVector = Icons.Rounded.Add,
+                contentDescription = if (expanded) "Close" else "New",
+                modifier = Modifier.graphicsLayer { rotationZ = iconRotation },
             )
-            DropdownMenuItem(
-                text = { Text("New file") },
-                leadingIcon = {
-                    Icon(
-                        Icons.AutoMirrored.Rounded.NoteAdd,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                    )
-                },
-                onClick = { open = false; onNewFile() },
+        }
+    }
+}
+
+@Composable
+private fun SpeedDialIconButton(
+    icon: ImageVector,
+    contentDescription: String,
+    onClick: () -> Unit,
+) {
+    FloatingBlurSurface(
+        shape = CircleShape,
+        tonalElevation = 4.dp,
+        shadowElevation = 6.dp,
+        modifier = Modifier
+            .size(48.dp)
+            .clip(CircleShape)
+            .clickable(onClick = onClick),
+    ) {
+        Box(
+            modifier = Modifier.size(48.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = contentDescription,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(22.dp),
             )
         }
     }
