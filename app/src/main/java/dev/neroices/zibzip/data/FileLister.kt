@@ -1,11 +1,12 @@
 package dev.neroices.zibzip.data
 
+import dev.neroices.zibzip.data.shizuku.ShizukuFileBridge
 import dev.neroices.zibzip.domain.FileItem
+import dev.neroices.zibzip.domain.ProtectedStoragePaths
 import dev.neroices.zibzip.domain.ZibzipException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
@@ -16,7 +17,7 @@ import java.io.IOException
 /**
  * Directory listing and search helper.
  */
-class FileLister {
+class FileLister(private val shizuku: ShizukuFileBridge? = null) {
 
     suspend fun list(
         dir: File,
@@ -25,6 +26,11 @@ class FileLister {
         ascending: Boolean = true,
         foldersFirst: Boolean = true,
     ): List<FileItem> = withContext(Dispatchers.IO) {
+        if (ProtectedStoragePaths.isRestrictedAndroidPath(dir.absolutePath)) {
+            val bridge = shizuku ?: throw ZibzipException.PermissionDenied(dir.path)
+            return@withContext bridge.listDirectory(dir.absolutePath, showHidden)
+        }
+
         if (!dir.exists()) throw ZibzipException.NotFound(dir.path)
         if (!dir.isDirectory) throw ZibzipException.Unsupported("${dir.name} is not a folder")
 
@@ -55,6 +61,13 @@ class FileLister {
         extensions: List<String>? = null,
         accept: (name: String, isDirectory: Boolean) -> Boolean = { _, _ -> true },
     ): Flow<List<FileItem>> = flow {
+        if (ProtectedStoragePaths.isRestrictedAndroidPath(root.absolutePath)) {
+            val bridge = shizuku ?: return@flow
+            if (!bridge.isReady()) throw bridge.ensureReadyException(root.path)
+            emit(bridge.search(root.absolutePath, query, extensions, showHidden, limit, accept))
+            return@flow
+        }
+
         if (!root.exists() || !root.isDirectory) return@flow
 
         val cancelToken = NativeArchiveBridge.nativeCreateCancelToken()

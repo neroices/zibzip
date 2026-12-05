@@ -1,7 +1,9 @@
 package dev.neroices.zibzip.data
 
-import dev.neroices.zibzip.domain.ZibzipException
+import dev.neroices.zibzip.data.shizuku.ShizukuFileBridge
 import dev.neroices.zibzip.domain.ProgressListener
+import dev.neroices.zibzip.domain.ProtectedStoragePaths
+import dev.neroices.zibzip.domain.ZibzipException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -19,22 +21,31 @@ data class FolderStats(val bytes: Long, val files: Int, val folders: Int)
 /**
  * File operations (create, rename, copy, move, delete).
  */
-class FileOperations {
+class FileOperations(private val shizuku: ShizukuFileBridge? = null) {
 
-    fun createFolder(parent: File, name: String): File {
+    private fun bridgeOrDenied(path: String): ShizukuFileBridge =
+        shizuku ?: throw ZibzipException.PermissionDenied(path)
+
+    suspend fun createFolder(parent: File, name: String): File {
         val clean = name.trim()
         IoSupport.validateName(clean)
         val target = File(parent, clean)
+        if (ProtectedStoragePaths.isRestrictedAndroidPath(parent.absolutePath)) {
+            return createFolderRestricted(parent, target, clean)
+        }
         if (target.exists()) throw ZibzipException.AlreadyExists(clean)
         if (!parent.canWrite()) throw ZibzipException.PermissionDenied(parent.path)
         if (!target.mkdir()) throw ZibzipException.Io("Could not create \"$clean\"")
         return target
     }
 
-    fun createFile(parent: File, name: String): File {
+    suspend fun createFile(parent: File, name: String): File {
         val clean = name.trim()
         IoSupport.validateName(clean)
         val target = File(parent, clean)
+        if (ProtectedStoragePaths.isRestrictedAndroidPath(parent.absolutePath)) {
+            return createFileRestricted(parent, target, clean)
+        }
         if (target.exists()) throw ZibzipException.AlreadyExists(clean)
         if (!parent.canWrite()) throw ZibzipException.PermissionDenied(parent.path)
         try {
@@ -45,12 +56,15 @@ class FileOperations {
         return target
     }
 
-    fun rename(file: File, newName: String): File {
+    suspend fun rename(file: File, newName: String): File {
         val clean = newName.trim()
         IoSupport.validateName(clean)
         if (clean == file.name) return file
         val parent = file.parentFile ?: throw ZibzipException.Io("Cannot rename this item")
         val target = File(parent, clean)
+        if (ProtectedStoragePaths.isRestrictedAndroidPath(file.absolutePath)) {
+            return renameRestricted(file, target, clean)
+        }
         if (target.exists() && !clean.equals(file.name, ignoreCase = true)) {
             throw ZibzipException.AlreadyExists(clean)
         }
@@ -61,12 +75,44 @@ class FileOperations {
         return target
     }
 
-    /** Copies [sources] into [destDir] using native 256KB streaming I/O. Returns created files. */
+    private suspend fun createFolderRestricted(parent: File, target: File, clean: String): File {
+        val bridge = bridgeOrDenied(parent.path)
+        if (bridge.exists(target.absolutePath)) throw ZibzipException.AlreadyExists(clean)
+        if (!bridge.mkdirs(target.absolutePath)) throw ZibzipException.Io("Could not create \"$clean\"")
+        return target
+    }
+
+    private suspend fun createFileRestricted(parent: File, target: File, clean: String): File {
+        val bridge = bridgeOrDenied(parent.path)
+        if (bridge.exists(target.absolutePath)) throw ZibzipException.AlreadyExists(clean)
+        if (!bridge.createFile(target.absolutePath)) throw ZibzipException.AlreadyExists(clean)
+        return target
+    }
+
+    private suspend fun renameRestricted(file: File, target: File, clean: String): File {
+        val bridge = bridgeOrDenied(file.path)
+        if (bridge.exists(target.absolutePath) && !clean.equals(file.name, ignoreCase = true)) {
+            throw ZibzipException.AlreadyExists(clean)
+        }
+        if (!bridge.renameTo(file.absolutePath, target.absolutePath)) {
+            throw ZibzipException.Io("Could not rename \"${file.name}\"")
+        }
+        return target
+    }
+
+    /** Copies [sources] into [destDir] using native 256KB streaming I/O or Shizuku when restricted. */
     suspend fun copy(
         sources: List<File>,
         destDir: File,
         progress: ProgressListener = ProgressListener.None,
     ): List<File> = withContext(Dispatchers.IO) {
+        val allPaths = ArrayList<String>(sources.size + 1)
+        allPaths.add(destDir.absolutePath)
+        sources.forEach { allPaths.add(it.absolutePath) }
+        if (ProtectedStoragePaths.touchesRestrictedAndroidPath(allPaths)) {
+            return@withContext copyViaShizuku(sources, destDir, progress)
+        }
+
         validateDestination(destDir)
         sources.forEach { guardNotIntoSelf(it, destDir) }
 
@@ -126,6 +172,13 @@ class FileOperations {
         destDir: File,
         progress: ProgressListener = ProgressListener.None,
     ): Int = withContext(Dispatchers.IO) {
+        val allPaths = ArrayList<String>(sources.size + 1)
+        allPaths.add(destDir.absolutePath)
+        sources.forEach { allPaths.add(it.absolutePath) }
+        if (ProtectedStoragePaths.touchesRestrictedAndroidPath(allPaths)) {
+            return@withContext moveViaShizuku(sources, destDir, progress)
+        }
+
         validateDestination(destDir)
         sources.forEach { guardNotIntoSelf(it, destDir) }
         val destCanonical = destDir.canonicalPath
@@ -169,6 +222,18 @@ class FileOperations {
         files: List<File>,
         progress: ProgressListener = ProgressListener.None,
     ): Int = withContext(Dispatchers.IO) {
+        if (ProtectedStoragePaths.touchesRestrictedAndroidPath(files.map { it.absolutePath })) {
+            val bridge = bridgeOrDenied(files.firstOrNull()?.path.orEmpty())
+            val total = files.size.toLong()
+            var count = 0
+            for (file in files) {
+                currentCoroutineContext().ensureActive()
+                count += bridge.deletePaths(listOf(file.absolutePath))
+                progress.onProgress(count.toLong(), total, file.name)
+            }
+            return@withContext count
+        }
+
         val contextToken = currentCoroutineContext()[CancelTokenContext]?.token
         val cancelToken = contextToken ?: NativeArchiveBridge.nativeCreateCancelToken()
         val ownsToken = contextToken == null
@@ -209,6 +274,12 @@ class FileOperations {
     }
 
     suspend fun folderStats(dir: File): FolderStats = withContext(Dispatchers.IO) {
+        if (ProtectedStoragePaths.isRestrictedAndroidPath(dir.absolutePath)) {
+            return@withContext shizuku?.let {
+                runCatching { it.folderStats(dir.absolutePath) }.getOrNull()
+            } ?: FolderStats(0, 0, 0)
+        }
+
         val cancelToken = NativeArchiveBridge.nativeCreateCancelToken()
         val job = coroutineContext[Job]
         val cancelHandle = job?.invokeOnCompletion { cause ->
@@ -236,6 +307,10 @@ class FileOperations {
 
     /** Computes the SHA-256 checksum for the specified file in 64-char hex format. */
     suspend fun sha256(file: File): String = withContext(Dispatchers.IO) {
+        if (ProtectedStoragePaths.isRestrictedAndroidPath(file.absolutePath)) {
+            return@withContext bridgeOrDenied(file.path).sha256(file.absolutePath)
+        }
+
         val digest = MessageDigest.getInstance("SHA-256")
         val buffer = ByteArray(64 * 1024)
         file.inputStream().buffered().use { stream ->
@@ -246,6 +321,79 @@ class FileOperations {
             }
         }
         digest.digest().joinToString("") { "%02x".format(it) }
+    }
+
+    private suspend fun copyViaShizuku(
+        sources: List<File>,
+        destDir: File,
+        progress: ProgressListener,
+    ): List<File> {
+        val bridge = bridgeOrDenied(destDir.path)
+        if (!bridge.isDirectory(destDir.absolutePath)) throw ZibzipException.NotFound(destDir.path)
+        sources.forEach { guardNotIntoSelf(it, destDir) }
+
+        val allocated = HashSet<String>(sources.size)
+        val created = ArrayList<File>(sources.size)
+        for (src in sources) {
+            currentCoroutineContext().ensureActive()
+            val target = IoSupport.uniqueChildAsync(destDir, src.name, allocated) {
+                bridge.exists(it.absolutePath)
+            }
+            allocated += target.name
+            created.add(target)
+        }
+
+        val total = sources.size.toLong()
+        for (i in sources.indices) {
+            currentCoroutineContext().ensureActive()
+            val src = sources[i]
+            val target = created[i]
+            if (!bridge.copyPath(src.absolutePath, target.absolutePath)) {
+                throw ZibzipException.Io("Could not copy \"${src.name}\"")
+            }
+            progress.onProgress((i + 1).toLong(), total, src.name)
+        }
+        return created
+    }
+
+    private suspend fun moveViaShizuku(
+        sources: List<File>,
+        destDir: File,
+        progress: ProgressListener,
+    ): Int {
+        val bridge = bridgeOrDenied(destDir.path)
+        if (!bridge.isDirectory(destDir.absolutePath)) throw ZibzipException.NotFound(destDir.path)
+        sources.forEach { guardNotIntoSelf(it, destDir) }
+
+        val destCanonical = destDir.canonicalPath
+        val allocated = HashSet<String>(sources.size)
+        var moved = 0
+        val total = sources.size.toLong()
+
+        for (src in sources) {
+            currentCoroutineContext().ensureActive()
+            if (src.parentFile?.canonicalPath == destCanonical) {
+                moved++
+                continue
+            }
+            val target = IoSupport.uniqueChildAsync(destDir, src.name, allocated) {
+                bridge.exists(it.absolutePath)
+            }
+            allocated += target.name
+            val renamed = bridge.renameTo(src.absolutePath, target.absolutePath)
+            if (renamed) {
+                moved++
+            } else {
+                val copied = bridge.copyPath(src.absolutePath, target.absolutePath)
+                if (!copied || !bridge.exists(target.absolutePath)) {
+                    throw ZibzipException.Io("Could not move \"${src.name}\"")
+                }
+                bridge.deletePaths(listOf(src.absolutePath))
+                moved++
+            }
+            progress.onProgress(moved.toLong(), total, src.name)
+        }
+        return moved
     }
 
     private fun validateDestination(destDir: File) {

@@ -20,6 +20,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -29,11 +30,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalContext
+import dev.neroices.zibzip.domain.ProtectedStoragePaths
 import dev.neroices.zibzip.domain.formatSize
+import dev.neroices.zibzip.domain.userMessage
 import dev.neroices.zibzip.ui.openFile
 import dev.neroices.zibzip.ui.shareFiles
 import dev.neroices.zibzip.zibzipApp
 import io.github.rosemoe.sora.widget.CodeEditor
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -53,9 +57,12 @@ fun TextEditorScreen(
     val colors = remember(isDark, colorScheme) { createSyntaxColors(isDark, colorScheme) }
 
     val file = remember(path) { File(path) }
+    val isRestricted = remember(path) { ProtectedStoragePaths.isRestrictedAndroidPath(path) }
     val fileName = remember(path) { file.name }
     val language = remember(fileName) { SyntaxLanguage.detect(fileName) }
-    val fileSize = remember(path) { if (file.exists()) file.length() else 0L }
+    var fileSize by remember(path) {
+        mutableLongStateOf(if (!isRestricted && file.exists()) file.length() else 0L)
+    }
 
     val isMarkdown = remember(language) { language == SyntaxLanguage.Markdown }
     var showMarkdownPreview by rememberSaveable { mutableStateOf(isMarkdown) }
@@ -99,12 +106,31 @@ fun TextEditorScreen(
     val markdownListState = rememberLazyListState()
     val searchFocusRequester = remember { FocusRequester() }
 
+    fun launchExternalAction(share: Boolean) {
+        if (!isRestricted) {
+            if (share) context.shareFiles(listOf(path)) else context.openFile(path)
+            return
+        }
+        scope.launch {
+            try {
+                val staged = context.zibzipApp.shizuku.stageReadableFile(path)
+                if (share) context.shareFiles(listOf(staged.absolutePath)) else context.openFile(staged.absolutePath)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (t: Throwable) {
+                context.zibzipApp.toast(t.userMessage())
+            }
+        }
+    }
+
     fun loadFileContent() {
         isLoading = true
         loadError = null
         scope.launch(Dispatchers.IO) {
             try {
-                if (!file.exists()) {
+                val shizuku = context.zibzipApp.shizuku
+                val exists = if (isRestricted) shizuku.exists(path) else file.exists()
+                if (!exists) {
                     withContext(Dispatchers.Main) {
                         loadError = "File does not exist"
                         isLoading = false
@@ -112,35 +138,42 @@ fun TextEditorScreen(
                     return@launch
                 }
 
-                if (file.length() > MAX_SUPPORTED_FILE_SIZE) {
+                val currentSize = if (isRestricted) shizuku.length(path) else file.length()
+                if (currentSize > MAX_SUPPORTED_FILE_SIZE) {
                     withContext(Dispatchers.Main) {
-                        loadError = "File is too large (${formatSize(file.length())}). Maximum supported size is ${formatSize(MAX_SUPPORTED_FILE_SIZE)}."
+                        fileSize = currentSize
+                        loadError = "File is too large (${formatSize(currentSize)}). Maximum supported size is ${formatSize(MAX_SUPPORTED_FILE_SIZE)}."
                         isLoading = false
                         showFileTooLargeDialog = true
                     }
                     return@launch
                 }
 
-                val text = file.inputStream().bufferedReader(Charsets.UTF_8).use {
-                    it.readText()
+                val text = if (isRestricted) {
+                    shizuku.readText(path)
+                } else {
+                    file.inputStream().bufferedReader(Charsets.UTF_8).use { it.readText() }
                 }
 
                 withContext(Dispatchers.Main) {
+                    fileSize = currentSize
                     originalContent = text
                     fileContent = text
                     isDirty = false
                     isLoading = false
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: OutOfMemoryError) {
                 System.gc()
                 withContext(Dispatchers.Main) {
-                    loadError = "Out of memory: file is too large (${formatSize(file.length())})"
+                    loadError = "Out of memory: file is too large (${formatSize(fileSize)})"
                     isLoading = false
                     showFileTooLargeDialog = true
                 }
-            } catch (e: Exception) {
+            } catch (t: Throwable) {
                 withContext(Dispatchers.Main) {
-                    loadError = e.message ?: "Failed to read file"
+                    loadError = t.userMessage()
                     isLoading = false
                 }
             }
@@ -149,7 +182,19 @@ fun TextEditorScreen(
 
     LaunchedEffect(path) {
         showMarkdownPreview = (SyntaxLanguage.detect(File(path).name) == SyntaxLanguage.Markdown)
-        val size = if (file.exists()) file.length() else 0L
+        val size = try {
+            withContext(Dispatchers.IO) {
+                if (isRestricted) context.zibzipApp.shizuku.length(path)
+                else if (file.exists()) file.length() else 0L
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (t: Throwable) {
+            loadError = t.userMessage()
+            isLoading = false
+            return@LaunchedEffect
+        }
+        fileSize = size
         when {
             size > MAX_SUPPORTED_FILE_SIZE -> {
                 isLoading = false
@@ -175,17 +220,21 @@ fun TextEditorScreen(
         val textToSave = editorInstance?.text?.toString() ?: fileContent
         scope.launch(Dispatchers.IO) {
             try {
-                val parentDir = file.parentFile ?: file.absoluteFile.parentFile ?: File(".")
-                val tempFile = File.createTempFile(".${file.name}".padEnd(3, '_'), ".tmp", parentDir)
-                try {
-                    tempFile.writeText(textToSave, Charsets.UTF_8)
-                    if (!tempFile.renameTo(file)) {
-                        tempFile.copyTo(file, overwrite = true)
+                if (isRestricted) {
+                    context.zibzipApp.shizuku.writeText(path, textToSave)
+                } else {
+                    val parentDir = file.parentFile ?: file.absoluteFile.parentFile ?: File(".")
+                    val tempFile = File.createTempFile(".${file.name}".padEnd(3, '_'), ".tmp", parentDir)
+                    try {
+                        tempFile.writeText(textToSave, Charsets.UTF_8)
+                        if (!tempFile.renameTo(file)) {
+                            tempFile.copyTo(file, overwrite = true)
+                            tempFile.delete()
+                        }
+                    } catch (t: Throwable) {
                         tempFile.delete()
+                        throw t
                     }
-                } catch (t: Throwable) {
-                    tempFile.delete()
-                    throw t
                 }
                 withContext(Dispatchers.Main) {
                     originalContent = textToSave
@@ -195,10 +244,12 @@ fun TextEditorScreen(
                     context.zibzipApp.toast("Saved $fileName")
                     onSuccess()
                 }
-            } catch (e: Exception) {
+            } catch (e: CancellationException) {
+                throw e
+            } catch (t: Throwable) {
                 withContext(Dispatchers.Main) {
                     isSaving = false
-                    context.zibzipApp.toast("Error saving: ${e.message}")
+                    context.zibzipApp.toast("Error saving: ${t.userMessage()}")
                 }
             }
         }
@@ -286,8 +337,8 @@ fun TextEditorScreen(
                     clipboard?.setPrimaryClip(ClipData.newPlainText(fileName, currentText))
                     context.zibzipApp.toast("Copied all text to clipboard")
                 },
-                onOpenExternal = { context.openFile(path) },
-                onShare = { context.shareFiles(listOf(path)) },
+                onOpenExternal = { launchExternalAction(share = false) },
+                onShare = { launchExternalAction(share = true) },
                 onDiscardChanges = { loadFileContent() },
             )
 
@@ -333,7 +384,7 @@ fun TextEditorScreen(
                 } else if (loadError != null) {
                     TextEditorErrorView(
                         errorMessage = loadError ?: "",
-                        onOpenExternal = { context.openFile(path) },
+                        onOpenExternal = { launchExternalAction(share = false) },
                     )
                 } else if (isMarkdown && showMarkdownPreview) {
                     MarkdownViewer(
@@ -420,7 +471,7 @@ fun TextEditorScreen(
         },
         onOpenExternalLargeFile = {
             showLargeFileEditDialog = false
-            context.openFile(path)
+            launchExternalAction(share = false)
         },
         showFileTooLargeDialog = showFileTooLargeDialog,
         onDismissFileTooLargeDialog = {
@@ -429,7 +480,7 @@ fun TextEditorScreen(
         },
         onOpenExternalFileTooLarge = {
             showFileTooLargeDialog = false
-            context.openFile(path)
+            launchExternalAction(share = false)
             onClose()
         },
         showLargeFileOpenDialog = showLargeFileOpenDialog,
@@ -443,12 +494,12 @@ fun TextEditorScreen(
         },
         onOpenExternalLargeFileOpen = {
             showLargeFileOpenDialog = false
-            context.openFile(path)
+            launchExternalAction(share = false)
             onClose()
         },
         fileName = fileName,
         fileSize = fileSize,
         totalLines = totalLines,
-        fileLength = file.length(),
+        fileLength = fileSize,
     )
 }

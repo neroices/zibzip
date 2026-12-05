@@ -53,6 +53,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -67,9 +68,13 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.neroices.zibzip.domain.ProtectedStoragePaths
 import dev.neroices.zibzip.domain.StorageVolumeInfo
+import dev.neroices.zibzip.domain.userMessage
 import dev.neroices.zibzip.zibzipApp
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
@@ -96,7 +101,11 @@ fun FolderPickerDialog(
     }
 
     var currentDir by remember {
-        mutableStateOf(initialDir?.takeIf { it.exists() && it.isDirectory } ?: primaryRoot)
+        mutableStateOf(
+            initialDir?.takeIf {
+                ProtectedStoragePaths.isRestrictedAndroidPath(it.path) || (it.exists() && it.isDirectory)
+            } ?: primaryRoot,
+        )
     }
 
     var subfolders by remember { mutableStateOf<List<File>>(emptyList()) }
@@ -106,15 +115,15 @@ fun FolderPickerDialog(
 
     LaunchedEffect(currentDir, reloadKey) {
         loading = true
-        subfolders = withContext(Dispatchers.IO) {
-            try {
-                currentDir.listFiles()
-                    ?.filter { it.isDirectory && !it.name.startsWith(".") && it.name != ".zibzip_trash" }
-                    ?.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name })
-                    ?: emptyList()
-            } catch (_: Throwable) {
-                emptyList()
-            }
+        subfolders = try {
+            context.zibzipApp.lister.list(currentDir, showHidden = false)
+                .filter { it.isDirectory }
+                .map { File(it.path) }
+                .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name })
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Throwable) {
+            emptyList()
         }
         loading = false
     }
@@ -583,22 +592,50 @@ fun FolderPickerDialog(
 }
 
     if (showNewFolderDialog) {
-        NameDialog(
-            title = "New folder",
-            initial = "",
-            confirmLabel = "Create",
+        PickerNewFolderDialog(
+            currentDir = currentDir,
             onDismiss = { showNewFolderDialog = false },
-            onConfirm = { name ->
-                val clean = name.trim()
-                if (clean.isNotEmpty()) {
-                    val newDir = File(currentDir, clean)
-                    if (newDir.mkdir() || newDir.exists()) {
-                        currentDir = newDir
-                        reloadKey++
-                    }
-                }
+            onCreated = { newDir ->
+                currentDir = newDir
+                reloadKey++
                 showNewFolderDialog = false
             },
         )
     }
+}
+
+@Composable
+private fun PickerNewFolderDialog(
+    currentDir: File,
+    onDismiss: () -> Unit,
+    onCreated: (File) -> Unit,
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    NameDialog(
+        title = "New folder",
+        initial = "",
+        confirmLabel = "Create",
+        onDismiss = onDismiss,
+        onConfirm = { name ->
+            val clean = name.trim()
+            if (clean.isNotEmpty()) {
+                scope.launch {
+                    try {
+                        val newDir = withContext(Dispatchers.IO) {
+                            context.zibzipApp.fileOps.createFolder(currentDir, clean)
+                        }
+                        onCreated(newDir)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (t: Throwable) {
+                        context.zibzipApp.toast(t.userMessage())
+                        onDismiss()
+                    }
+                }
+            } else {
+                onDismiss()
+            }
+        },
+    )
 }

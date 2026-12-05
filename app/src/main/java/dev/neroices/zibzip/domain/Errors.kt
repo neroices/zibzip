@@ -1,8 +1,19 @@
 package dev.neroices.zibzip.domain
 
+enum class ShizukuAccessReason {
+    NotInstalled,
+    NotRunning,
+    PermissionRequired,
+}
+
 /** Typed failures so the UI can show precise, actionable messages. */
 sealed class ZibzipException(message: String, cause: Throwable? = null) : Exception(message, cause) {
     class PermissionDenied(val path: String) : ZibzipException("Permission denied: $path")
+    class ShizukuRequired(
+        val path: String,
+        val reason: ShizukuAccessReason,
+        message: String,
+    ) : ZibzipException(message)
     class NotFound(val path: String) : ZibzipException("Not found: $path")
     class AlreadyExists(val name: String) : ZibzipException("\"$name\" already exists")
     class InvalidName(val name: String) : ZibzipException("\"$name\" is not a valid name")
