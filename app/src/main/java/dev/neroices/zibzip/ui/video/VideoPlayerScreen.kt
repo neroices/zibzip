@@ -48,9 +48,10 @@ import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledIconButton
+import dev.neroices.zibzip.ui.components.FloatingDropdownMenu
+import dev.neroices.zibzip.ui.components.ToolbarIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -421,26 +422,43 @@ fun VideoPlayerScreen(
                         )
                     }
 
-                    // Playback Speed Selector
                     var showSpeedMenu by remember { mutableStateOf(false) }
                     Box {
-                        IconButton(onClick = { showSpeedMenu = true }) {
-                            Icon(
-                                imageVector = Icons.Rounded.Speed,
-                                contentDescription = "Playback speed",
-                                tint = Color.White,
-                            )
-                        }
-                        DropdownMenu(
+                        ToolbarIconButton(
+                            icon = Icons.Rounded.Speed,
+                            description = "Playback speed",
+                            active = showSpeedMenu,
+                            tint = Color.White,
+                            onClick = { showSpeedMenu = true },
+                        )
+                        FloatingDropdownMenu(
                             expanded = showSpeedMenu,
                             onDismissRequest = { showSpeedMenu = false },
                         ) {
+                            val cs = MaterialTheme.colorScheme
                             val speeds = listOf(0.5f, 0.75f, 1.0f, 1.25f, 1.5f, 2.0f)
                             speeds.forEach { speed ->
+                                val selected = playbackSpeed == speed
                                 DropdownMenuItem(
-                                    text = { Text("${speed}x") },
-                                    trailingIcon = if (playbackSpeed == speed) {
-                                        { Icon(Icons.Rounded.Check, null) }
+                                    text = {
+                                        Text(
+                                            text = "${speed}x",
+                                            style = MaterialTheme.typography.bodyMedium.copy(
+                                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                                                fontFeatureSettings = "tnum",
+                                            ),
+                                            color = if (selected) cs.primary else cs.onSurface,
+                                        )
+                                    },
+                                    trailingIcon = if (selected) {
+                                        {
+                                            Icon(
+                                                imageVector = Icons.Rounded.Check,
+                                                contentDescription = null,
+                                                tint = cs.primary,
+                                                modifier = Modifier.size(18.dp),
+                                            )
+                                        }
                                     } else null,
                                     onClick = {
                                         playbackSpeed = speed

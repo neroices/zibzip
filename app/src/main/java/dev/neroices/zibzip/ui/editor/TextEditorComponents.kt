@@ -26,7 +26,6 @@ import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.automirrored.rounded.Redo
 import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.automirrored.rounded.WrapText
-import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.ContentCopy
@@ -44,9 +43,10 @@ import androidx.compose.material.icons.rounded.ZoomOut
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import dev.neroices.zibzip.ui.components.FloatingDropdownMenu
+import dev.neroices.zibzip.ui.components.FloatingMenuItem
+import dev.neroices.zibzip.ui.components.ToolbarIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -236,96 +236,97 @@ internal fun TextEditorTopBar(
             }
 
             Box {
-                IconButton(onClick = { showMoreMenu = true }) {
-                    Icon(
-                        imageVector = Icons.Rounded.MoreVert,
-                        contentDescription = "More options",
-                    )
-                }
-                DropdownMenu(
+                val cs = MaterialTheme.colorScheme
+                ToolbarIconButton(
+                    icon = Icons.Rounded.MoreVert,
+                    description = "More options",
+                    active = showMoreMenu,
+                    tint = cs.onSurface,
+                    onClick = { showMoreMenu = true },
+                )
+                FloatingDropdownMenu(
                     expanded = showMoreMenu,
                     onDismissRequest = { showMoreMenu = false },
                 ) {
-                    DropdownMenuItem(
-                        text = { Text(if (showLineNumbers) "Hide line numbers" else "Show line numbers") },
-                        trailingIcon = {
-                            if (showLineNumbers) Icon(Icons.Rounded.Check, contentDescription = null)
-                        },
-                        leadingIcon = { Icon(Icons.Rounded.FormatLineSpacing, contentDescription = null) },
+                    val dividerMod = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+                    FloatingMenuItem(
+                        text = if (showLineNumbers) "Hide line numbers" else "Show line numbers",
+                        icon = Icons.Rounded.FormatLineSpacing,
+                        checked = showLineNumbers,
                         onClick = {
                             onToggleLineNumbers()
                             showMoreMenu = false
                         },
                     )
                     if (!isReadOnly) {
-                        DropdownMenuItem(
-                            text = { Text(if (isReadOnlyLock) "Unlock editing" else "Lock as read-only") },
-                            leadingIcon = {
-                                Icon(
-                                    imageVector = if (isReadOnlyLock) Icons.Rounded.LockOpen else Icons.Rounded.Lock,
-                                    contentDescription = null,
-                                )
-                            },
+                        FloatingMenuItem(
+                            text = if (isReadOnlyLock) "Unlock editing" else "Lock as read-only",
+                            icon = if (isReadOnlyLock) Icons.Rounded.LockOpen else Icons.Rounded.Lock,
                             onClick = {
                                 onToggleReadOnlyLock()
                                 showMoreMenu = false
                             },
                         )
                     }
-                    HorizontalDivider()
-                    DropdownMenuItem(
-                        text = { Text("Zoom in (${fontSizeSp.toInt() + 2}sp)") },
-                        leadingIcon = { Icon(Icons.Rounded.ZoomIn, contentDescription = null) },
+                    HorizontalDivider(color = cs.outlineVariant.copy(alpha = 0.25f), modifier = dividerMod)
+                    FloatingMenuItem(
+                        text = "Zoom in (${fontSizeSp.toInt() + 2}sp)",
+                        icon = Icons.Rounded.ZoomIn,
+                        tabularNumbers = true,
                         onClick = {
                             onIncreaseFontSize()
                             showMoreMenu = false
                         },
                     )
-                    DropdownMenuItem(
-                        text = { Text("Zoom out (${fontSizeSp.toInt() - 2}sp)") },
-                        leadingIcon = { Icon(Icons.Rounded.ZoomOut, contentDescription = null) },
+                    FloatingMenuItem(
+                        text = "Zoom out (${fontSizeSp.toInt() - 2}sp)",
+                        icon = Icons.Rounded.ZoomOut,
+                        tabularNumbers = true,
                         onClick = {
                             onDecreaseFontSize()
                             showMoreMenu = false
                         },
                     )
-                    DropdownMenuItem(
-                        text = { Text("Reset zoom (14sp)") },
+                    FloatingMenuItem(
+                        text = "Reset zoom (14sp)",
+                        tabularNumbers = true,
                         onClick = {
                             onResetFontSize()
                             showMoreMenu = false
                         },
                     )
-                    HorizontalDivider()
-                    DropdownMenuItem(
-                        text = { Text("Copy all text") },
-                        leadingIcon = { Icon(Icons.Rounded.ContentCopy, contentDescription = null) },
+                    HorizontalDivider(color = cs.outlineVariant.copy(alpha = 0.25f), modifier = dividerMod)
+                    FloatingMenuItem(
+                        text = "Copy all text",
+                        icon = Icons.Rounded.ContentCopy,
                         onClick = {
                             showMoreMenu = false
                             onCopyAll()
                         },
                     )
-                    DropdownMenuItem(
-                        text = { Text("Open in external app") },
-                        leadingIcon = { Icon(Icons.AutoMirrored.Rounded.OpenInNew, contentDescription = null) },
+                    FloatingMenuItem(
+                        text = "Open in external app",
+                        icon = Icons.AutoMirrored.Rounded.OpenInNew,
                         onClick = {
                             showMoreMenu = false
                             onOpenExternal()
                         },
                     )
-                    DropdownMenuItem(
-                        text = { Text("Share file") },
-                        leadingIcon = { Icon(Icons.Rounded.Share, contentDescription = null) },
+                    FloatingMenuItem(
+                        text = "Share file",
+                        icon = Icons.Rounded.Share,
                         onClick = {
                             showMoreMenu = false
                             onShare()
                         },
                     )
                     if (isDirty) {
-                        HorizontalDivider()
-                        DropdownMenuItem(
-                            text = { Text("Discard changes") },
-                            leadingIcon = { Icon(Icons.Rounded.Close, contentDescription = null) },
+                        HorizontalDivider(color = cs.outlineVariant.copy(alpha = 0.25f), modifier = dividerMod)
+                        FloatingMenuItem(
+                            text = "Discard changes",
+                            icon = Icons.Rounded.Close,
+                            tint = cs.error,
+                            textColor = cs.error,
                             onClick = {
                                 showMoreMenu = false
                                 onDiscardChanges()

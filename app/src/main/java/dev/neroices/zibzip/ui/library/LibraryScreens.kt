@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -19,10 +20,6 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.automirrored.rounded.Sort
-import androidx.compose.material.icons.rounded.ArrowDownward
-import androidx.compose.material.icons.rounded.ArrowUpward
-import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Schedule
@@ -30,8 +27,6 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SearchOff
 import androidx.compose.material.icons.rounded.SelectAll
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -68,6 +63,7 @@ import dev.neroices.zibzip.domain.itemsLabel
 import dev.neroices.zibzip.ui.components.EmptyState
 import dev.neroices.zibzip.ui.components.FileRow
 import dev.neroices.zibzip.ui.components.LoadingState
+import dev.neroices.zibzip.ui.components.SortMenuButton
 import dev.neroices.zibzip.ui.components.formatDate
 import dev.neroices.zibzip.ui.components.kindVisual
 import dev.neroices.zibzip.ui.files.FileDialogsHost
@@ -477,41 +473,49 @@ private fun LibraryTopSection(
 ) {
     when {
         ui.selection.isNotEmpty() -> {
+            val cs = MaterialTheme.colorScheme
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .statusBarsPadding()
-                    .padding(horizontal = 8.dp, vertical = 10.dp),
+                    .heightIn(min = 56.dp)
+                    .padding(horizontal = 4.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 IconButton(onClick = vm::clearSelection) {
-                    Icon(Icons.Rounded.Close, contentDescription = "Clear selection")
+                    Icon(Icons.Rounded.Close, contentDescription = "Clear selection", tint = cs.primary)
                 }
                 Text(
                     text = "${ui.selection.size} selected",
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontWeight = FontWeight.SemiBold,
+                        fontFeatureSettings = "tnum",
+                    ),
+                    color = cs.onSurface,
                     modifier = Modifier
                         .weight(1f)
-                        .padding(horizontal = 8.dp),
+                        .padding(horizontal = 4.dp),
                 )
                 IconButton(onClick = { vm.selectAll(visibleItems) }) {
-                    Icon(Icons.Rounded.SelectAll, contentDescription = "Select all")
+                    Icon(Icons.Rounded.SelectAll, contentDescription = "Select all", tint = cs.primary)
                 }
             }
         }
 
         ui.searchOpen -> {
+            val cs = MaterialTheme.colorScheme
             val focusRequester = remember { FocusRequester() }
             LaunchedEffect(Unit) { focusRequester.requestFocus() }
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .statusBarsPadding()
-                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                    .heightIn(min = 56.dp)
+                    .padding(horizontal = 4.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 IconButton(onClick = vm::closeSearch) {
-                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Close search")
+                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Close search", tint = cs.primary)
                 }
                 TextField(
                     value = ui.query,
@@ -523,6 +527,7 @@ private fun LibraryTopSection(
                         unfocusedContainerColor = Color.Transparent,
                         focusedIndicatorColor = Color.Transparent,
                         unfocusedIndicatorColor = Color.Transparent,
+                        cursorColor = cs.primary,
                     ),
                     modifier = Modifier
                         .weight(1f)
@@ -530,7 +535,7 @@ private fun LibraryTopSection(
                 )
                 if (ui.query.isNotEmpty()) {
                     IconButton(onClick = { vm.setQuery("") }) {
-                        Icon(Icons.Rounded.Close, contentDescription = "Clear")
+                        Icon(Icons.Rounded.Close, contentDescription = "Clear", tint = cs.onSurfaceVariant)
                     }
                 }
             }
@@ -569,12 +574,17 @@ private fun LibraryHeaderBar(
         modifier = Modifier
             .fillMaxWidth()
             .statusBarsPadding()
-            .padding(start = if (showBack) 8.dp else 20.dp, end = 8.dp, top = 12.dp, bottom = 10.dp),
+            .heightIn(min = 56.dp)
+            .padding(start = if (showBack) 4.dp else 20.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (showBack) {
             IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back to categories")
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                    contentDescription = "Back to categories",
+                    tint = cs.primary,
+                )
             }
         }
         Column(modifier = Modifier.weight(1f)) {
@@ -587,7 +597,7 @@ private fun LibraryHeaderBar(
             )
             Text(
                 text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
+                style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
                 color = cs.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -595,11 +605,18 @@ private fun LibraryHeaderBar(
         }
         if (searchEnabled) {
             IconButton(onClick = onSearch) {
-                Icon(Icons.Rounded.Search, contentDescription = "Search")
+                Icon(Icons.Rounded.Search, contentDescription = "Search", tint = cs.primary)
             }
         }
         if (sortOption != null) {
-            LibrarySortMenu(sort = sortOption, onChange = onSortChange)
+            SortMenuButton(
+                sort = sortOption,
+                dismissOnFieldClick = true,
+                onSelectField = { field ->
+                    val ascending = if (field == sortOption.field) !sortOption.ascending else field != SortField.Date
+                    onSortChange(sortOption.copy(field = field, ascending = ascending))
+                },
+            )
         }
         IconButton(onClick = onRefresh) {
             if (scanning) {
@@ -609,43 +626,7 @@ private fun LibraryHeaderBar(
                     color = cs.primary,
                 )
             } else {
-                Icon(Icons.Rounded.Refresh, contentDescription = "Refresh")
-            }
-        }
-    }
-}
-
-@Composable
-private fun LibrarySortMenu(sort: SortOption, onChange: (SortOption) -> Unit) {
-    var open by remember { mutableStateOf(false) }
-    Box {
-        IconButton(onClick = { open = true }) {
-            Icon(Icons.AutoMirrored.Rounded.Sort, contentDescription = "Sort")
-        }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            SortField.entries.forEach { field ->
-                val selected = field == sort.field
-                DropdownMenuItem(
-                    text = { Text(field.name) },
-                    leadingIcon = {
-                        if (selected) Icon(Icons.Rounded.Check, contentDescription = null)
-                    },
-                    trailingIcon = if (selected) {
-                        {
-                            Icon(
-                                if (sort.ascending) Icons.Rounded.ArrowUpward else Icons.Rounded.ArrowDownward,
-                                contentDescription = if (sort.ascending) "Ascending" else "Descending",
-                            )
-                        }
-                    } else {
-                        null
-                    },
-                    onClick = {
-                        open = false
-                        val ascending = if (selected) !sort.ascending else field != SortField.Date
-                        onChange(sort.copy(field = field, ascending = ascending))
-                    },
-                )
+                Icon(Icons.Rounded.Refresh, contentDescription = "Refresh", tint = cs.primary)
             }
         }
     }
