@@ -59,6 +59,7 @@ import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.SliderState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -533,18 +534,35 @@ fun VideoPlayerScreen(
                         )
                     }
 
+                    val sliderRange = 0f..(if (duration > 0L) duration.toFloat() else 1f)
+                    val sliderState = remember(sliderRange) {
+                        SliderState(
+                            value = if (duration > 0L) displayPosition.toFloat().coerceIn(0f, duration.toFloat()) else 0f,
+                            trackRange = sliderRange,
+                        )
+                    }
+                    LaunchedEffect(sliderState, currentPosition, duration, isScrubbing) {
+                        if (!isScrubbing) {
+                            sliderState.value = if (duration > 0L) {
+                                currentPosition.toFloat().coerceIn(0f, duration.toFloat())
+                            } else {
+                                0f
+                            }
+                        }
+                    }
+
                     Slider(
-                        value = if (duration > 0L) displayPosition.toFloat().coerceIn(0f, duration.toFloat()) else 0f,
+                        state = sliderState,
                         onValueChange = { newVal ->
                             isScrubbing = true
                             scrubPosition = newVal.toLong()
+                            sliderState.value = newVal
                         },
                         onValueChangeFinished = {
                             exoPlayer.seekTo(scrubPosition)
                             currentPosition = scrubPosition
                             isScrubbing = false
                         },
-                        valueRange = 0f..(if (duration > 0L) duration.toFloat() else 1f),
                         colors = SliderDefaults.colors(
                             thumbColor = MaterialTheme.colorScheme.primary,
                             activeTrackColor = MaterialTheme.colorScheme.primary,

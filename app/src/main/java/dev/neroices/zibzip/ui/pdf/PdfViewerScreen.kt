@@ -64,12 +64,12 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -784,7 +784,12 @@ private fun JumpToPageDialog(
     onDismiss: () -> Unit,
     onJump: (Int) -> Unit,
 ) {
-    var sliderValue by remember { mutableFloatStateOf(currentPage.toFloat()) }
+    val sliderRange = 1f..pageCount.coerceAtLeast(2).toFloat()
+    val sliderState = rememberSliderState(
+        value = currentPage.toFloat().coerceIn(sliderRange.start, sliderRange.endInclusive),
+        steps = (pageCount - 2).coerceAtLeast(0),
+        trackRange = sliderRange,
+    )
     var textValue by remember { mutableStateOf(currentPage.toString()) }
 
     AlertDialog(
@@ -801,7 +806,7 @@ private fun JumpToPageDialog(
                         val digits = input.filter { it.isDigit() }
                         textValue = digits
                         digits.toIntOrNull()?.let {
-                            sliderValue = it.coerceIn(1, pageCount).toFloat()
+                            sliderState.value = it.coerceIn(1, pageCount).toFloat()
                         }
                     },
                     label = { Text("Page (1 - $pageCount)") },
@@ -812,13 +817,11 @@ private fun JumpToPageDialog(
 
                 if (pageCount > 1) {
                     Slider(
-                        value = sliderValue,
+                        state = sliderState,
                         onValueChange = {
-                            sliderValue = it
+                            sliderState.value = it
                             textValue = it.toInt().toString()
                         },
-                        valueRange = 1f..pageCount.toFloat(),
-                        steps = (pageCount - 2).coerceAtLeast(0),
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
@@ -827,7 +830,7 @@ private fun JumpToPageDialog(
         confirmButton = {
             TextButton(
                 onClick = {
-                    val page = textValue.toIntOrNull() ?: sliderValue.toInt()
+                    val page = textValue.toIntOrNull() ?: sliderState.value.toInt()
                     onJump(page.coerceIn(1, pageCount))
                 },
             ) {

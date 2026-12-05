@@ -12,7 +12,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Archive
@@ -22,14 +22,15 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -37,8 +38,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.neroices.zibzip.domain.ArchiveFormat
@@ -66,8 +65,8 @@ fun CompressDialog(
     val formats = remember(singleFile) { ArchiveFormat.creatable.filter { singleFile || it.multiFile } }
     var name by remember { mutableStateOf(suggestedName) }
     var format by remember { mutableStateOf(formats.first()) }
-    var level by remember { mutableFloatStateOf(5f) }
-    var password by remember { mutableStateOf("") }
+    val levelState = rememberSliderState(value = 5f, steps = 8, trackRange = 0f..9f)
+    val passwordState = rememberTextFieldState()
     var keepScreenOn by remember { mutableStateOf(initialKeepScreenOn) }
     val totalBytes = remember(items) { items.sumOf { it.size } }
 
@@ -80,7 +79,15 @@ fun CompressDialog(
         subtitle = if (isEmptyArchive) "Empty archive in current folder" else "${formatSize(totalBytes)} in total",
         confirmLabel = if (isEmptyArchive) "Create" else "Compress",
         confirmEnabled = name.isNotBlank(),
-        onConfirm = { onConfirm(name, format, level.toInt(), if (format.passwordOnCreate) password else null, keepScreenOn) },
+        onConfirm = {
+            onConfirm(
+                name,
+                format,
+                levelState.value.toInt(),
+                if (format.passwordOnCreate) passwordState.text.toString() else null,
+                keepScreenOn,
+            )
+        },
     ) {
         Column(
             modifier = Modifier
@@ -99,12 +106,11 @@ fun CompressDialog(
             SectionLabel("Format")
             ChipRow(formats.map { it to it.label }, format) { format = it }
             if (format.hasLevel) {
-                SectionLabel("Compression: ${levelName(level.toInt())}")
+                val levelInt = levelState.value.toInt()
+                SectionLabel("Compression: ${levelName(levelInt)}")
                 Slider(
-                    value = level,
-                    onValueChange = { level = it },
-                    valueRange = 0f..9f,
-                    steps = 8,
+                    state = levelState,
+                    onValueChange = { levelState.value = it },
                     colors = SliderDefaults.colors(
                         thumbColor = cs.primary,
                         activeTrackColor = cs.primary,
@@ -119,42 +125,38 @@ fun CompressDialog(
                     Text(
                         text = "Store",
                         style = MaterialTheme.typography.labelSmall,
-                        color = if (level.toInt() == 0) cs.primary else cs.onSurfaceVariant,
-                        fontWeight = if (level.toInt() == 0) FontWeight.Bold else FontWeight.Normal,
-                        modifier = Modifier.clickable { level = 0f },
+                        color = if (levelInt == 0) cs.primary else cs.onSurfaceVariant,
+                        fontWeight = if (levelInt == 0) FontWeight.Bold else FontWeight.Normal,
+                        modifier = Modifier.clickable { levelState.value = 0f },
                     )
                     Text(
                         text = "Fast",
                         style = MaterialTheme.typography.labelSmall,
-                        color = if (level.toInt() in 1..4) cs.primary else cs.onSurfaceVariant,
-                        fontWeight = if (level.toInt() in 1..4) FontWeight.Bold else FontWeight.Normal,
-                        modifier = Modifier.clickable { level = 3f },
+                        color = if (levelInt in 1..4) cs.primary else cs.onSurfaceVariant,
+                        fontWeight = if (levelInt in 1..4) FontWeight.Bold else FontWeight.Normal,
+                        modifier = Modifier.clickable { levelState.value = 3f },
                     )
                     Text(
                         text = "Normal",
                         style = MaterialTheme.typography.labelSmall,
-                        color = if (level.toInt() in 5..6) cs.primary else cs.onSurfaceVariant,
-                        fontWeight = if (level.toInt() in 5..6) FontWeight.Bold else FontWeight.Normal,
-                        modifier = Modifier.clickable { level = 5f },
+                        color = if (levelInt in 5..6) cs.primary else cs.onSurfaceVariant,
+                        fontWeight = if (levelInt in 5..6) FontWeight.Bold else FontWeight.Normal,
+                        modifier = Modifier.clickable { levelState.value = 5f },
                     )
                     Text(
                         text = "Max",
                         style = MaterialTheme.typography.labelSmall,
-                        color = if (level.toInt() >= 7) cs.primary else cs.onSurfaceVariant,
-                        fontWeight = if (level.toInt() >= 7) FontWeight.Bold else FontWeight.Normal,
-                        modifier = Modifier.clickable { level = 9f },
+                        color = if (levelInt >= 7) cs.primary else cs.onSurfaceVariant,
+                        fontWeight = if (levelInt >= 7) FontWeight.Bold else FontWeight.Normal,
+                        modifier = Modifier.clickable { levelState.value = 9f },
                     )
                 }
             }
             if (format.passwordOnCreate) {
-                OutlinedTextField(
-                    value = password,
-                    onValueChange = { password = it },
-                    singleLine = true,
+                OutlinedSecureTextField(
+                    state = passwordState,
                     label = { Text("Password (optional, AES-256)") },
                     shape = RoundedCornerShape(16.dp),
-                    visualTransformation = PasswordVisualTransformation(),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(top = 8.dp),
@@ -220,7 +222,7 @@ fun ExtractDialog(
     var customCreateSubfolder by remember { mutableStateOf(!selectionOnly) }
     var showFolderPicker by remember { mutableStateOf(false) }
     var conflict by remember { mutableStateOf(ConflictPolicy.KeepBoth) }
-    var password by remember { mutableStateOf("") }
+    val passwordState = rememberTextFieldState()
     var keepScreenOn by remember { mutableStateOf(initialKeepScreenOn) }
 
     if (showFolderPicker) {
@@ -257,7 +259,7 @@ fun ExtractDialog(
                         createSubfolder = customCreateSubfolder,
                     )
                 }
-                onConfirm(target, conflict, password.ifEmpty { null }, keepScreenOn)
+                onConfirm(target, conflict, passwordState.text.toString().ifEmpty { null }, keepScreenOn)
             },
         ) {
             Column(
@@ -376,14 +378,10 @@ fun ExtractDialog(
                     ),
                     conflict,
                 ) { conflict = it }
-                OutlinedTextField(
-                    value = password,
-                    onValueChange = { password = it },
-                    singleLine = true,
+                OutlinedSecureTextField(
+                    state = passwordState,
                     label = { Text("Password (if protected)") },
                     shape = RoundedCornerShape(16.dp),
-                    visualTransformation = PasswordVisualTransformation(),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(top = 12.dp),
