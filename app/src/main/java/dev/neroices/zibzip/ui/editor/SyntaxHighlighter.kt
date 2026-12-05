@@ -206,6 +206,14 @@ internal object SyntaxRegistry {
                 groups += "annotation" to """\[[a-zA-Z]{2,8}:[^\]]*\]"""
                 groups += "comment" to """\([^)]*\)"""
             }
+            SyntaxLanguage.Diff -> {
+                groups += "keyword" to """^(?:diff --git|index |new file mode |deleted file mode |similarity index |rename (?:from|to) |copy (?:from|to) |old mode |new mode |Binary files |GIT binary patch)[^\r\n]*"""
+                groups += "type" to """^(?:---|\+\+\+) [^\r\n]*"""
+                groups += "annotation" to """^@@[^@\r\n]+@@[^\r\n]*"""
+                groups += "string" to """^\+[^\r\n]*"""
+                groups += "tag" to """^-[^\r\n]*"""
+                groups += "comment" to """^\\[^\r\n]*"""
+            }
             SyntaxLanguage.PlainText -> {
                 // Highlighting log levels or URLs in plain text
                 groups += "keyword" to """\b(?:ERROR|FATAL|CRITICAL)\b"""
