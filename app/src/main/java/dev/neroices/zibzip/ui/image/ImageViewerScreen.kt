@@ -43,8 +43,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.automirrored.outlined.RotateRight
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.outlined.BrokenImage
 import androidx.compose.material.icons.outlined.Share
+import dev.neroices.zibzip.ui.components.MascotExpression
+import dev.neroices.zibzip.ui.components.ZibzipMascot
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalIconButton
@@ -587,11 +588,10 @@ private fun ImageViewerPage(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                     modifier = Modifier.padding(32.dp),
                 ) {
-                    Icon(
-                        imageVector = Icons.Outlined.BrokenImage,
-                        contentDescription = null,
-                        tint = Color.White.copy(alpha = 0.5f),
-                        modifier = Modifier.size(56.dp),
+                    ZibzipMascot(
+                        expression = MascotExpression.Dizzy,
+                        onDarkCanvas = true,
+                        modifier = Modifier.size(96.dp),
                     )
                     Text(
                         text = "Unable to preview image",

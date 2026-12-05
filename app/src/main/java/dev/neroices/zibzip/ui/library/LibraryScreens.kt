@@ -68,6 +68,7 @@ import dev.neroices.zibzip.domain.itemsLabel
 import dev.neroices.zibzip.ui.components.EmptyState
 import dev.neroices.zibzip.ui.components.FileRow
 import dev.neroices.zibzip.ui.components.LoadingState
+import dev.neroices.zibzip.ui.components.MascotExpression
 import dev.neroices.zibzip.ui.components.SortMenuButton
 import dev.neroices.zibzip.ui.components.formatDate
 import dev.neroices.zibzip.ui.components.kindVisual
@@ -514,13 +515,18 @@ private fun LibraryFileListScreen(
 
             when {
                 ui.scanning && !ui.scanned && items.isEmpty() -> LoadingState()
-                ui.error != null && items.isEmpty() -> EmptyState(
-                    icon = emptyIcon,
-                    title = "Couldn't load files",
-                    message = ui.error,
-                    actionLabel = "Try again",
-                    onAction = vm::scan,
-                )
+                ui.error != null && items.isEmpty() -> {
+                    val denied = ui.error.contains("denied", ignoreCase = true) ||
+                        ui.error.contains("permission", ignoreCase = true)
+                    EmptyState(
+                        icon = emptyIcon,
+                        mascot = if (denied) MascotExpression.Locked else MascotExpression.Sad,
+                        title = "Couldn't load files",
+                        message = ui.error,
+                        actionLabel = "Try again",
+                        onAction = vm::scan,
+                    )
+                }
 
                 items.isEmpty() && ui.query.isNotBlank() -> EmptyState(
                     icon = Icons.Rounded.SearchOff,

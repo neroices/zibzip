@@ -37,8 +37,9 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.rounded.AspectRatio
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.FitScreen
+import dev.neroices.zibzip.ui.components.MascotExpression
+import dev.neroices.zibzip.ui.components.ZibzipMascot
 import androidx.compose.material.icons.rounded.Forward10
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -327,11 +328,10 @@ fun VideoPlayerScreen(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.ErrorOutline,
-                        contentDescription = "Error",
-                        tint = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.size(44.dp),
+                    ZibzipMascot(
+                        expression = MascotExpression.Dizzy,
+                        onDarkCanvas = true,
+                        modifier = Modifier.size(88.dp),
                     )
                     Text(
                         text = "Unable to play video",

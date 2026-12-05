@@ -38,6 +38,8 @@ import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Share
+import dev.neroices.zibzip.ui.components.MascotExpression
+import dev.neroices.zibzip.ui.components.ZibzipMascot
 import androidx.compose.material.icons.rounded.ZoomIn
 import androidx.compose.material.icons.rounded.ZoomOut
 import androidx.compose.material3.AlertDialog
@@ -512,6 +514,11 @@ internal fun TextEditorErrorView(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
+        ZibzipMascot(
+            expression = MascotExpression.Sad,
+            modifier = Modifier.size(96.dp),
+        )
+        Spacer(Modifier.height(16.dp))
         Text(
             text = "Unable to read file",
             style = MaterialTheme.typography.titleMedium,
