@@ -46,6 +46,56 @@ private val EXTERNAL_VOLUME_ROOT_REGEX = Regex("^/storage/([^/]+)$")
 private val ANDROID_PACKAGE_BUCKETS = setOf("media", "data", "obb")
 private val PACKAGE_NAME_REGEX = Regex("^[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z0-9_]+)+$")
 
+private val GENERIC_SYSTEM_FOLDER_KEYS = setOf(
+    "alarms", "android", "audio", "audiobooks", "backup", "backups", "bin", "browser",
+    "cache", "calendar", "camera", "clock", "contacts", "data", "dcim", "documents",
+    "download", "downloads", "files", "gallery", "games", "images", "logs", "lostdir",
+    "mail", "media", "messages", "movies", "music", "notes", "notifications", "obb",
+    "phone", "photos", "pictures", "podcasts", "recordings", "ringtones", "settings",
+    "src", "store", "temp", "test", "themes", "tmp", "trash", "twrp", "video", "videos",
+)
+
+private val APP_FOLDER_PACKAGE_CANDIDATES: Map<String, List<String>> = mapOf(
+    "swiftbackup" to listOf("org.swiftapps.swiftbackup"),
+    "databackup" to listOf(
+        "com.xayah.databackup",
+        "com.xayah.databackup.foss",
+        "com.xayah.databackup.premium",
+        "com.xayah.databackup.alpha",
+    ),
+    "neobackup" to listOf("com.machiav3lli.backup", "com.machiav3lli.backup.fdroid"),
+    "titaniumbackup" to listOf("com.keramidas.TitaniumBackup"),
+    "whatsapp" to listOf("com.whatsapp", "com.whatsapp.w4b"),
+    "telegram" to listOf("org.telegram.messenger", "org.telegram.messenger.web", "org.thunderdog.challegram"),
+    "termux" to listOf("com.termux"),
+    "shizuku" to listOf("moe.shizuku.privileged.api"),
+    "mihon" to listOf("app.mihon"),
+    "tachiyomi" to listOf("eu.kanade.tachiyomi"),
+    "obsidian" to listOf("md.obsidian"),
+    "zibzip" to listOf("dev.neroices.zibzip"),
+)
+
+internal fun normalizeAppFolderKey(name: String): String =
+    name.lowercase().filter { it.isLetterOrDigit() }
+
+internal fun appFolderLookupKey(path: String?): String? {
+    if (path.isNullOrBlank()) return null
+    val clean = path.trimEnd('/')
+    val parent = clean.substringBeforeLast('/', "")
+    if (!isStorageRootPath(parent)) return null
+    val folderName = clean.substringAfterLast('/', "")
+    if (folderName.startsWith('.')) return null
+    val key = normalizeAppFolderKey(folderName)
+    if (key.length < 3 || key in GENERIC_SYSTEM_FOLDER_KEYS) return null
+    return key
+}
+
+internal fun appPackageCandidatesForFolder(path: String?): List<String> {
+    androidPackageNameForFolder(path)?.let { return listOf(it) }
+    val key = appFolderLookupKey(path) ?: return emptyList()
+    return APP_FOLDER_PACKAGE_CANDIDATES[key].orEmpty()
+}
+
 internal fun androidPackageNameForFolder(path: String?): String? {
     if (path.isNullOrBlank()) return null
     val clean = path.trimEnd('/')

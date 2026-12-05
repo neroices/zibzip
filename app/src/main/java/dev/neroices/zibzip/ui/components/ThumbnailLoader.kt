@@ -74,9 +74,8 @@ object ThumbnailLoader {
                 return@withContext cached
             }
 
-            val packageName = if (kind == FileKind.Folder) androidPackageNameForFolder(path) else null
-            val bitmap: Bitmap? = if (packageName != null) {
-                decodePackageIcon(context, packageName)
+            val bitmap: Bitmap? = if (kind == FileKind.Folder) {
+                decodeFolderAppIcon(context, path)
             } else {
                 val file = File(path)
                 if (!file.exists() || !file.canRead()) return@withContext null
@@ -221,6 +220,43 @@ object ThumbnailLoader {
         }
     }
 
+    @Volatile
+    private var installedLabelPackages: Map<String, String>? = null
+
+    private fun decodeFolderAppIcon(context: Context, path: String): Bitmap? {
+        for (pkg in appPackageCandidatesForFolder(path)) {
+            decodePackageIcon(context, pkg)?.let { return it }
+        }
+        val key = appFolderLookupKey(path) ?: return null
+        val matchedPkg = installedPackagesByLabel(context)[key] ?: return null
+        return decodePackageIcon(context, matchedPkg)
+    }
+
+    private fun installedPackagesByLabel(context: Context): Map<String, String> {
+        installedLabelPackages?.let { return it }
+        val pm = context.packageManager
+        val apps = try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                pm.getInstalledApplications(PackageManager.ApplicationInfoFlags.of(0L))
+            } else {
+                @Suppress("DEPRECATION")
+                pm.getInstalledApplications(0)
+            }
+        } catch (_: Throwable) {
+            emptyList()
+        }
+        val map = LinkedHashMap<String, String>(apps.size)
+        for (appInfo in apps) {
+            val label = runCatching { pm.getApplicationLabel(appInfo).toString() }.getOrNull() ?: continue
+            val normalized = normalizeAppFolderKey(label)
+            if (normalized.length >= 3) {
+                map.putIfAbsent(normalized, appInfo.packageName)
+            }
+        }
+        installedLabelPackages = map
+        return map
+    }
+
     private fun decodePackageIcon(context: Context, packageName: String): Bitmap? {
         return try {
             val iconDrawable = context.packageManager.getApplicationIcon(packageName)
@@ -231,61 +267,61 @@ object ThumbnailLoader {
             null
         }
     }
+}
 
-    private fun decodeAudioThumbnail(file: File, targetW: Int, targetH: Int): Bitmap? {
-        try {
-            return ThumbnailUtils.createAudioThumbnail(file, Size(targetW, targetH), null)
-        } catch (_: Throwable) {}
-        return decodeAudioEmbeddedPicture(file, targetW, targetH)
+private fun decodeAudioThumbnail(file: File, targetW: Int, targetH: Int): Bitmap? {
+    try {
+        return ThumbnailUtils.createAudioThumbnail(file, Size(targetW, targetH), null)
+    } catch (_: Throwable) {}
+    return decodeAudioEmbeddedPicture(file, targetW, targetH)
+}
+
+private fun decodeAudioEmbeddedPicture(file: File, targetW: Int, targetH: Int): Bitmap? {
+    val retriever = MediaMetadataRetriever()
+    return try {
+        retriever.setDataSource(file.absolutePath)
+        val picBytes = retriever.embeddedPicture ?: return null
+        val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(picBytes, 0, picBytes.size, opts)
+        opts.inSampleSize = calculateInSampleSize(opts, targetW, targetH)
+        opts.inJustDecodeBounds = false
+        opts.inPreferredConfig = Bitmap.Config.RGB_565
+        BitmapFactory.decodeByteArray(picBytes, 0, picBytes.size, opts)
+    } catch (_: Throwable) {
+        null
+    } finally {
+        try { retriever.release() } catch (_: Throwable) {}
     }
+}
 
-    private fun decodeAudioEmbeddedPicture(file: File, targetW: Int, targetH: Int): Bitmap? {
-        val retriever = MediaMetadataRetriever()
-        return try {
-            retriever.setDataSource(file.absolutePath)
-            val picBytes = retriever.embeddedPicture ?: return null
-            val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            BitmapFactory.decodeByteArray(picBytes, 0, picBytes.size, opts)
-            opts.inSampleSize = calculateInSampleSize(opts, targetW, targetH)
-            opts.inJustDecodeBounds = false
-            opts.inPreferredConfig = Bitmap.Config.RGB_565
-            BitmapFactory.decodeByteArray(picBytes, 0, picBytes.size, opts)
-        } catch (_: Throwable) {
-            null
-        } finally {
-            try { retriever.release() } catch (_: Throwable) {}
+private fun calculateInSampleSize(options: BitmapFactory.Options, reqWidth: Int, reqHeight: Int): Int {
+    val (height: Int, width: Int) = options.outHeight to options.outWidth
+    var inSampleSize = 1
+    if (height > reqHeight || width > reqWidth) {
+        val halfHeight: Int = height / 2
+        val halfWidth: Int = width / 2
+        while ((halfHeight / inSampleSize) >= reqHeight && (halfWidth / inSampleSize) >= reqWidth) {
+            inSampleSize *= 2
         }
     }
+    return inSampleSize
+}
 
-    private fun calculateInSampleSize(options: BitmapFactory.Options, reqWidth: Int, reqHeight: Int): Int {
-        val (height: Int, width: Int) = options.outHeight to options.outWidth
-        var inSampleSize = 1
-        if (height > reqHeight || width > reqWidth) {
-            val halfHeight: Int = height / 2
-            val halfWidth: Int = width / 2
-            while ((halfHeight / inSampleSize) >= reqHeight && (halfWidth / inSampleSize) >= reqWidth) {
-                inSampleSize *= 2
-            }
-        }
-        return inSampleSize
+private fun drawableToBitmap(drawable: Drawable, width: Int, height: Int): Bitmap {
+    if (drawable is BitmapDrawable && drawable.bitmap != null) {
+        val b = drawable.bitmap
+        if (b.width == width && b.height == height) return b
+        return Bitmap.createScaledBitmap(b, width, height, true)
     }
-
-    private fun drawableToBitmap(drawable: Drawable, width: Int, height: Int): Bitmap {
-        if (drawable is BitmapDrawable && drawable.bitmap != null) {
-            val b = drawable.bitmap
-            if (b.width == width && b.height == height) return b
-            return Bitmap.createScaledBitmap(b, width, height, true)
-        }
-        val bitmap = Bitmap.createBitmap(
-            width.coerceAtLeast(1),
-            height.coerceAtLeast(1),
-            Bitmap.Config.ARGB_8888
-        )
-        val canvas = Canvas(bitmap)
-        drawable.setBounds(0, 0, canvas.width, canvas.height)
-        drawable.draw(canvas)
-        return bitmap
-    }
+    val bitmap = Bitmap.createBitmap(
+        width.coerceAtLeast(1),
+        height.coerceAtLeast(1),
+        Bitmap.Config.ARGB_8888,
+    )
+    val canvas = Canvas(bitmap)
+    drawable.setBounds(0, 0, canvas.width, canvas.height)
+    drawable.draw(canvas)
+    return bitmap
 }
 
 internal fun formatApkVersionLabel(versionName: String?, versionCode: Long): String? {
@@ -310,7 +346,10 @@ fun rememberThumbnail(path: String?, kind: FileKind, lastModified: Long): State<
             kind == FileKind.Video ||
             kind == FileKind.Apk ||
             kind == FileKind.Audio ||
-            (kind == FileKind.Folder && androidPackageNameForFolder(path) != null)
+            (
+                kind == FileKind.Folder &&
+                    (androidPackageNameForFolder(path) != null || appFolderLookupKey(path) != null)
+                )
         )
     if (path != null && shouldLoad) {
         LaunchedEffect(path, lastModified) {
