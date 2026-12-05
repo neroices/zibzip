@@ -36,4 +36,20 @@ class FloatingChromeTest {
             resolveBottomBarMode(tab = Tab.Settings, filesHasSelection = true, libraryHasSelection = true),
         )
     }
+
+    @Test
+    fun `selectionMenuEntries orders actions consistently for archive, single file, and multi-select`() {
+        assertEquals(
+            listOf("Extract", "Rename", "Share", "Details"),
+            selectionMenuEntries(single = true, singleIsArchive = true).map { it.label },
+        )
+        assertEquals(
+            listOf("Rename", "Share", "Details"),
+            selectionMenuEntries(single = true, singleIsArchive = false).map { it.label },
+        )
+        assertEquals(
+            listOf("Share", "Details"),
+            selectionMenuEntries(single = false, singleIsArchive = false).map { it.label },
+        )
+    }
 }
