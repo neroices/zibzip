@@ -223,10 +223,8 @@ fun DetailsBottomSheet(
                                 visual = visual,
                                 badgeIcon = badge,
                                 appIcon = thumb,
-                                iconSize = 28.dp,
-                                folderWithBadgeSize = 34.dp,
+                                folderSize = 34.dp,
                                 badgeSize = 14.dp,
-                                folderWithAppSize = 30.dp,
                                 appBadgeSize = 22.dp,
                             )
                         } else if (thumb != null) {

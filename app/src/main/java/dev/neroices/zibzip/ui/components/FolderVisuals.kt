@@ -164,10 +164,8 @@ internal fun FolderTileIcon(
     visual: KindVisual,
     badgeIcon: ImageVector?,
     appIcon: Bitmap? = null,
-    iconSize: Dp = 20.dp,
-    folderWithBadgeSize: Dp = 28.dp,
+    folderSize: Dp = 28.dp,
     badgeSize: Dp = 12.dp,
-    folderWithAppSize: Dp = 24.dp,
     appBadgeSize: Dp = 16.dp,
 ) {
     when {
@@ -179,7 +177,7 @@ internal fun FolderTileIcon(
                     tint = visual.content,
                     modifier = Modifier
                         .align(Alignment.Center)
-                        .size(folderWithAppSize),
+                        .size(folderSize),
                 )
                 Image(
                     bitmap = appIcon.asImageBitmap(),
@@ -200,7 +198,7 @@ internal fun FolderTileIcon(
                     imageVector = Icons.Rounded.Folder,
                     contentDescription = null,
                     tint = visual.content,
-                    modifier = Modifier.size(folderWithBadgeSize),
+                    modifier = Modifier.size(folderSize),
                 )
                 Icon(
                     imageVector = badgeIcon,
@@ -218,7 +216,7 @@ internal fun FolderTileIcon(
                 imageVector = visual.icon,
                 contentDescription = null,
                 tint = visual.content,
-                modifier = Modifier.size(iconSize),
+                modifier = Modifier.size(folderSize),
             )
         }
     }
