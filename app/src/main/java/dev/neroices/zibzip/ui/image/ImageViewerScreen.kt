@@ -591,7 +591,7 @@ private fun ImageViewerPage(
                     ZibzipMascot(
                         expression = MascotExpression.Dizzy,
                         onDarkCanvas = true,
-                        modifier = Modifier.size(96.dp),
+                        modifier = Modifier.size(84.dp),
                     )
                     Text(
                         text = "Unable to preview image",
