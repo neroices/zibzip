@@ -46,6 +46,7 @@ import androidx.compose.material.icons.automirrored.rounded.NoteAdd
 import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.GridView
+import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.rounded.Add
@@ -64,6 +65,7 @@ import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Share
@@ -765,13 +767,25 @@ internal data class SelectionMenuEntry(
 internal fun selectionMenuEntries(
     single: Boolean,
     singleIsArchive: Boolean,
+    singleIsDirectory: Boolean = false,
+    singlePinned: Boolean = false,
     onExtract: () -> Unit = {},
     onRename: () -> Unit = {},
+    onTogglePin: (() -> Unit)? = null,
     onShare: () -> Unit = {},
     onDetails: () -> Unit = {},
 ): List<SelectionMenuEntry> = buildList {
     if (singleIsArchive) add(SelectionMenuEntry("Extract", Icons.Rounded.Unarchive, onExtract))
     if (single) add(SelectionMenuEntry("Rename", Icons.Rounded.DriveFileRenameOutline, onRename))
+    if (singleIsDirectory && onTogglePin != null) {
+        add(
+            SelectionMenuEntry(
+                label = if (singlePinned) "Unpin shortcut" else "Pin shortcut",
+                icon = if (singlePinned) Icons.Rounded.PushPin else Icons.Outlined.PushPin,
+                onClick = onTogglePin,
+            ),
+        )
+    }
     add(SelectionMenuEntry("Share", Icons.Rounded.Share, onShare))
     add(SelectionMenuEntry("Details", Icons.Rounded.Info, onDetails))
 }
@@ -790,14 +804,20 @@ fun SelectionBar(
     onDetails: () -> Unit,
     onExtract: () -> Unit,
     modifier: Modifier = Modifier,
+    singleIsDirectory: Boolean = false,
+    singlePinned: Boolean = false,
+    onTogglePin: (() -> Unit)? = null,
 ) {
     var menu by remember { mutableStateOf(false) }
     val cs = MaterialTheme.colorScheme
     val menuEntries = selectionMenuEntries(
         single = single,
         singleIsArchive = singleIsArchive,
+        singleIsDirectory = singleIsDirectory,
+        singlePinned = singlePinned,
         onExtract = onExtract,
         onRename = onRename,
+        onTogglePin = onTogglePin,
         onShare = onShare,
         onDetails = onDetails,
     )

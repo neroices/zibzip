@@ -23,6 +23,7 @@ import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.FolderZip
 import androidx.compose.material.icons.rounded.Image
+import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.automirrored.rounded.InsertDriveFile
 import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.MusicNote
@@ -79,9 +80,9 @@ fun kindVisual(kind: FileKind): KindVisual {
             content = c.secondary,
         )
         FileKind.Audio -> KindVisual(
-            icon = Icons.Rounded.MusicNote,
-            container = c.tertiaryContainer.copy(alpha = 0.4f),
-            content = c.tertiary,
+            icon = Icons.Rounded.LibraryMusic,
+            container = c.secondaryContainer.copy(alpha = 0.4f),
+            content = c.secondary,
         )
         FileKind.Document -> KindVisual(
             icon = Icons.Rounded.Description,

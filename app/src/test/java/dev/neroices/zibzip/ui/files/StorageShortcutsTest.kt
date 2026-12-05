@@ -1,0 +1,59 @@
+package dev.neroices.zibzip.ui.files
+
+import dev.neroices.zibzip.data.AppSettings
+import dev.neroices.zibzip.data.isShortcutPinned
+import dev.neroices.zibzip.data.withToggledPinnedShortcut
+import dev.neroices.zibzip.domain.StorageVolumeInfo
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class StorageShortcutsTest {
+
+    @Test
+    fun `toggling pinned shortcut adds, normalizes trailing slash, and removes cleanly`() {
+        val initial = AppSettings()
+        val pinned = initial.withToggledPinnedShortcut("/storage/emulated/0/Projects/")
+        assertEquals(listOf("/storage/emulated/0/Projects"), pinned.pinnedShortcuts)
+        assertTrue(pinned.isShortcutPinned("/storage/emulated/0/Projects"))
+        assertTrue(pinned.isShortcutPinned("/storage/emulated/0/Projects/"))
+
+        val unpinned = pinned.withToggledPinnedShortcut("/storage/emulated/0/Projects")
+        assertEquals(emptyList<String>(), unpinned.pinnedShortcuts)
+        assertFalse(unpinned.isShortcutPinned("/storage/emulated/0/Projects"))
+    }
+
+    @Test
+    fun `resolveActiveVolumePath matches deepest mounted volume prefix`() {
+        val volumes = listOf(
+            StorageVolumeInfo("Internal storage", "/storage/emulated/0", isRemovable = false, totalBytes = 100L, freeBytes = 50L),
+            StorageVolumeInfo("SD card", "/storage/1234-5678", isRemovable = true, totalBytes = 200L, freeBytes = 100L),
+        )
+        assertNull(resolveActiveVolumePath(null, volumes))
+        assertEquals("/storage/emulated/0", resolveActiveVolumePath("/storage/emulated/0/Download", volumes))
+        assertEquals("/storage/1234-5678", resolveActiveVolumePath("/storage/1234-5678", volumes))
+        assertNull(resolveActiveVolumePath("/data/local/tmp", volumes))
+    }
+
+    @Test
+    fun `buildQuickShortcuts puts pinned folders first, deduplicates system folders, and filters missing dirs`() {
+        val existing = setOf(
+            "/storage/emulated/0/WhatsApp",
+            "/storage/emulated/0/Download",
+            "/storage/emulated/0/Documents",
+        )
+        val shortcuts = buildQuickShortcuts(
+            primaryRootPath = "/storage/emulated/0",
+            pinnedPaths = listOf("/storage/emulated/0/WhatsApp", "/storage/emulated/0/Download", "/storage/emulated/0/Missing"),
+            existingOnly = true,
+            isDir = { it in existing },
+        )
+        assertEquals(
+            listOf("WhatsApp", "Download", "Documents"),
+            shortcuts.map { it.title },
+        )
+        assertEquals(listOf(true, true, false), shortcuts.map { it.pinned })
+    }
+}

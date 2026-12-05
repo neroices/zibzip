@@ -89,6 +89,8 @@ import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.neroices.zibzip.data.AppSettings
+import dev.neroices.zibzip.data.withToggledPinnedShortcut
+import java.io.File
 import dev.neroices.zibzip.domain.FileItem
 import dev.neroices.zibzip.domain.FileKind
 import dev.neroices.zibzip.domain.SortField
@@ -160,12 +162,18 @@ fun FilesScreen(
                         StorageNavigationContent(
                             volumes = ui.volumes,
                             useTrash = settings.useTrash,
+                            currentPath = ui.path,
+                            pinnedShortcuts = settings.pinnedShortcuts,
                             onOpen = { targetPath -> vm.open(targetPath) },
                             onOpenTrash = { vm.showDialog(FileDialog.Trash) },
+                            onUnpinShortcut = { path ->
+                                vm.updateSettings { it.withToggledPinnedShortcut(path) }
+                                context.zibzipApp.toast("Removed \"${File(path).name}\" from shortcuts")
+                            },
                             includeBottomClearance = true,
                             modifier = Modifier
                                 .fillMaxSize()
-                                .padding(horizontal = 14.dp, vertical = 8.dp),
+                                .padding(horizontal = 16.dp, vertical = 8.dp),
                         )
                     }
                     VerticalDivider(
@@ -255,6 +263,8 @@ fun FilesScreen(
             StorageBottomSheet(
                 volumes = ui.volumes,
                 useTrash = settings.useTrash,
+                currentPath = ui.path,
+                pinnedShortcuts = settings.pinnedShortcuts,
                 onOpen = { targetPath ->
                     showStorageSheet = false
                     vm.open(targetPath)
@@ -262,6 +272,10 @@ fun FilesScreen(
                 onOpenTrash = {
                     showStorageSheet = false
                     vm.showDialog(FileDialog.Trash)
+                },
+                onUnpinShortcut = { path ->
+                    vm.updateSettings { it.withToggledPinnedShortcut(path) }
+                    context.zibzipApp.toast("Removed \"${File(path).name}\" from shortcuts")
                 },
                 onDismiss = { showStorageSheet = false },
             )

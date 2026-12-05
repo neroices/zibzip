@@ -6,6 +6,8 @@ import dev.neroices.zibzip.domain.SortOption
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 
 enum class ThemeMode { System, Light, Dark }
 
@@ -18,9 +20,29 @@ data class AppSettings(
     val useTrash: Boolean = false,
     val showParentFolder: Boolean = true,
     val keepScreenOn: Boolean = false,
+    val pinnedShortcuts: List<String> = emptyList(),
 )
 
-/** Tiny SharedPreferences-backed store; avoids pulling in DataStore for five values. */
+internal fun normalizeShortcutPath(path: String): String {
+    val trimmed = path.trim()
+    if (trimmed == "/") return "/"
+    return trimmed.trimEnd('/')
+}
+
+internal fun AppSettings.isShortcutPinned(path: String): Boolean {
+    val target = normalizeShortcutPath(path)
+    return target.isNotEmpty() && pinnedShortcuts.any { normalizeShortcutPath(it) == target }
+}
+
+internal fun AppSettings.withToggledPinnedShortcut(path: String): AppSettings {
+    val target = normalizeShortcutPath(path)
+    if (target.isEmpty()) return this
+    val remaining = pinnedShortcuts.filterNot { normalizeShortcutPath(it) == target }
+    val updated = if (remaining.size < pinnedShortcuts.size) remaining else remaining + target
+    return copy(pinnedShortcuts = updated)
+}
+
+/** Tiny SharedPreferences-backed store; avoids pulling in DataStore for simple settings. */
 class SettingsStore(context: Context) {
 
     private val prefs = context.getSharedPreferences("zibzip_settings", Context.MODE_PRIVATE)
@@ -42,6 +64,7 @@ class SettingsStore(context: Context) {
             .putBoolean(KEY_USE_TRASH, next.useTrash)
             .putBoolean(KEY_SHOW_PARENT_FOLDER, next.showParentFolder)
             .putBoolean(KEY_KEEP_SCREEN_ON, next.keepScreenOn)
+            .putString(KEY_PINNED_SHORTCUTS, Json.encodeToString(next.pinnedShortcuts))
             .apply()
     }
 
@@ -58,6 +81,9 @@ class SettingsStore(context: Context) {
         useTrash = prefs.getBoolean(KEY_USE_TRASH, false),
         showParentFolder = prefs.getBoolean(KEY_SHOW_PARENT_FOLDER, true),
         keepScreenOn = prefs.getBoolean(KEY_KEEP_SCREEN_ON, false),
+        pinnedShortcuts = prefs.getString(KEY_PINNED_SHORTCUTS, null)?.let { raw ->
+            runCatching { Json.decodeFromString<List<String>>(raw) }.getOrNull()
+        }.orEmpty().map(::normalizeShortcutPath).filter { it.isNotEmpty() }.distinct(),
     )
 
     private inline fun <reified T : Enum<T>> enumOr(name: String?, default: T): T =
@@ -74,5 +100,6 @@ class SettingsStore(context: Context) {
         const val KEY_USE_TRASH = "use_trash"
         const val KEY_SHOW_PARENT_FOLDER = "show_parent_folder"
         const val KEY_KEEP_SCREEN_ON = "keep_screen_on"
+        const val KEY_PINNED_SHORTCUTS = "pinned_shortcuts"
     }
 }
