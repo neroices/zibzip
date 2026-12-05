@@ -1074,12 +1074,12 @@ private fun AudioMiniPlayerFabContent(
                 contentAlignment = Alignment.Center,
             ) {
                 Canvas(modifier = Modifier.fillMaxSize()) {
-                    val strokePx = 2.5.dp.toPx()
-                    val inset = strokePx / 2f + 1.5.dp.toPx()
+                    val strokePx = 3.dp.toPx()
+                    val inset = strokePx / 2f
                     val arcSize = Size(size.width - inset * 2f, size.height - inset * 2f)
                     val topLeft = Offset(inset, inset)
                     drawArc(
-                        color = colorScheme.onSurface.copy(alpha = 0.14f),
+                        color = colorScheme.onSurface.copy(alpha = 0.24f),
                         startAngle = 0f,
                         sweepAngle = 360f,
                         useCenter = false,
@@ -1100,7 +1100,7 @@ private fun AudioMiniPlayerFabContent(
 
                 Box(
                     modifier = Modifier
-                        .size(46.dp)
+                        .size(50.dp)
                         .clip(CircleShape)
                         .background(colorScheme.surfaceContainerHighest),
                     contentAlignment = Alignment.Center,
