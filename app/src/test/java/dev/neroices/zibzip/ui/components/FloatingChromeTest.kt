@@ -52,4 +52,28 @@ class FloatingChromeTest {
             selectionMenuEntries(single = false, singleIsArchive = false).map { it.label },
         )
     }
+
+    @Test
+    fun `selectionMenuEntries includes pin and unpin actions only for single directories`() {
+        assertEquals(
+            listOf("Rename", "Pin shortcut", "Share", "Details"),
+            selectionMenuEntries(
+                single = true,
+                singleIsArchive = false,
+                singleIsDirectory = true,
+                singlePinned = false,
+                onTogglePin = {},
+            ).map { it.label },
+        )
+        assertEquals(
+            listOf("Rename", "Unpin shortcut", "Share", "Details"),
+            selectionMenuEntries(
+                single = true,
+                singleIsArchive = false,
+                singleIsDirectory = true,
+                singlePinned = true,
+                onTogglePin = {},
+            ).map { it.label },
+        )
+    }
 }

@@ -130,6 +130,10 @@ class FilesViewModel(application: Application) : AndroidViewModel(application) {
         if (_ui.value.path == null) open(app.storage.primaryRoot.path)
     }
 
+    fun refreshVolumes() {
+        loadVolumes()
+    }
+
     private fun loadVolumes() {
         viewModelScope.launch {
             val volumes = withContext(Dispatchers.IO) { app.storage.volumes() }

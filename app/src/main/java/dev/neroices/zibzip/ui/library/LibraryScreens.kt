@@ -14,13 +14,17 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Search
@@ -58,6 +62,7 @@ import dev.neroices.zibzip.domain.FileItem
 import dev.neroices.zibzip.domain.FileKind
 import dev.neroices.zibzip.domain.SortField
 import dev.neroices.zibzip.domain.SortOption
+import dev.neroices.zibzip.domain.StorageVolumeInfo
 import dev.neroices.zibzip.domain.formatSize
 import dev.neroices.zibzip.domain.itemsLabel
 import dev.neroices.zibzip.ui.components.EmptyState
@@ -69,6 +74,10 @@ import dev.neroices.zibzip.ui.components.kindVisual
 import dev.neroices.zibzip.ui.files.FileDialogsHost
 import dev.neroices.zibzip.ui.files.ItemsSelectionBar
 import dev.neroices.zibzip.ui.files.LocalFloatingBarClearance
+import dev.neroices.zibzip.ui.files.QuickAccessShortcut
+import dev.neroices.zibzip.ui.files.ShortcutChipPill
+import dev.neroices.zibzip.ui.files.StorageVolumeCard
+import dev.neroices.zibzip.ui.files.buildQuickShortcuts
 import dev.neroices.zibzip.ui.files.openFileItem
 import dev.neroices.zibzip.zibzipApp
 import java.io.File
@@ -92,12 +101,29 @@ fun CategoriesScreen(
     onOpenText: (String, Boolean) -> Unit,
     onOpenPdf: (String) -> Unit,
     modifier: Modifier = Modifier,
+    volumes: List<StorageVolumeInfo> = emptyList(),
+    activeVolumePath: String? = null,
+    onOpenFolder: (String) -> Unit = {},
+    onOpenTrash: () -> Unit = {},
+    onTogglePin: (String) -> Unit = {},
+    onRefreshStorage: () -> Unit = {},
 ) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     val category = ui.selectedCategory
 
     if (category == null) {
-        CategoryHub(ui = ui, vm = vm, modifier = modifier)
+        CategoryHub(
+            ui = ui,
+            vm = vm,
+            settings = settings,
+            volumes = volumes,
+            activeVolumePath = activeVolumePath,
+            onOpenFolder = onOpenFolder,
+            onOpenTrash = onOpenTrash,
+            onTogglePin = onTogglePin,
+            onRefreshStorage = onRefreshStorage,
+            modifier = modifier,
+        )
     } else {
         val rawItems = remember(ui.categories, category) { ui.categories[category].orEmpty() }
         val visibleItems = remember(rawItems, ui.query) { filterLibraryItems(rawItems, ui.query) }
@@ -208,8 +234,23 @@ fun LibrarySelectionBar(
 private fun CategoryHub(
     ui: LibraryUiState,
     vm: LibraryViewModel,
+    settings: AppSettings,
+    volumes: List<StorageVolumeInfo>,
+    activeVolumePath: String?,
+    onOpenFolder: (String) -> Unit,
+    onOpenTrash: () -> Unit,
+    onTogglePin: (String) -> Unit,
+    onRefreshStorage: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val context = LocalContext.current
+    val cs = MaterialTheme.colorScheme
+    val primary = remember { context.zibzipApp.storage.primaryRoot.path }
+    val shortcuts = remember(primary, settings.pinnedShortcuts) {
+        buildQuickShortcuts(primaryRootPath = primary, pinnedPaths = settings.pinnedShortcuts)
+    }
+    LaunchedEffect(Unit) { onRefreshStorage() }
+
     val totalCount = remember(ui.summaries) { ui.summaries.values.sumOf { it.count } }
     val totalBytes = remember(ui.summaries) { ui.summaries.values.sumOf { it.totalBytes } }
     val subtitle = when {
@@ -229,7 +270,10 @@ private fun CategoryHub(
             sortOption = null,
             onSortChange = {},
             scanning = ui.scanning,
-            onRefresh = vm::scan,
+            onRefresh = {
+                onRefreshStorage()
+                vm.scan()
+            },
         )
 
         if (ui.scanning) {
@@ -253,6 +297,99 @@ private fun CategoryHub(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            if (volumes.isNotEmpty()) {
+                item(span = { GridItemSpan(maxLineSpan) }, key = "header_storage") {
+                    Text(
+                        text = "Storage",
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                        color = cs.primary,
+                        modifier = Modifier.padding(start = 4.dp),
+                    )
+                }
+                items(
+                    items = volumes,
+                    key = { "vol_${it.path}" },
+                    span = { GridItemSpan(if (volumes.size == 1) maxLineSpan else 1) },
+                ) { volume ->
+                    StorageVolumeCard(
+                        volume = volume,
+                        isActive = volume.path == activeVolumePath,
+                        compact = volumes.size > 1,
+                        containerColor = cs.surfaceContainerLow,
+                        onClick = { onOpenFolder(volume.path) },
+                    )
+                }
+            }
+
+            if (shortcuts.isNotEmpty() || settings.useTrash) {
+                item(span = { GridItemSpan(maxLineSpan) }, key = "section_quick_access") {
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.padding(top = 4.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 4.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = "Quick access",
+                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                                color = cs.primary,
+                            )
+                            if (settings.pinnedShortcuts.isNotEmpty()) {
+                                Text(
+                                    text = "Hold pinned to remove",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = cs.onSurfaceVariant,
+                                )
+                            }
+                        }
+                        LazyRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            items(shortcuts, key = { "shortcut_${it.path}" }) { shortcut ->
+                                ShortcutChipPill(
+                                    shortcut = shortcut,
+                                    containerColor = cs.surfaceContainerLow,
+                                    onClick = { onOpenFolder(shortcut.path) },
+                                    onLongClick = if (shortcut.pinned) {
+                                        {
+                                            onTogglePin(shortcut.path)
+                                            context.zibzipApp.toast("Removed \"${shortcut.title}\" from shortcuts")
+                                        }
+                                    } else {
+                                        null
+                                    },
+                                )
+                            }
+                            if (settings.useTrash) {
+                                item(key = "shortcut_trash") {
+                                    ShortcutChipPill(
+                                        shortcut = QuickAccessShortcut("Trash", "__trash__", Icons.Rounded.Delete),
+                                        containerColor = cs.surfaceContainerLow,
+                                        onClick = onOpenTrash,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (volumes.isNotEmpty() || shortcuts.isNotEmpty() || settings.useTrash) {
+                item(span = { GridItemSpan(maxLineSpan) }, key = "header_categories") {
+                    Text(
+                        text = "Categories",
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                        color = cs.primary,
+                        modifier = Modifier.padding(start = 4.dp, top = 4.dp),
+                    )
+                }
+            }
+
             items(FileCategory.entries, key = { it.name }) { category ->
                 val summary = ui.summaries[category] ?: CategorySummary()
                 CategoryTile(

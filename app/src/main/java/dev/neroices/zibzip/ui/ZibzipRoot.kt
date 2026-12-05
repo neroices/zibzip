@@ -69,6 +69,7 @@ import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import dev.neroices.zibzip.data.CrashReportManager
 import dev.neroices.zibzip.data.OpResult
+import dev.neroices.zibzip.data.withToggledPinnedShortcut
 import dev.neroices.zibzip.domain.OpState
 import dev.neroices.zibzip.zibzipApp
 import dev.neroices.zibzip.ui.archive.ArchiveViewerScreen
@@ -93,9 +94,11 @@ import dev.neroices.zibzip.ui.components.OperationCard
 import dev.neroices.zibzip.ui.components.OperationsContainer
 import dev.neroices.zibzip.ui.components.PasteBar
 import dev.neroices.zibzip.ui.components.Tab
+import dev.neroices.zibzip.ui.files.FileDialog
 import dev.neroices.zibzip.ui.files.FilesScreen
 import dev.neroices.zibzip.ui.files.FilesSelectionBar
 import dev.neroices.zibzip.ui.files.FilesViewModel
+import dev.neroices.zibzip.ui.files.resolveActiveVolumePath
 import dev.neroices.zibzip.ui.editor.TextEditorArgs
 import dev.neroices.zibzip.ui.editor.TextEditorScreen
 import dev.neroices.zibzip.ui.image.ImageViewerArgs
@@ -328,6 +331,22 @@ fun ZibzipRoot() {
                             onOpenVideo = { path -> videoPlayerArgs = VideoPlayerArgs(path) },
                             onOpenText = { path, isReadOnly -> textEditorArgs = TextEditorArgs(path, isReadOnly) },
                             onOpenPdf = { path -> pdfViewerArgs = PdfViewerArgs(path) },
+                            volumes = filesUi.volumes,
+                            activeVolumePath = remember(filesUi.path, filesUi.volumes) {
+                                resolveActiveVolumePath(filesUi.path, filesUi.volumes)
+                            },
+                            onOpenFolder = { path ->
+                                filesVm.open(path)
+                                libraryVm.onTabExit()
+                                tab = Tab.Files
+                            },
+                            onOpenTrash = {
+                                libraryVm.onTabExit()
+                                tab = Tab.Files
+                                filesVm.showDialog(FileDialog.Trash)
+                            },
+                            onTogglePin = { path -> app.settings.update { it.withToggledPinnedShortcut(path) } },
+                            onRefreshStorage = filesVm::refreshVolumes,
                         )
 
                         Tab.Recents -> RecentsScreen(
