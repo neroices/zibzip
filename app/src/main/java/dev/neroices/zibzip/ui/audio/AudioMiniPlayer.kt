@@ -96,6 +96,7 @@ import androidx.compose.ui.unit.sp
 import dev.neroices.zibzip.audio.AudioPlaybackState
 import dev.neroices.zibzip.audio.AudioPlayerController
 import dev.neroices.zibzip.ui.components.FloatingBlurSurface
+import dev.neroices.zibzip.ui.components.FloatingFabSize
 import dev.neroices.zibzip.ui.components.LocalBlur
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -839,7 +840,6 @@ private data class LyricDisplayState(
 )
 
 private const val LYRICS_SYNC_LEAD_MS = 150L
-private val MiniPlayerFabSize = 56.dp
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -924,7 +924,7 @@ private fun AudioMiniPlayerFabContent(
     )
 
     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-        val maxOffsetPx = with(density) { (maxWidth - MiniPlayerFabSize).coerceAtLeast(0.dp).toPx() }
+        val maxOffsetPx = with(density) { (maxWidth - FloatingFabSize).coerceAtLeast(0.dp).toPx() }
         val targetPx = if (dock == MiniPlayerDock.Right) maxOffsetPx else 0f
         val posX = remember { Animatable(targetPx) }
 
@@ -949,7 +949,7 @@ private fun AudioMiniPlayerFabContent(
                         dragY.value.roundToInt(),
                     )
                 }
-                .size(MiniPlayerFabSize)
+                .size(FloatingFabSize)
                 .graphicsLayer {
                     alpha = if (dismissTargetPx > 0f) {
                         (1f - (dragY.value / dismissTargetPx)).coerceIn(0f, 1f)
@@ -1071,7 +1071,7 @@ private fun AudioMiniPlayerFabContent(
             ) {
                 Canvas(modifier = Modifier.fillMaxSize()) {
                     val strokePx = 2.5.dp.toPx()
-                    val inset = strokePx + 2.dp.toPx()
+                    val inset = strokePx / 2f + 1.5.dp.toPx()
                     val arcSize = Size(size.width - inset * 2f, size.height - inset * 2f)
                     val topLeft = Offset(inset, inset)
                     drawArc(
@@ -1096,7 +1096,7 @@ private fun AudioMiniPlayerFabContent(
 
                 Box(
                     modifier = Modifier
-                        .size(42.dp)
+                        .size(46.dp)
                         .clip(CircleShape)
                         .background(colorScheme.surfaceContainerHighest),
                     contentAlignment = Alignment.Center,
@@ -1113,7 +1113,7 @@ private fun AudioMiniPlayerFabContent(
                             imageVector = Icons.Rounded.MusicNote,
                             contentDescription = "Expand mini player",
                             tint = colorScheme.primary,
-                            modifier = Modifier.size(22.dp),
+                            modifier = Modifier.size(24.dp),
                         )
                     }
 

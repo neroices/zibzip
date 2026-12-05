@@ -110,6 +110,7 @@ data class BlurConfig(
 val LocalBlur = compositionLocalOf { BlurConfig() }
 
 private val PillShape = RoundedCornerShape(32.dp)
+val FloatingFabSize = 56.dp
 
 @Composable
 fun FloatingBlurSurface(
@@ -281,7 +282,7 @@ fun NewItemFab(onNewFolder: () -> Unit, onNewFile: () -> Unit, modifier: Modifie
             shape = CircleShape,
             containerColor = MaterialTheme.colorScheme.primary,
             contentColor = MaterialTheme.colorScheme.onPrimary,
-            modifier = Modifier.size(56.dp),
+            modifier = Modifier.size(FloatingFabSize),
         ) {
             Icon(Icons.Rounded.Add, contentDescription = "New")
         }
