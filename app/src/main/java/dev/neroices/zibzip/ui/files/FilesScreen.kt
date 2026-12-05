@@ -33,8 +33,8 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.ArrowDropDown
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.FolderOff
 import androidx.compose.material.icons.rounded.FolderOpen
+import dev.neroices.zibzip.ui.components.MascotExpression
 import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SearchOff
@@ -755,9 +755,12 @@ private fun FileList(
         ) {
             when {
                 ui.error != null && items.isEmpty() -> {
-                    val denied = ui.error.contains("denied", ignoreCase = true)
+                    val denied = ui.error.contains("denied", ignoreCase = true) ||
+                        ui.error.contains("permission", ignoreCase = true) ||
+                        ui.error.contains("shizuku", ignoreCase = true)
                     EmptyState(
-                        icon = Icons.Rounded.FolderOff,
+                        icon = Icons.Rounded.FolderOpen,
+                        mascot = if (denied) MascotExpression.Locked else MascotExpression.Sad,
                         title = if (denied) "Can't open this folder" else "Something went wrong",
                         message = ui.error,
                         actionLabel = "Try again",

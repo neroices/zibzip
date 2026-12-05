@@ -21,7 +21,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 
-/** Centered icon + title + message, with an optional action. Used for empty folders and errors. */
+/** Centered icon or mascot + title + message, with an optional action. Used for empty folders and errors. */
 @Composable
 fun EmptyState(
     icon: ImageVector,
@@ -30,6 +30,7 @@ fun EmptyState(
     modifier: Modifier = Modifier,
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null,
+    mascot: MascotExpression? = null,
 ) {
     val cs = MaterialTheme.colorScheme
     Column(
@@ -40,12 +41,16 @@ fun EmptyState(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            modifier = Modifier.size(48.dp),
-            tint = cs.primary,
-        )
+        if (mascot != null) {
+            ZibzipMascot(expression = mascot, modifier = Modifier.size(96.dp))
+        } else {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                modifier = Modifier.size(48.dp),
+                tint = cs.primary,
+            )
+        }
         Spacer(Modifier.height(16.dp))
         Text(
             text = title,

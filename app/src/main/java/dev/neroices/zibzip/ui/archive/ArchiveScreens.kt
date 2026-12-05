@@ -61,6 +61,7 @@ import dev.neroices.zibzip.ui.components.FileRow
 import dev.neroices.zibzip.ui.components.FloatingDropdownMenu
 import dev.neroices.zibzip.ui.components.FloatingMenuItem
 import dev.neroices.zibzip.ui.components.LoadingState
+import dev.neroices.zibzip.ui.components.MascotExpression
 import dev.neroices.zibzip.ui.components.PasswordDialog
 import dev.neroices.zibzip.ui.components.ToolbarIconButton
 import dev.neroices.zibzip.ui.components.mouseDragScroll
@@ -168,13 +169,19 @@ fun ArchiveViewerScreen(
             ViewerTopBar(vm, state, canAdd = state.canEdit && clipboard != null)
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 when {
-                    state.error != null -> EmptyState(
-                        icon = Icons.Rounded.ErrorOutline,
-                        title = "Can't open this archive",
-                        message = state.error,
-                        actionLabel = "Close",
-                        onAction = vm::closeViewer,
-                    )
+                    state.error != null -> {
+                        val locked = state.error.contains("password", ignoreCase = true) ||
+                            state.error.contains("encrypt", ignoreCase = true) ||
+                            state.error.contains("denied", ignoreCase = true)
+                        EmptyState(
+                            icon = Icons.Rounded.ErrorOutline,
+                            mascot = if (locked) MascotExpression.Locked else MascotExpression.Sad,
+                            title = "Can't open this archive",
+                            message = state.error,
+                            actionLabel = "Close",
+                            onAction = vm::closeViewer,
+                        )
+                    }
 
                     state.loading && state.visible.isEmpty() -> LoadingState()
                     else -> Column(Modifier.fillMaxSize()) {
