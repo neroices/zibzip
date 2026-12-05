@@ -86,6 +86,7 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -126,8 +127,7 @@ fun FilesScreen(
     onOpenArchive: (String) -> Unit,
     showFab: Boolean,
     modifier: Modifier = Modifier,
-    hasActiveOperations: Boolean = false,
-    isAudioDockedRight: Boolean = false,
+    fabBottomTarget: Dp = 78.dp,
     onOpenImage: (images: List<String>, initialIndex: Int) -> Unit = { _, _ -> },
     onOpenVideo: (path: String) -> Unit = {},
     onOpenText: (path: String, isReadOnly: Boolean) -> Unit = { _, _ -> },
@@ -140,9 +140,8 @@ fun FilesScreen(
     val scope = rememberCoroutineScope()
     var showStorageSheet by rememberSaveable { mutableStateOf(false) }
 
-    val clearance = LocalFloatingBarClearance.current
     val fabBottomOffset by animateDpAsState(
-        targetValue = (clearance - 58.dp).coerceAtLeast(16.dp) + if (isAudioDockedRight) 68.dp else 0.dp,
+        targetValue = fabBottomTarget,
         animationSpec = spring(
             dampingRatio = Spring.DampingRatioNoBouncy,
             stiffness = Spring.StiffnessMediumLow,
