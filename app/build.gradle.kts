@@ -27,7 +27,11 @@ val isReleaseBuild = gradle.startParameter.taskNames.any {
 
 android {
     namespace = "dev.neroices.zibzip"
-    compileSdk = 37
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 2
+        }
+    }
     ndkPath = "/opt/android-ndk"
     ndkVersion = "30.0.16248370"
 
