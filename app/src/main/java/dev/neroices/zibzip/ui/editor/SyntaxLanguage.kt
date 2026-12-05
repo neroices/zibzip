@@ -23,6 +23,7 @@ enum class SyntaxLanguage(val displayName: String) {
     Markdown("Markdown"),
     Properties("Properties / INI"),
     Lrc("Lyrics (LRC)"),
+    Diff("Diff / Patch"),
     PlainText("Plain Text");
 
     companion object {
@@ -62,6 +63,7 @@ enum class SyntaxLanguage(val displayName: String) {
                 "md", "markdown" -> Markdown
                 "ini", "conf", "cfg", "properties", "gradle" -> Properties
                 "lrc" -> Lrc
+                "diff", "patch" -> Diff
                 else -> PlainText
             }
         }

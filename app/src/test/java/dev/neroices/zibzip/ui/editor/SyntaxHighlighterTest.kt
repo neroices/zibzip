@@ -31,6 +31,8 @@ class SyntaxHighlighterTest {
         assertEquals(SyntaxLanguage.Properties, SyntaxLanguage.detect(".gitignore"))
         assertEquals(SyntaxLanguage.Properties, SyntaxLanguage.detect(".env"))
         assertEquals(SyntaxLanguage.Lrc, SyntaxLanguage.detect("Caramelldansen.lrc"))
+        assertEquals(SyntaxLanguage.Diff, SyntaxLanguage.detect("changes.diff"))
+        assertEquals(SyntaxLanguage.Diff, SyntaxLanguage.detect("fix.patch"))
         assertEquals(SyntaxLanguage.PlainText, SyntaxLanguage.detect("notes.txt"))
         assertEquals(SyntaxLanguage.PlainText, SyntaxLanguage.detect("unknown.xyz"))
     }
@@ -48,6 +50,8 @@ class SyntaxHighlighterTest {
         assertTrue(FileTypes.isTextFile("CMakeLists.txt"))
         assertTrue(FileTypes.isTextFile("Caramelldansen.lrc"))
         assertTrue(FileTypes.isTextFile("lyrics.LRC"))
+        assertTrue(FileTypes.isTextFile("changes.diff"))
+        assertTrue(FileTypes.isTextFile("fix.patch"))
         assertTrue(FileTypes.isTextFile("console-ramoops-0"))
         assertTrue(FileTypes.isTextFile("console-ramoops-1"))
         assertTrue(FileTypes.isTextFile("pmsg-ramoops-0"))
@@ -100,6 +104,36 @@ class SyntaxHighlighterTest {
         // Verify number is colored
         val numberSpan = spans.find { it.item.color == colors.number }
         assertNotNull("Expected number style span", numberSpan)
+    }
+
+    @Test
+    fun testHighlightGitDiffTokens() {
+        val colorScheme = darkColorScheme()
+        val colors = createSyntaxColors(isDark = true, colorScheme = colorScheme)
+
+        val diffText = """
+            diff --git a/Main.kt b/Main.kt
+            index 1234567..89abcdef 100644
+            --- a/Main.kt
+            +++ b/Main.kt
+            @@ -1,3 +1,3 @@ fun main() {
+            -val old = 1
+            +val new = 2
+             val same = true
+        """.trimIndent()
+
+        val highlighted = highlightSyntax(
+            text = diffText,
+            language = SyntaxLanguage.Diff,
+            colors = colors,
+        )
+
+        val spans = highlighted.spanStyles
+        assertNotNull("Expected diff header keyword span", spans.find { it.item.color == colors.keyword })
+        assertNotNull("Expected file path header span", spans.find { it.item.color == colors.type })
+        assertNotNull("Expected hunk header annotation span", spans.find { it.item.color == colors.annotation })
+        assertNotNull("Expected added line string span", spans.find { it.item.color == colors.string })
+        assertNotNull("Expected removed line tag span", spans.find { it.item.color == colors.tag })
     }
 
     @Test
