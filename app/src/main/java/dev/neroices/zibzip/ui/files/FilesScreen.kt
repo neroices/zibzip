@@ -118,6 +118,7 @@ fun FilesScreen(
     showFab: Boolean,
     modifier: Modifier = Modifier,
     hasActiveOperations: Boolean = false,
+    isAudioDockedRight: Boolean = false,
     onOpenImage: (images: List<String>, initialIndex: Int) -> Unit = { _, _ -> },
     onOpenVideo: (path: String) -> Unit = {},
     onOpenText: (path: String, isReadOnly: Boolean) -> Unit = { _, _ -> },
@@ -131,7 +132,11 @@ fun FilesScreen(
 
     val clearance = LocalFloatingBarClearance.current
     val fabBottomOffset by animateDpAsState(
-        targetValue = (clearance - 58.dp).coerceAtLeast(16.dp),
+        targetValue = (clearance - 58.dp).coerceAtLeast(16.dp) + if (isAudioDockedRight) 68.dp else 0.dp,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessMediumLow,
+        ),
         label = "fabBottomOffset",
     )
 

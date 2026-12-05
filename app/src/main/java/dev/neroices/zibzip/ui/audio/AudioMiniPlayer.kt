@@ -15,26 +15,32 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -66,6 +72,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -74,9 +81,12 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -93,9 +103,18 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
+enum class MiniPlayerDock {
+    Expanded,
+    Left,
+    Right,
+}
+
 @Composable
 fun AudioMiniPlayer(
     controller: AudioPlayerController,
+    dock: MiniPlayerDock,
+    dockSideForTransition: MiniPlayerDock,
+    onDockChange: (MiniPlayerDock) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val state by controller.state.collectAsStateWithLifecycle()
@@ -105,17 +124,45 @@ fun AudioMiniPlayer(
     }
 
     AnimatedVisibility(
-        visible = state != null,
-        enter = slideInVertically(
-            initialOffsetY = { it },
+        visible = state != null && dock == MiniPlayerDock.Expanded,
+        enter = expandVertically(
+            expandFrom = Alignment.Bottom,
             animationSpec = spring(
                 dampingRatio = Spring.DampingRatioNoBouncy,
                 stiffness = Spring.StiffnessMediumLow,
             ),
-        ) + fadeIn(animationSpec = tween(150)),
-        exit = slideOutVertically(
-            targetOffsetY = { it },
-            animationSpec = tween(durationMillis = 200, easing = FastOutLinearInEasing),
+        ) + slideInHorizontally(
+            animationSpec = spring(
+                dampingRatio = Spring.DampingRatioNoBouncy,
+                stiffness = Spring.StiffnessMediumLow,
+            ),
+        ) { fullWidth ->
+            when (dockSideForTransition) {
+                MiniPlayerDock.Left -> -fullWidth / 3
+                MiniPlayerDock.Right -> fullWidth / 3
+                MiniPlayerDock.Expanded -> 0
+            }
+        } + scaleIn(
+            initialScale = 0.9f,
+            animationSpec = spring(
+                dampingRatio = Spring.DampingRatioNoBouncy,
+                stiffness = Spring.StiffnessMediumLow,
+            ),
+        ) + fadeIn(animationSpec = tween(160)),
+        exit = shrinkVertically(
+            shrinkTowards = Alignment.Bottom,
+            animationSpec = tween(durationMillis = 190, easing = FastOutSlowInEasing),
+        ) + slideOutHorizontally(
+            animationSpec = tween(durationMillis = 190, easing = FastOutSlowInEasing),
+        ) { fullWidth ->
+            when (dockSideForTransition) {
+                MiniPlayerDock.Left -> -fullWidth / 3
+                MiniPlayerDock.Right -> fullWidth / 3
+                MiniPlayerDock.Expanded -> 0
+            }
+        } + scaleOut(
+            targetScale = 0.88f,
+            animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
         ) + fadeOut(animationSpec = tween(150)),
         modifier = modifier,
     ) {
@@ -123,7 +170,9 @@ fun AudioMiniPlayer(
         if (playbackState != null) {
             AudioMiniPlayerContent(
                 state = playbackState,
+                dock = dock,
                 controller = controller,
+                onDockChange = onDockChange,
             )
         }
     }
@@ -132,20 +181,27 @@ fun AudioMiniPlayer(
 @Composable
 private fun AudioMiniPlayerContent(
     state: AudioPlaybackState,
+    dock: MiniPlayerDock,
     controller: AudioPlayerController,
+    onDockChange: (MiniPlayerDock) -> Unit,
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val density = LocalDensity.current
     val scope = rememberCoroutineScope()
 
+    val offsetX = remember { Animatable(0f) }
     val offsetY = remember { Animatable(0f) }
     var dismissJob by remember { mutableStateOf<Job?>(null) }
+    val dockThresholdPx = with(density) { 64.dp.toPx() }
     val dismissThresholdPx = with(density) { 60.dp.toPx() }
     val dismissTargetPx = with(density) { 130.dp.toPx() }
 
-    LaunchedEffect(state.sessionId) {
-        dismissJob?.cancel()
-        offsetY.snapTo(0f)
+    LaunchedEffect(state.sessionId, dock) {
+        if (dock == MiniPlayerDock.Expanded) {
+            dismissJob?.cancel()
+            offsetX.snapTo(0f)
+            offsetY.snapTo(0f)
+        }
     }
 
     var isScrubbing by remember(state.sessionId) { mutableStateOf(false) }
@@ -162,60 +218,117 @@ private fun AudioMiniPlayerContent(
         shape = RoundedCornerShape(24.dp),
         modifier = Modifier
             .fillMaxWidth()
-            .offset { IntOffset(0, offsetY.value.roundToInt()) }
+            .offset { IntOffset(offsetX.value.roundToInt(), offsetY.value.roundToInt()) }
             .graphicsLayer {
-                alpha = if (dismissTargetPx > 0f) {
+                val horizProgress = (abs(offsetX.value) / (dockThresholdPx * 2f)).coerceIn(0f, 1f)
+                val horizScale = 1f - (0.06f * horizProgress)
+                scaleX = horizScale
+                scaleY = horizScale
+                val vertAlpha = if (dismissTargetPx > 0f) {
                     (1f - (offsetY.value / dismissTargetPx)).coerceIn(0f, 1f)
-                } else 1f
+                } else {
+                    1f
+                }
+                alpha = vertAlpha * (1f - 0.18f * horizProgress)
             }
             .pointerInput(state.sessionId) {
-                detectVerticalDragGestures(
-                    onVerticalDrag = { change, dragAmount ->
-                        change.consume()
-                        dismissJob?.cancel()
-                        scope.launch {
-                            val newY = (offsetY.value + dragAmount).coerceAtLeast(0f)
-                            offsetY.snapTo(newY)
-                        }
-                    },
-                    onDragEnd = {
-                        if (offsetY.value > dismissThresholdPx) {
-                            val targetSessionId = state.sessionId
-                            dismissJob?.cancel()
-                            dismissJob = scope.launch {
-                                val targetDistance = maxOf(dismissTargetPx, offsetY.value + with(density) { 30.dp.toPx() })
-                                offsetY.animateTo(
-                                    targetValue = targetDistance,
-                                    animationSpec = tween(durationMillis = 180, easing = FastOutLinearInEasing),
-                                )
-                                controller.stopAndClose(targetSessionId)
+                val touchSlop = viewConfiguration.touchSlop
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    var axis = 0 // 0 = undecided, 1 = horizontal, 2 = vertical-down, -1 = ignored
+                    var accumX = 0f
+                    var accumY = 0f
+                    var dragPosX = offsetX.value
+                    var dragPosY = offsetY.value
+                    dismissJob?.cancel()
+
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                        if (!change.pressed) {
+                            when (axis) {
+                                1 -> {
+                                    when {
+                                        dragPosX < -dockThresholdPx -> onDockChange(MiniPlayerDock.Left)
+                                        dragPosX > dockThresholdPx -> onDockChange(MiniPlayerDock.Right)
+                                        else -> {
+                                            dismissJob = scope.launch {
+                                                offsetX.animateTo(
+                                                    targetValue = 0f,
+                                                    animationSpec = spring(
+                                                        dampingRatio = Spring.DampingRatioNoBouncy,
+                                                        stiffness = Spring.StiffnessMedium,
+                                                    ),
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+
+                                2 -> {
+                                    if (dragPosY > dismissThresholdPx) {
+                                        val targetSessionId = state.sessionId
+                                        dismissJob = scope.launch {
+                                            val targetDistance = maxOf(dismissTargetPx, dragPosY + with(density) { 30.dp.toPx() })
+                                            offsetY.animateTo(
+                                                targetValue = targetDistance,
+                                                animationSpec = tween(durationMillis = 180, easing = FastOutLinearInEasing),
+                                            )
+                                            controller.stopAndClose(targetSessionId)
+                                        }
+                                    } else {
+                                        dismissJob = scope.launch {
+                                            offsetY.animateTo(
+                                                targetValue = 0f,
+                                                animationSpec = spring(
+                                                    dampingRatio = Spring.DampingRatioNoBouncy,
+                                                    stiffness = Spring.StiffnessMedium,
+                                                ),
+                                            )
+                                        }
+                                    }
+                                }
                             }
-                        } else {
-                            dismissJob?.cancel()
-                            dismissJob = scope.launch {
-                                offsetY.animateTo(
-                                    targetValue = 0f,
-                                    animationSpec = spring(
-                                        dampingRatio = Spring.DampingRatioNoBouncy,
-                                        stiffness = Spring.StiffnessMedium,
-                                    ),
-                                )
+                            break
+                        }
+
+                        val delta = change.positionChange()
+                        if (axis == 0) {
+                            if (change.isConsumed) {
+                                axis = -1
+                                break
                             }
+                            accumX += delta.x
+                            accumY += delta.y
+                            if (abs(accumX) > touchSlop || abs(accumY) > touchSlop) {
+                                axis = when {
+                                    abs(accumX) > abs(accumY) -> 1
+                                    accumY > 0f -> 2
+                                    else -> -1
+                                }
+                                if (axis == -1) break
+                                change.consume()
+                                if (axis == 1) {
+                                    dragPosX = accumX
+                                    scope.launch { offsetX.snapTo(dragPosX) }
+                                } else {
+                                    dragPosY = accumY.coerceAtLeast(0f)
+                                    scope.launch { offsetY.snapTo(dragPosY) }
+                                }
+                            }
+                        } else if (axis == 1) {
+                            change.consume()
+                            dragPosX += delta.x
+                            val target = dragPosX
+                            scope.launch { offsetX.snapTo(target) }
+                        } else if (axis == 2) {
+                            change.consume()
+                            dragPosY = (dragPosY + delta.y).coerceAtLeast(0f)
+                            val target = dragPosY
+                            scope.launch { offsetY.snapTo(target) }
                         }
-                    },
-                    onDragCancel = {
-                        dismissJob?.cancel()
-                        dismissJob = scope.launch {
-                            offsetY.animateTo(
-                                targetValue = 0f,
-                                animationSpec = spring(
-                                    dampingRatio = Spring.DampingRatioNoBouncy,
-                                    stiffness = Spring.StiffnessMedium,
-                                ),
-                            )
-                        }
-                    },
-                )
+                    }
+                }
             },
         tonalElevation = 6.dp,
         shadowElevation = 8.dp,
@@ -726,3 +839,313 @@ private data class LyricDisplayState(
 )
 
 private const val LYRICS_SYNC_LEAD_MS = 150L
+private val MiniPlayerFabSize = 56.dp
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun AudioMiniPlayerFab(
+    controller: AudioPlayerController,
+    dock: MiniPlayerDock,
+    onDockChange: (MiniPlayerDock) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val state by controller.state.collectAsStateWithLifecycle()
+    var lastNonNullState by remember { mutableStateOf<AudioPlaybackState?>(null) }
+    if (state != null) {
+        lastNonNullState = state
+    }
+
+    AnimatedVisibility(
+        visible = state != null && dock != MiniPlayerDock.Expanded,
+        enter = scaleIn(
+            initialScale = 0.65f,
+            animationSpec = spring(
+                dampingRatio = Spring.DampingRatioMediumBouncy,
+                stiffness = Spring.StiffnessMediumLow,
+            ),
+        ) + fadeIn(animationSpec = tween(160)),
+        exit = scaleOut(
+            targetScale = 0.65f,
+            animationSpec = tween(150, easing = FastOutSlowInEasing),
+        ) + fadeOut(animationSpec = tween(130)),
+        modifier = modifier,
+    ) {
+        val playbackState = state ?: lastNonNullState
+        if (playbackState != null) {
+            AudioMiniPlayerFabContent(
+                state = playbackState,
+                dock = dock,
+                controller = controller,
+                onDockChange = onDockChange,
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun AudioMiniPlayerFabContent(
+    state: AudioPlaybackState,
+    dock: MiniPlayerDock,
+    controller: AudioPlayerController,
+    onDockChange: (MiniPlayerDock) -> Unit,
+) {
+    val colorScheme = MaterialTheme.colorScheme
+    val density = LocalDensity.current
+    val haptic = LocalHapticFeedback.current
+    val scope = rememberCoroutineScope()
+
+    val dragY = remember { Animatable(0f) }
+    var dragJob by remember { mutableStateOf<Job?>(null) }
+    val flipThresholdPx = with(density) { 56.dp.toPx() }
+    val dismissThresholdPx = with(density) { 48.dp.toPx() }
+    val dismissTargetPx = with(density) { 110.dp.toPx() }
+
+    LaunchedEffect(state.sessionId) {
+        dragJob?.cancel()
+        dragY.snapTo(0f)
+    }
+
+    val rawProgress = if (state.durationMs > 0) {
+        (state.positionMs.toFloat() / state.durationMs.toFloat()).coerceIn(0f, 1f)
+    } else {
+        0f
+    }
+    val progress by animateFloatAsState(
+        targetValue = rawProgress,
+        animationSpec = tween(durationMillis = 120),
+        label = "fabProgress",
+    )
+    val activeColor = state.track.albumAccentColor?.let { Color(it) } ?: colorScheme.primary
+    val animatedActiveColor by animateColorAsState(
+        targetValue = activeColor,
+        animationSpec = tween(durationMillis = 350),
+        label = "fabActiveColor",
+    )
+
+    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+        val maxOffsetPx = with(density) { (maxWidth - MiniPlayerFabSize).coerceAtLeast(0.dp).toPx() }
+        val targetPx = if (dock == MiniPlayerDock.Right) maxOffsetPx else 0f
+        val posX = remember { Animatable(targetPx) }
+
+        LaunchedEffect(dock, maxOffsetPx) {
+            if (posX.value != targetPx) {
+                posX.animateTo(
+                    targetValue = targetPx,
+                    animationSpec = spring(
+                        dampingRatio = Spring.DampingRatioNoBouncy,
+                        stiffness = Spring.StiffnessMediumLow,
+                    ),
+                )
+            }
+        }
+
+        FloatingBlurSurface(
+            shape = CircleShape,
+            modifier = Modifier
+                .offset {
+                    IntOffset(
+                        posX.value.roundToInt().coerceIn(0, maxOffsetPx.roundToInt()),
+                        dragY.value.roundToInt(),
+                    )
+                }
+                .size(MiniPlayerFabSize)
+                .graphicsLayer {
+                    alpha = if (dismissTargetPx > 0f) {
+                        (1f - (dragY.value / dismissTargetPx)).coerceIn(0f, 1f)
+                    } else {
+                        1f
+                    }
+                }
+                .pointerInput(state.sessionId, dock, maxOffsetPx) {
+                    val touchSlop = viewConfiguration.touchSlop
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false)
+                        var axis = 0
+                        var accumX = 0f
+                        var accumY = 0f
+                        var currentPosX = posX.value
+                        var currentDragY = dragY.value
+                        dragJob?.cancel()
+
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                            if (!change.pressed) {
+                                when (axis) {
+                                    1 -> {
+                                        val nextDock = when {
+                                            dock == MiniPlayerDock.Left && currentPosX > flipThresholdPx -> MiniPlayerDock.Right
+                                            dock == MiniPlayerDock.Right && currentPosX < maxOffsetPx - flipThresholdPx -> MiniPlayerDock.Left
+                                            else -> dock
+                                        }
+                                        if (nextDock != dock) {
+                                            onDockChange(nextDock)
+                                        } else {
+                                            val restPx = if (dock == MiniPlayerDock.Right) maxOffsetPx else 0f
+                                            dragJob = scope.launch {
+                                                posX.animateTo(
+                                                    targetValue = restPx,
+                                                    animationSpec = spring(
+                                                        dampingRatio = Spring.DampingRatioNoBouncy,
+                                                        stiffness = Spring.StiffnessMedium,
+                                                    ),
+                                                )
+                                            }
+                                        }
+                                    }
+
+                                    2 -> {
+                                        if (currentDragY > dismissThresholdPx) {
+                                            val targetSessionId = state.sessionId
+                                            dragJob = scope.launch {
+                                                offsetFadeOutAndStop(dragY, dismissTargetPx, density.density)
+                                                controller.stopAndClose(targetSessionId)
+                                            }
+                                        } else {
+                                            dragJob = scope.launch {
+                                                dragY.animateTo(
+                                                    targetValue = 0f,
+                                                    animationSpec = spring(
+                                                        dampingRatio = Spring.DampingRatioNoBouncy,
+                                                        stiffness = Spring.StiffnessMedium,
+                                                    ),
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                                break
+                            }
+
+                            val delta = change.positionChange()
+                            if (axis == 0) {
+                                accumX += delta.x
+                                accumY += delta.y
+                                if (abs(accumX) > touchSlop || abs(accumY) > touchSlop) {
+                                    axis = when {
+                                        abs(accumX) > abs(accumY) -> 1
+                                        accumY > 0f -> 2
+                                        else -> -1
+                                    }
+                                    if (axis == -1) break
+                                    change.consume()
+                                    if (axis == 1) {
+                                        currentPosX = (currentPosX + accumX).coerceIn(0f, maxOffsetPx)
+                                        val target = currentPosX
+                                        scope.launch { posX.snapTo(target) }
+                                    } else {
+                                        currentDragY = accumY.coerceAtLeast(0f)
+                                        val target = currentDragY
+                                        scope.launch { dragY.snapTo(target) }
+                                    }
+                                }
+                            } else if (axis == 1) {
+                                change.consume()
+                                currentPosX = (currentPosX + delta.x).coerceIn(0f, maxOffsetPx)
+                                val target = currentPosX
+                                scope.launch { posX.snapTo(target) }
+                            } else if (axis == 2) {
+                                change.consume()
+                                currentDragY = (currentDragY + delta.y).coerceAtLeast(0f)
+                                val target = currentDragY
+                                scope.launch { dragY.snapTo(target) }
+                            }
+                        }
+                    }
+                }
+                .clip(CircleShape)
+                .combinedClickable(
+                    onClick = { onDockChange(MiniPlayerDock.Expanded) },
+                    onLongClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        controller.togglePlayPause()
+                    },
+                ),
+            tonalElevation = 6.dp,
+            shadowElevation = 8.dp,
+        ) {
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center,
+            ) {
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val strokePx = 2.5.dp.toPx()
+                    val inset = strokePx + 2.dp.toPx()
+                    val arcSize = Size(size.width - inset * 2f, size.height - inset * 2f)
+                    val topLeft = Offset(inset, inset)
+                    drawArc(
+                        color = colorScheme.onSurface.copy(alpha = 0.14f),
+                        startAngle = 0f,
+                        sweepAngle = 360f,
+                        useCenter = false,
+                        topLeft = topLeft,
+                        size = arcSize,
+                        style = Stroke(width = strokePx),
+                    )
+                    drawArc(
+                        color = animatedActiveColor,
+                        startAngle = -90f,
+                        sweepAngle = 360f * progress,
+                        useCenter = false,
+                        topLeft = topLeft,
+                        size = arcSize,
+                        style = Stroke(width = strokePx, cap = StrokeCap.Round),
+                    )
+                }
+
+                Box(
+                    modifier = Modifier
+                        .size(42.dp)
+                        .clip(CircleShape)
+                        .background(colorScheme.surfaceContainerHighest),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (state.track.albumArt != null) {
+                        Image(
+                            bitmap = state.track.albumArt.asImageBitmap(),
+                            contentDescription = "Expand mini player",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    } else {
+                        Icon(
+                            imageVector = Icons.Rounded.MusicNote,
+                            contentDescription = "Expand mini player",
+                            tint = colorScheme.primary,
+                            modifier = Modifier.size(22.dp),
+                        )
+                    }
+
+                    if (!state.isPlaying) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(Color.Black.copy(alpha = 0.42f)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.PlayArrow,
+                                contentDescription = "Paused",
+                                tint = Color.White,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private suspend fun offsetFadeOutAndStop(
+    dragY: Animatable<Float, *>,
+    dismissTargetPx: Float,
+    density: Float,
+) {
+    val targetDistance = maxOf(dismissTargetPx, dragY.value + 30f * density)
+    dragY.animateTo(
+        targetValue = targetDistance,
+        animationSpec = tween(durationMillis = 180, easing = FastOutLinearInEasing),
+    )
+}

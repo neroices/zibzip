@@ -23,7 +23,9 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -62,6 +64,9 @@ import dev.neroices.zibzip.domain.OpState
 import dev.neroices.zibzip.zibzipApp
 import dev.neroices.zibzip.ui.archive.ArchiveViewerScreen
 import dev.neroices.zibzip.ui.archive.ArchivesViewModel
+import dev.neroices.zibzip.ui.audio.AudioMiniPlayer
+import dev.neroices.zibzip.ui.audio.AudioMiniPlayerFab
+import dev.neroices.zibzip.ui.audio.MiniPlayerDock
 import dev.neroices.zibzip.ui.library.CategoriesScreen
 import dev.neroices.zibzip.ui.library.LibrarySelectionBar
 import dev.neroices.zibzip.ui.library.LibraryViewModel
@@ -112,16 +117,40 @@ fun ZibzipRoot() {
         app.audioPlayer.state.map { it != null }.distinctUntilChanged()
     }.collectAsStateWithLifecycle(initialValue = app.audioPlayer.state.value != null)
 
+    var miniPlayerDock by rememberSaveable { mutableStateOf(MiniPlayerDock.Expanded) }
+    var lastDockedSide by rememberSaveable { mutableStateOf(MiniPlayerDock.Left) }
+    LaunchedEffect(isAudioActive) {
+        if (!isAudioActive) miniPlayerDock = MiniPlayerDock.Expanded
+    }
+    val setMiniPlayerDock: (MiniPlayerDock) -> Unit = { next ->
+        if (next != MiniPlayerDock.Expanded) lastDockedSide = next
+        miniPlayerDock = next
+    }
+
     val density = LocalDensity.current
     var floatingChromeHeightPx by remember { mutableIntStateOf(0) }
+    var navBaseHeightPx by remember { mutableIntStateOf(0) }
     val hasTasks = runningTasks.isNotEmpty()
 
-    val fallbackChromeHeight = 80.dp + (if (isAudioActive) 130.dp else 0.dp) + (if (hasTasks) 64.dp else 0.dp)
+    val isExpandedAudioVisible = isAudioActive && miniPlayerDock == MiniPlayerDock.Expanded
+    val fallbackChromeHeight = 80.dp + (if (isExpandedAudioVisible) 130.dp else 0.dp) + (if (hasTasks) 64.dp else 0.dp)
     val effectiveChromeHeight = if (floatingChromeHeightPx > 0) with(density) { floatingChromeHeightPx.toDp() } else fallbackChromeHeight
     val targetClearance = effectiveChromeHeight + 76.dp
     val bottomClearance by animateDpAsState(
         targetValue = targetClearance,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessMediumLow,
+        ),
         label = "floatingBarClearance",
+    )
+    val navFabAnchorBottom by animateDpAsState(
+        targetValue = if (navBaseHeightPx > 0) with(density) { navBaseHeightPx.toDp() } + 18.dp else 78.dp,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessMediumLow,
+        ),
+        label = "navFabAnchorBottom",
     )
 
     val shouldKeepScreenOn = runningTasks.any { it.keepScreenOn }
@@ -272,6 +301,7 @@ fun ZibzipRoot() {
                             onOpenArchive = archivesVm::openArchive,
                             showFab = clipboard == null,
                             hasActiveOperations = runningTasks.isNotEmpty(),
+                            isAudioDockedRight = isAudioActive && miniPlayerDock == MiniPlayerDock.Right,
                             onOpenImage = { imgs, idx -> imageViewerArgs = ImageViewerArgs(imgs, idx) },
                             onOpenVideo = { path -> videoPlayerArgs = VideoPlayerArgs(path) },
                             onOpenText = { path, isReadOnly -> textEditorArgs = TextEditorArgs(path, isReadOnly) },
@@ -331,48 +361,70 @@ fun ZibzipRoot() {
                             onCancelAll = app.runner::cancelAll,
                             modifier = Modifier.fillMaxWidth(),
                         )
-                        dev.neroices.zibzip.ui.audio.AudioMiniPlayer(
+                        AudioMiniPlayer(
                             controller = app.audioPlayer,
+                            dock = miniPlayerDock,
+                            dockSideForTransition = lastDockedSide,
+                            onDockChange = setMiniPlayerDock,
                             modifier = Modifier
                                 .widthIn(max = 352.dp)
                                 .fillMaxWidth(),
                         )
-                        if (viewer == null && tab == Tab.Files && clipboard != null) {
-                            PasteBar(
-                                count = clipboard.paths.size,
-                                cut = clipboard.cut,
-                                onPaste = filesVm::paste,
-                                onCancel = filesVm::cancelClipboard,
-                            )
-                        }
-                        when {
-                            viewer != null -> if (viewer.selection.isNotEmpty()) {
-                                ArchiveSelectionBar(
-                                    onExtract = { archivesVm.showDialog(ViewerDialog.Extract(selectionOnly = true)) },
-                                    onClear = archivesVm::clearSelection,
+                        Column(
+                            modifier = Modifier.onSizeChanged { navBaseHeightPx = it.height },
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp),
+                        ) {
+                            if (viewer == null && tab == Tab.Files && clipboard != null) {
+                                PasteBar(
+                                    count = clipboard.paths.size,
+                                    cut = clipboard.cut,
+                                    onPaste = filesVm::paste,
+                                    onCancel = filesVm::cancelClipboard,
                                 )
                             }
+                            when {
+                                viewer != null -> if (viewer.selection.isNotEmpty()) {
+                                    ArchiveSelectionBar(
+                                        onExtract = { archivesVm.showDialog(ViewerDialog.Extract(selectionOnly = true)) },
+                                        onClear = archivesVm::clearSelection,
+                                    )
+                                }
 
-                            tab == Tab.Files && filesUi.selection.isNotEmpty() -> FilesSelectionBar(filesVm)
-                            (tab == Tab.Categories || tab == Tab.Recents) && libraryUi.selection.isNotEmpty() -> {
-                                LibrarySelectionBar(
-                                    vm = libraryVm,
-                                    isCategoriesTab = tab == Tab.Categories,
+                                tab == Tab.Files && filesUi.selection.isNotEmpty() -> FilesSelectionBar(filesVm)
+                                (tab == Tab.Categories || tab == Tab.Recents) && libraryUi.selection.isNotEmpty() -> {
+                                    LibrarySelectionBar(
+                                        vm = libraryVm,
+                                        isCategoriesTab = tab == Tab.Categories,
+                                    )
+                                }
+
+                                else -> FloatingNavBar(
+                                    selected = tab,
+                                    onSelect = { next ->
+                                        if (next != tab) libraryVm.onTabExit()
+                                        tab = next
+                                    },
+                                    modifier = Modifier
+                                        .widthIn(max = 352.dp)
+                                        .fillMaxWidth(),
                                 )
                             }
-
-                            else -> FloatingNavBar(
-                                selected = tab,
-                                onSelect = { next ->
-                                    if (next != tab) libraryVm.onTabExit()
-                                    tab = next
-                                },
-                                modifier = Modifier
-                                    .widthIn(max = 352.dp)
-                                    .fillMaxWidth(),
-                            )
                         }
                     }
+
+                    AudioMiniPlayerFab(
+                        controller = app.audioPlayer,
+                        dock = miniPlayerDock,
+                        onDockChange = setMiniPlayerDock,
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .navigationBarsPadding()
+                            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+                            .padding(horizontal = 16.dp)
+                            .padding(bottom = navFabAnchorBottom)
+                            .fillMaxWidth(),
+                    )
                 }
             }
         }
