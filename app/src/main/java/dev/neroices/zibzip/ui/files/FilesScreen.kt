@@ -57,6 +57,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -93,12 +94,20 @@ import dev.neroices.zibzip.data.withToggledPinnedShortcut
 import java.io.File
 import dev.neroices.zibzip.domain.FileItem
 import dev.neroices.zibzip.domain.FileKind
+import dev.neroices.zibzip.domain.FileTypes
+import dev.neroices.zibzip.domain.ProtectedStoragePaths
+import dev.neroices.zibzip.domain.ShizukuAccessReason
 import dev.neroices.zibzip.domain.SortField
 import dev.neroices.zibzip.domain.StorageVolumeInfo
 import dev.neroices.zibzip.domain.formatSize
 import dev.neroices.zibzip.domain.itemsLabel
+import dev.neroices.zibzip.domain.userMessage
 import dev.neroices.zibzip.ui.components.mouseDragScroll
 import dev.neroices.zibzip.zibzipApp
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import dev.neroices.zibzip.ui.components.EmptyState
 import dev.neroices.zibzip.ui.components.FileRow
 import dev.neroices.zibzip.ui.components.LoadingState
@@ -128,6 +137,7 @@ fun FilesScreen(
     val items by vm.items.collectAsStateWithLifecycle()
     val settings by vm.settings.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var showStorageSheet by rememberSaveable { mutableStateOf(false) }
 
     val clearance = LocalFloatingBarClearance.current
@@ -197,6 +207,40 @@ fun FilesScreen(
                             onClick = { item ->
                                 if (ui.selection.isNotEmpty()) {
                                     vm.toggleSelection(item.path)
+                                } else if (!item.isDirectory && ProtectedStoragePaths.isRestrictedAndroidPath(item.path)) {
+                                    if (item.kind == FileKind.Code || FileTypes.isTextFile(item.name)) {
+                                        onOpenText(item.path, false)
+                                    } else {
+                                        scope.launch {
+                                            try {
+                                                val staged = context.zibzipApp.shizuku.stageReadableFile(item.path)
+                                                val textCandidate = withContext(Dispatchers.IO) { FileTypes.isTextFile(staged) }
+                                                if (textCandidate) {
+                                                    onOpenText(item.path, false)
+                                                } else {
+                                                    val stagedItem = item.copy(path = staged.absolutePath)
+                                                    val stagedList = items.map {
+                                                        if (it.path == item.path) stagedItem else it
+                                                    }
+                                                    openFileItem(
+                                                        context = context,
+                                                        item = stagedItem,
+                                                        items = stagedList,
+                                                        onOpenArchive = onOpenArchive,
+                                                        onOpenImage = onOpenImage,
+                                                        onOpenVideo = onOpenVideo,
+                                                        onOpenText = onOpenText,
+                                                        onOpenPdf = onOpenPdf,
+                                                        onOpenFolder = vm::open,
+                                                    )
+                                                }
+                                            } catch (e: CancellationException) {
+                                                throw e
+                                            } catch (t: Throwable) {
+                                                context.zibzipApp.toast(t.userMessage())
+                                            }
+                                        }
+                                    }
                                 } else {
                                     openFileItem(
                                         context = context,
@@ -213,6 +257,8 @@ fun FilesScreen(
                             },
                             onLongClick = { item -> vm.toggleSelection(item.path) },
                             onRetry = { vm.refresh(silent = false) },
+                            onGrantShizuku = vm::requestShizukuPermission,
+                            onOpenShizuku = vm::openShizukuApp,
                             onRefresh = { vm.refresh(silent = false) },
                         )
                         if (ui.loading || ui.searchRunning) {
@@ -643,6 +689,8 @@ private fun FileList(
     onClick: (FileItem) -> Unit,
     onLongClick: (FileItem) -> Unit,
     onRetry: () -> Unit,
+    onGrantShizuku: () -> Unit,
+    onOpenShizuku: () -> Unit,
     onRefresh: () -> Unit,
 ) {
     val density = LocalDensity.current
@@ -755,16 +803,33 @@ private fun FileList(
         ) {
             when {
                 ui.error != null && items.isEmpty() -> {
-                    val denied = ui.error.contains("denied", ignoreCase = true) ||
+                    val denied = ui.shizukuReason != null ||
+                        ui.error.contains("denied", ignoreCase = true) ||
                         ui.error.contains("permission", ignoreCase = true) ||
                         ui.error.contains("shizuku", ignoreCase = true)
+                    val title = when (ui.shizukuReason) {
+                        ShizukuAccessReason.NotInstalled -> "Shizuku required"
+                        ShizukuAccessReason.NotRunning -> "Shizuku isn't running"
+                        ShizukuAccessReason.PermissionRequired -> "Shizuku permission required"
+                        null -> if (denied) "Can't open this folder" else "Something went wrong"
+                    }
+                    val actionLabel = when (ui.shizukuReason) {
+                        ShizukuAccessReason.PermissionRequired -> "Grant Shizuku"
+                        ShizukuAccessReason.NotRunning -> "Open Shizuku"
+                        ShizukuAccessReason.NotInstalled, null -> "Try again"
+                    }
+                    val actionHandler = when (ui.shizukuReason) {
+                        ShizukuAccessReason.PermissionRequired -> onGrantShizuku
+                        ShizukuAccessReason.NotRunning -> onOpenShizuku
+                        ShizukuAccessReason.NotInstalled, null -> onRetry
+                    }
                     EmptyState(
                         icon = Icons.Rounded.FolderOpen,
                         mascot = if (denied) MascotExpression.Locked else MascotExpression.Sad,
-                        title = if (denied) "Can't open this folder" else "Something went wrong",
+                        title = title,
                         message = ui.error,
-                        actionLabel = "Try again",
-                        onAction = onRetry,
+                        actionLabel = actionLabel,
+                        onAction = actionHandler,
                     )
                 }
 

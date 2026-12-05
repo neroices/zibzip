@@ -10,6 +10,7 @@ import dev.neroices.zibzip.data.OperationRunner
 import dev.neroices.zibzip.data.SettingsStore
 import dev.neroices.zibzip.data.StorageProvider
 import dev.neroices.zibzip.data.TrashManager
+import dev.neroices.zibzip.data.shizuku.ShizukuFileBridge
 import dev.neroices.zibzip.domain.FileClipboard
 import dev.neroices.zibzip.domain.OpState
 import dev.neroices.zibzip.service.OperationService
@@ -35,8 +36,9 @@ class ZibzipApp : Application() {
 
     val settings: SettingsStore by lazy { SettingsStore(this) }
     val storage: StorageProvider by lazy { StorageProvider(this) }
-    val lister = FileLister()
-    val fileOps = FileOperations()
+    val shizuku: ShizukuFileBridge by lazy { ShizukuFileBridge(this) }
+    val lister by lazy { FileLister(shizuku) }
+    val fileOps by lazy { FileOperations(shizuku) }
     val trash: TrashManager by lazy { TrashManager(storage, fileOps) }
     val archives = ArchiveManager()
     val runner = OperationRunner(appScope)

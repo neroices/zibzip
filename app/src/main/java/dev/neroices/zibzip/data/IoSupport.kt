@@ -13,32 +13,47 @@ internal object IoSupport {
 
     private fun exists(file: File) = Files.exists(file.toPath(), LinkOption.NOFOLLOW_LINKS)
 
-    /** "name (1).ext", "name (2).ext", ... until a free name is found. */
-    fun uniqueChild(dir: File, name: String, reserved: Set<String> = emptySet()): File {
-        var candidate = File(dir, name)
-        if (!exists(candidate) && candidate.name !in reserved) return candidate
-        val base: String
-        val ext: String
+    private fun splitUniqueName(name: String): Pair<String, String> {
         val format = ArchiveFormat.detect(name)
         if (format != null) {
             val lower = name.lowercase()
             val suffix = format.suffixes.filter { lower.endsWith(it) }.maxBy { it.length }
-            base = name.dropLast(suffix.length)
-            ext = name.takeLast(suffix.length)
-        } else {
-            val dot = name.lastIndexOf('.')
-            if (dot > 0) {
-                base = name.substring(0, dot)
-                ext = name.substring(dot)
-            } else {
-                base = name
-                ext = ""
-            }
+            return name.dropLast(suffix.length) to name.takeLast(suffix.length)
         }
+        val dot = name.lastIndexOf('.')
+        return if (dot > 0) {
+            name.substring(0, dot) to name.substring(dot)
+        } else {
+            name to ""
+        }
+    }
+
+    /** "name (1).ext", "name (2).ext", ... until a free name is found. */
+    fun uniqueChild(dir: File, name: String, reserved: Set<String> = emptySet()): File {
+        var candidate = File(dir, name)
+        if (!exists(candidate) && candidate.name !in reserved) return candidate
+        val (base, ext) = splitUniqueName(name)
         var i = 1
         while (true) {
             candidate = File(dir, "$base ($i)$ext")
             if (!exists(candidate) && candidate.name !in reserved) return candidate
+            i++
+        }
+    }
+
+    suspend fun uniqueChildAsync(
+        dir: File,
+        name: String,
+        reserved: Set<String> = emptySet(),
+        existsCheck: suspend (File) -> Boolean,
+    ): File {
+        var candidate = File(dir, name)
+        if (candidate.name !in reserved && !existsCheck(candidate)) return candidate
+        val (base, ext) = splitUniqueName(name)
+        var i = 1
+        while (true) {
+            candidate = File(dir, "$base ($i)$ext")
+            if (candidate.name !in reserved && !existsCheck(candidate)) return candidate
             i++
         }
     }

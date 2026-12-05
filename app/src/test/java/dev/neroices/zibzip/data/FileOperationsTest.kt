@@ -110,30 +110,34 @@ class FileOperationsTest {
 
     @Test
     fun rename_validatesNames() {
-        val f = tmp.newFile("old.txt")
-        tmp.newFile("taken.txt")
-        for (bad in listOf("", "  ", "a/b", "..", ".")) {
-            try {
-                ops.rename(f, bad)
-                fail("expected InvalidName for '$bad'")
-            } catch (e: ZibzipException.InvalidName) {
+        runBlocking {
+            val f = tmp.newFile("old.txt")
+            tmp.newFile("taken.txt")
+            for (bad in listOf("", "  ", "a/b", "..", ".")) {
+                try {
+                    ops.rename(f, bad)
+                    fail("expected InvalidName for '$bad'")
+                } catch (e: ZibzipException.InvalidName) {
+                }
             }
+            try {
+                ops.rename(f, "taken.txt")
+                fail("expected AlreadyExists")
+            } catch (e: ZibzipException.AlreadyExists) {
+            }
+            assertEquals("new.txt", ops.rename(f, "new.txt").name)
         }
-        try {
-            ops.rename(f, "taken.txt")
-            fail("expected AlreadyExists")
-        } catch (e: ZibzipException.AlreadyExists) {
-        }
-        assertEquals("new.txt", ops.rename(f, "new.txt").name)
     }
 
     @Test
     fun createFolder_rejectsDuplicates() {
-        ops.createFolder(tmp.root, "docs")
-        try {
+        runBlocking {
             ops.createFolder(tmp.root, "docs")
-            fail("expected AlreadyExists")
-        } catch (e: ZibzipException.AlreadyExists) {
+            try {
+                ops.createFolder(tmp.root, "docs")
+                fail("expected AlreadyExists")
+            } catch (e: ZibzipException.AlreadyExists) {
+            }
         }
     }
 

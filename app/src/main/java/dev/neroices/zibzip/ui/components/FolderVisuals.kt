@@ -39,9 +39,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import dev.neroices.zibzip.domain.ProtectedStoragePaths
 
-private val EMULATED_ROOT_REGEX = Regex("^/storage/emulated/\\d+$")
-private val EXTERNAL_VOLUME_ROOT_REGEX = Regex("^/storage/([^/]+)$")
 private val ANDROID_PACKAGE_BUCKETS = setOf("media", "data", "obb")
 private val PACKAGE_NAME_REGEX = Regex("^[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z0-9_]+)+$")
 
@@ -109,14 +108,7 @@ internal fun androidPackageNameForFolder(path: String?): String? {
     return if (isStorageRootPath(volumeRoot)) packageName else null
 }
 
-internal fun isStorageRootPath(path: String): Boolean {
-    val clean = path.trimEnd('/')
-    if (clean == "/sdcard" || clean == "/mnt/sdcard") return true
-    if (EMULATED_ROOT_REGEX.matches(clean)) return true
-    val volumeMatch = EXTERNAL_VOLUME_ROOT_REGEX.matchEntire(clean) ?: return false
-    val name = volumeMatch.groupValues[1]
-    return name != "emulated" && name != "self"
-}
+internal fun isStorageRootPath(path: String): Boolean = ProtectedStoragePaths.isStorageRoot(path)
 
 internal fun specialFolderBadgeIcon(name: String, path: String?): ImageVector? {
     if (path.isNullOrBlank()) return null

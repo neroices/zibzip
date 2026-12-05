@@ -114,6 +114,7 @@ android {
     buildFeatures {
         compose = true
         buildConfig = true
+        aidl = true
     }
 
     packaging {
@@ -180,6 +181,8 @@ dependencies {
     implementation(libs.sora.editor)
     implementation(libs.haze)
     implementation(libs.haze.blur)
+    implementation(libs.shizuku.api)
+    implementation(libs.shizuku.provider)
     debugImplementation(libs.androidx.compose.ui.tooling)
 
     // Kotlin

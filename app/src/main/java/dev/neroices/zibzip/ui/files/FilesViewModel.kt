@@ -14,7 +14,10 @@ import dev.neroices.zibzip.domain.ConflictPolicy
 import dev.neroices.zibzip.domain.FileClipboard
 import dev.neroices.zibzip.domain.FileItem
 import dev.neroices.zibzip.domain.ProgressListener
+import dev.neroices.zibzip.domain.ProtectedStoragePaths
+import dev.neroices.zibzip.domain.ShizukuAccessReason
 import dev.neroices.zibzip.domain.StorageVolumeInfo
+import dev.neroices.zibzip.domain.ZibzipException
 import dev.neroices.zibzip.domain.itemsLabel
 import dev.neroices.zibzip.domain.userMessage
 import kotlinx.coroutines.CancellationException
@@ -62,6 +65,7 @@ data class FilesUiState(
     val path: String? = null,
     val loading: Boolean = false,
     val error: String? = null,
+    val shizukuReason: ShizukuAccessReason? = null,
     val selection: Set<String> = emptySet(),
     val searchOpen: Boolean = false,
     val query: String = "",
@@ -112,16 +116,40 @@ class FilesViewModel(application: Application) : AndroidViewModel(application) {
         }
         // Whatever an operation did to the disk, show it.
         viewModelScope.launch { app.runner.results.collect { refresh() } }
+        viewModelScope.launch {
+            app.shizuku.permissionResults.collect { granted ->
+                if (granted && _ui.value.shizukuReason != null) {
+                    refresh(silent = false)
+                }
+            }
+        }
     }
 
     /** Called whenever the app returns to the foreground (e.g. back from the permission screen). */
     fun onResume() {
+        app.shizuku.refreshStatus()
         val has = app.storage.hasAccess()
         if (has != _ui.value.hasAccess) {
             _ui.update { it.copy(hasAccess = has) }
             if (has) start()
         } else if (has) {
-            refresh(silent = true)
+            if (_ui.value.shizukuReason != null && app.shizuku.isReady()) {
+                refresh(silent = false)
+            } else {
+                refresh(silent = true)
+            }
+        }
+    }
+
+    fun requestShizukuPermission() {
+        if (!app.shizuku.requestPermission()) {
+            openShizukuApp()
+        }
+    }
+
+    fun openShizukuApp() {
+        if (!app.shizuku.openShizukuApp()) {
+            app.toast("Install Shizuku to view Android/data and Android/obb")
         }
     }
 
@@ -148,7 +176,7 @@ class FilesViewModel(application: Application) : AndroidViewModel(application) {
         _ui.update {
             it.copy(
                 path = path, selection = emptySet(), searchOpen = false, query = "",
-                searchRunning = false, error = null,
+                searchRunning = false, error = null, shizukuReason = null,
             )
         }
         if (path == null) {
@@ -196,19 +224,20 @@ class FilesViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun load(path: String, silent: Boolean) {
         loadJob?.cancel()
-        if (!silent) _ui.update { it.copy(loading = true, error = null) }
+        if (!silent) _ui.update { it.copy(loading = true, error = null, shizukuReason = null) }
         loadJob = viewModelScope.launch {
             try {
                 val list = app.lister.list(File(path), settings.value.showHidden)
                 dirItems = list
                 if (!_ui.value.isSearching) raw.value = list
-                _ui.update { it.copy(loading = false, error = null) }
+                _ui.update { it.copy(loading = false, error = null, shizukuReason = null) }
             } catch (e: CancellationException) {
                 throw e
             } catch (t: Throwable) {
                 dirItems = emptyList()
                 if (!_ui.value.isSearching) raw.value = emptyList()
-                _ui.update { it.copy(loading = false, error = t.userMessage()) }
+                val shizukuReason = (t as? ZibzipException.ShizukuRequired)?.reason
+                _ui.update { it.copy(loading = false, error = t.userMessage(), shizukuReason = shizukuReason) }
             }
         }
     }
@@ -288,7 +317,7 @@ class FilesViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun currentDir(): File? = _ui.value.path?.let(::File)
 
-    private fun quick(block: () -> String?) {
+    private fun quick(block: suspend () -> String?) {
         dismissDialog()
         viewModelScope.launch {
             try {
@@ -332,7 +361,9 @@ class FilesViewModel(application: Application) : AndroidViewModel(application) {
     fun delete(items: List<FileItem>) {
         dismissDialog()
         val files = items.map { File(it.path) }
-        val useTrash = settings.value.useTrash && !files.any { app.trash.isInsideTrash(it) }
+        val useTrash = settings.value.useTrash && !files.any {
+            app.trash.isInsideTrash(it) || ProtectedStoragePaths.isRestrictedAndroidPath(it.path)
+        }
         val actionTitle = if (useTrash) "Moving to trash" else "Deleting ${itemsLabel(files.size)}"
         if (startOp(actionTitle, trackSpeed = false) { p ->
                 if (useTrash) {
@@ -415,7 +446,9 @@ class FilesViewModel(application: Application) : AndroidViewModel(application) {
     fun paste() {
         val clip = app.clipboard.value ?: return
         val dest = currentDir() ?: return
-        val files = clip.paths.map(::File).filter { it.exists() }
+        val files = clip.paths.map(::File).filter {
+            ProtectedStoragePaths.isRestrictedAndroidPath(it.path) || it.exists()
+        }
         if (files.isEmpty()) {
             app.clipboard.value = null
             app.toast("The copied items no longer exist")

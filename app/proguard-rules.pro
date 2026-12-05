@@ -15,3 +15,7 @@
 -keepclassmembers class * implements dev.neroices.zibzip.data.NativeProgressListener {
     void onProgress(long, long, java.lang.String);
 }
+
+-keep class dev.neroices.zibzip.data.shizuku.ShizukuUserService { *; }
+-keep interface dev.neroices.zibzip.data.shizuku.IPrivilegedFileService { *; }
+-keep class dev.neroices.zibzip.data.shizuku.IPrivilegedFileService$Stub { *; }
