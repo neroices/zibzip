@@ -3,8 +3,8 @@ updates:
   - package-ecosystem: "gradle"
     directory: "/"
     schedule:
-      interval: "weekly"
-      day: "monday"
+      interval: "quarterly"
+      time: "04:00"
     open-pull-requests-limit: 10
     commit-message:
       prefix: "gradle"
@@ -21,8 +21,8 @@ updates:
   - package-ecosystem: "cargo"
     directory: "/rust"
     schedule:
-      interval: "weekly"
-      day: "monday"
+      interval: "cron"
+      cronjob: "0 4 1,15 * *"
     open-pull-requests-limit: 10
     commit-message:
       prefix: "cargo"
@@ -39,8 +39,8 @@ updates:
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
-      interval: "weekly"
-      day: "monday"
+      interval: "quarterly"
+      time: "04:00"
     open-pull-requests-limit: 10
     commit-message:
       prefix: "ci"
