@@ -1,0 +1,62 @@
+package dev.neroices.zibzip.ui.settings
+
+import dev.neroices.zibzip.data.TrashStats
+import java.io.ByteArrayOutputStream
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
+import org.junit.Test
+
+class SettingsScreenTest {
+
+    @Test
+    fun `emptyTrashTitle shows size only when loaded trash has positive bytes`() {
+        assertEquals("Empty trash", emptyTrashTitle(TrashUiState.Loading))
+        assertEquals("Empty trash", emptyTrashTitle(TrashUiState.Error))
+        assertEquals("Empty trash", emptyTrashTitle(TrashUiState.Loaded(TrashStats(count = 0, totalBytes = 0L))))
+        assertEquals(
+            "Empty trash (2.0 KB)",
+            emptyTrashTitle(TrashUiState.Loaded(TrashStats(count = 2, totalBytes = 2048L))),
+        )
+    }
+
+    @Test
+    fun `emptyTrashSubtitle handles loading, error, empty, singular, and plural states`() {
+        assertEquals("Checking trash...", emptyTrashSubtitle(TrashUiState.Loading))
+        assertEquals("Unable to read trash status", emptyTrashSubtitle(TrashUiState.Error))
+        assertEquals("Trash is empty", emptyTrashSubtitle(TrashUiState.Loaded(TrashStats(count = 0, totalBytes = 0L))))
+        assertEquals(
+            "1 item · 512 B in trash",
+            emptyTrashSubtitle(TrashUiState.Loaded(TrashStats(count = 1, totalBytes = 512L))),
+        )
+        assertEquals(
+            "3 items · 1.0 KB in trash",
+            emptyTrashSubtitle(TrashUiState.Loaded(TrashStats(count = 3, totalBytes = 1024L))),
+        )
+    }
+
+    @Test
+    fun `emptyTrashConfirmMessage uses consistent casing and optional byte label`() {
+        assertEquals(
+            "All items in trash will be permanently deleted.\n\nThis cannot be undone.",
+            emptyTrashConfirmMessage(TrashUiState.Error),
+        )
+        assertEquals(
+            "All items (1.0 KB) in trash will be permanently deleted.\n\nThis cannot be undone.",
+            emptyTrashConfirmMessage(TrashUiState.Loaded(TrashStats(count = 1, totalBytes = 1024L))),
+        )
+    }
+
+    @Test
+    fun `writeUtf8Text throws when output stream cannot be opened`() {
+        assertThrows(IllegalStateException::class.java) {
+            writeUtf8Text({ null }, "diagnostic log")
+        }
+    }
+
+    @Test
+    fun `writeUtf8Text writes UTF-8 payload when stream is opened`() {
+        val buffer = ByteArrayOutputStream()
+        writeUtf8Text({ buffer }, "zibzip diagnostics\nline 2")
+        assertEquals("zibzip diagnostics\nline 2", buffer.toString(Charsets.UTF_8.name()))
+    }
+}
