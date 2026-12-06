@@ -3,7 +3,6 @@ package dev.neroices.zibzip.ui.components
 import android.graphics.Bitmap
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -162,7 +161,7 @@ internal fun FolderTileIcon(
 ) {
     when {
         appIcon != null -> {
-            Box(modifier = Modifier.fillMaxSize()) {
+            Box(modifier = Modifier.size(folderSize)) {
                 Icon(
                     imageVector = Icons.Rounded.Folder,
                     contentDescription = null,
@@ -177,7 +176,7 @@ internal fun FolderTileIcon(
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
-                        .padding(2.dp)
+                        .padding(1.dp)
                         .size(appBadgeSize)
                         .clip(CircleShape),
                 )

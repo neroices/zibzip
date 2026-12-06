@@ -131,6 +131,7 @@ internal fun BoxScope.FilePreviewContent(
     visual: KindVisual,
     thumbnail: Bitmap?,
     iconSize: Dp,
+    folderSize: Dp = iconSize,
 ) {
     if (kind == FileKind.Folder) {
         val folderBadge = remember(title, path) {
@@ -140,6 +141,9 @@ internal fun BoxScope.FilePreviewContent(
             visual = visual,
             badgeIcon = folderBadge,
             appIcon = thumbnail,
+            folderSize = folderSize,
+            badgeSize = (folderSize * 0.42f).coerceAtLeast(10.dp),
+            appBadgeSize = (folderSize * 0.50f).coerceAtLeast(12.dp),
         )
     } else if (thumbnail != null) {
         Image(
@@ -265,6 +269,7 @@ fun FileRow(
                     visual = visual,
                     thumbnail = thumbnail,
                     iconSize = iconSize,
+                    folderSize = iconSize * 1.35f,
                 )
             }
         }
@@ -327,9 +332,9 @@ fun FileGridTile(
         ItemSize.Large -> 116.dp
     }
     val iconSize = when (itemSize) {
-        ItemSize.Small -> 24.dp
-        ItemSize.Medium -> 28.dp
-        ItemSize.Large -> 34.dp
+        ItemSize.Small -> 36.dp
+        ItemSize.Medium -> 48.dp
+        ItemSize.Large -> 60.dp
     }
     val titleStyle = when (itemSize) {
         ItemSize.Small -> MaterialTheme.typography.labelMedium
@@ -368,6 +373,7 @@ fun FileGridTile(
                     visual = visual,
                     thumbnail = thumbnail,
                     iconSize = iconSize,
+                    folderSize = iconSize * 1.15f,
                 )
                 if (selected) {
                     Surface(
