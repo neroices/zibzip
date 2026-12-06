@@ -1,6 +1,11 @@
 package dev.neroices.zibzip.ui.settings
 
+import dev.neroices.zibzip.data.AppSettings
+import dev.neroices.zibzip.data.FolderLayout
+import dev.neroices.zibzip.data.ItemSize
 import dev.neroices.zibzip.data.TrashStats
+import dev.neroices.zibzip.domain.SortField
+import dev.neroices.zibzip.domain.SortOption
 import java.io.ByteArrayOutputStream
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
@@ -58,5 +63,18 @@ class SettingsScreenTest {
         val buffer = ByteArrayOutputStream()
         writeUtf8Text({ buffer }, "zibzip diagnostics\nline 2")
         assertEquals("zibzip diagnostics\nline 2", buffer.toString(Charsets.UTF_8.name()))
+    }
+
+    @Test
+    fun `filesSettingsSummary reflects layout, item size, and sort field`() {
+        val defaults = AppSettings()
+        assertEquals("List · Medium · Sort by name", filesSettingsSummary(defaults))
+
+        val custom = defaults.copy(
+            folderLayout = FolderLayout.Grid,
+            itemSize = ItemSize.Large,
+            sort = SortOption(field = SortField.Date),
+        )
+        assertEquals("Grid · Large · Sort by date", filesSettingsSummary(custom))
     }
 }

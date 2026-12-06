@@ -36,21 +36,19 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
-import androidx.compose.material.icons.automirrored.outlined.Sort
 import androidx.compose.material.icons.outlined.BugReport
-import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.ColorLens
+import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.DeleteSweep
 import androidx.compose.material.icons.outlined.Description
-import androidx.compose.material.icons.outlined.DriveFolderUpload
 import androidx.compose.material.icons.outlined.FileDownload
-import androidx.compose.material.icons.outlined.Folder
-import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Language
-import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.outlined.LightMode
+import androidx.compose.material.icons.outlined.SettingsBrightness
 import androidx.compose.material.icons.outlined.Share
-import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material.icons.rounded.ArrowDropDown
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -89,6 +87,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import dev.neroices.zibzip.BuildConfig
 import dev.neroices.zibzip.R
@@ -101,6 +100,8 @@ import dev.neroices.zibzip.data.TrashStats
 import dev.neroices.zibzip.domain.SortField
 import dev.neroices.zibzip.domain.formatSize
 import dev.neroices.zibzip.ui.components.ConfirmDialog
+import dev.neroices.zibzip.ui.components.FloatingDropdownMenu
+import dev.neroices.zibzip.ui.components.FloatingMenuItem
 import dev.neroices.zibzip.ui.files.LocalFloatingBarClearance
 import dev.neroices.zibzip.ui.shareTextFile
 import dev.neroices.zibzip.zibzipApp
@@ -244,10 +245,14 @@ val OpenSourceLibraries = listOf(
 
 enum class SettingsSubpage {
     Main,
+    Files,
     About,
     Libraries,
     Diagnostics,
 }
+
+internal fun filesSettingsSummary(settings: AppSettings): String =
+    "${settings.folderLayout.name} · ${settings.itemSize.name} · Sort by ${settings.sort.field.name.lowercase()}"
 
 internal sealed interface TrashUiState {
     data object Loading : TrashUiState
@@ -312,6 +317,7 @@ fun SettingsScreen(
         subpage = when (subpage) {
             SettingsSubpage.Libraries -> SettingsSubpage.About
             SettingsSubpage.Diagnostics -> SettingsSubpage.About
+            SettingsSubpage.Files -> SettingsSubpage.Main
             SettingsSubpage.About -> SettingsSubpage.Main
             SettingsSubpage.Main -> SettingsSubpage.Main
         }
@@ -338,7 +344,14 @@ fun SettingsScreen(
                 settings = settings,
                 onUpdate = onUpdate,
                 onBack = onBack,
+                onNavigateToFiles = { subpage = SettingsSubpage.Files },
                 onNavigateToAbout = { subpage = SettingsSubpage.About },
+            )
+
+            SettingsSubpage.Files -> FilesSettingsPage(
+                settings = settings,
+                onUpdate = onUpdate,
+                onBack = { subpage = SettingsSubpage.Main },
             )
 
             SettingsSubpage.About -> AboutDeveloperPage(
@@ -363,6 +376,7 @@ private fun MainSettingsPage(
     settings: AppSettings,
     onUpdate: ((AppSettings) -> AppSettings) -> Unit,
     onBack: () -> Unit,
+    onNavigateToFiles: () -> Unit,
     onNavigateToAbout: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -371,13 +385,22 @@ private fun MainSettingsPage(
     SettingsPageContainer {
         SubpageTopBar(title = "Settings", onBack = onBack)
 
-        SectionHeader(icon = Icons.Outlined.Palette, title = "Appearance")
+        SectionHeader(title = "Appearance")
         SettingsCard {
-            SettingsSegmentedSelector(
-                label = "Theme",
+            SettingsDropdownRow(
+                icon = Icons.Outlined.SettingsBrightness,
+                title = "Theme",
+                subtitle = "App color mode",
                 options = ThemeMode.entries,
                 selected = settings.theme,
                 optionLabel = { if (it == ThemeMode.System) "System" else it.name },
+                optionIcon = { mode ->
+                    when (mode) {
+                        ThemeMode.System -> Icons.Outlined.SettingsBrightness
+                        ThemeMode.Light -> Icons.Outlined.LightMode
+                        ThemeMode.Dark -> Icons.Outlined.DarkMode
+                    }
+                },
                 onSelect = { mode -> onUpdate { it.copy(theme = mode) } },
             )
 
@@ -393,71 +416,19 @@ private fun MainSettingsPage(
             }
         }
 
-        SectionHeader(icon = Icons.Outlined.Folder, title = "Files")
+        SectionHeader(title = "Files")
         SettingsCard {
-            SettingsSegmentedSelector(
-                label = "Layout",
-                options = FolderLayout.entries,
-                selected = settings.folderLayout,
-                optionLabel = { it.name },
-                onSelect = { layout -> onUpdate { it.copy(folderLayout = layout) } },
+            SettingsActionRow(
+                title = "Display & browsing",
+                subtitle = filesSettingsSummary(settings),
+                icon = Icons.Outlined.Tune,
+                trailing = { ChevronTrailingIcon() },
+                onClick = onNavigateToFiles,
             )
+        }
 
-            CardDivider()
-            SettingsSegmentedSelector(
-                label = "Item size",
-                options = ItemSize.entries,
-                selected = settings.itemSize,
-                optionLabel = { it.name },
-                onSelect = { size -> onUpdate { it.copy(itemSize = size) } },
-            )
-
-            CardDivider()
-            SettingsSegmentedSelector(
-                label = "Sort by",
-                options = SortField.entries,
-                selected = settings.sort.field,
-                optionLabel = { it.name },
-                onSelect = { field -> onUpdate { it.copy(sort = it.sort.copy(field = field)) } },
-            )
-
-            CardDivider()
-            SettingsSwitchRow(
-                icon = Icons.AutoMirrored.Outlined.Sort,
-                title = "Ascending order",
-                subtitle = null,
-                checked = settings.sort.ascending,
-                onCheckedChange = { onUpdate { s -> s.copy(sort = s.sort.copy(ascending = it)) } },
-            )
-
-            CardDivider()
-            SettingsSwitchRow(
-                icon = Icons.Outlined.Folder,
-                title = "Folders first",
-                subtitle = null,
-                checked = settings.sort.foldersFirst,
-                onCheckedChange = { onUpdate { s -> s.copy(sort = s.sort.copy(foldersFirst = it)) } },
-            )
-
-            CardDivider()
-            SettingsSwitchRow(
-                icon = Icons.Outlined.Visibility,
-                title = "Show hidden files",
-                subtitle = "Files and folders starting with a dot",
-                checked = settings.showHidden,
-                onCheckedChange = { onUpdate { s -> s.copy(showHidden = it) } },
-            )
-
-            CardDivider()
-            SettingsSwitchRow(
-                icon = Icons.Outlined.DriveFolderUpload,
-                title = "Show \"..\" folder",
-                subtitle = "Navigate up to parent directory",
-                checked = settings.showParentFolder,
-                onCheckedChange = { onUpdate { s -> s.copy(showParentFolder = it) } },
-            )
-
-            CardDivider()
+        SectionHeader(title = "Storage")
+        SettingsCard {
             SettingsSwitchRow(
                 icon = Icons.Outlined.Delete,
                 title = "Trash",
@@ -522,7 +493,7 @@ private fun MainSettingsPage(
             }
         }
 
-        SectionHeader(icon = Icons.Outlined.Info, title = "About")
+        SectionHeader(title = "About")
         SettingsCard {
             SettingsActionRow(
                 title = "zibzip",
@@ -537,15 +508,86 @@ private fun MainSettingsPage(
                             .clip(RoundedCornerShape(8.dp)),
                     )
                 },
-                trailing = {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
-                        contentDescription = null,
-                        tint = cs.onSurfaceVariant,
-                        modifier = Modifier.size(20.dp),
-                    )
-                },
+                trailing = { ChevronTrailingIcon() },
                 onClick = onNavigateToAbout,
+            )
+        }
+    }
+}
+
+@Composable
+private fun FilesSettingsPage(
+    settings: AppSettings,
+    onUpdate: ((AppSettings) -> AppSettings) -> Unit,
+    onBack: () -> Unit,
+) {
+    SettingsPageContainer {
+        SubpageTopBar(title = "Files & display", onBack = onBack)
+
+        SectionHeader(title = "View")
+        SettingsCard {
+            SettingsSegmentedSelector(
+                label = "Layout",
+                options = FolderLayout.entries,
+                selected = settings.folderLayout,
+                optionLabel = { it.name },
+                onSelect = { layout -> onUpdate { it.copy(folderLayout = layout) } },
+            )
+
+            CardDivider()
+            SettingsDropdownRow(
+                title = "Item size",
+                subtitle = "Row and grid tile density",
+                options = ItemSize.entries,
+                selected = settings.itemSize,
+                optionLabel = { it.name },
+                onSelect = { size -> onUpdate { it.copy(itemSize = size) } },
+            )
+        }
+
+        SectionHeader(title = "Default sort")
+        SettingsCard {
+            SettingsDropdownRow(
+                title = "Sort by",
+                options = SortField.entries,
+                selected = settings.sort.field,
+                optionLabel = { it.name },
+                onSelect = { field -> onUpdate { it.copy(sort = it.sort.copy(field = field)) } },
+            )
+
+            CardDivider()
+            SettingsDropdownRow(
+                title = "Sort order",
+                options = listOf(true, false),
+                selected = settings.sort.ascending,
+                optionLabel = { if (it) "Ascending" else "Descending" },
+                onSelect = { asc -> onUpdate { s -> s.copy(sort = s.sort.copy(ascending = asc)) } },
+            )
+
+            CardDivider()
+            SettingsSwitchRow(
+                title = "Folders first",
+                subtitle = null,
+                checked = settings.sort.foldersFirst,
+                onCheckedChange = { onUpdate { s -> s.copy(sort = s.sort.copy(foldersFirst = it)) } },
+            )
+        }
+
+        SectionHeader(title = "Browsing")
+        SettingsCard {
+            SettingsSwitchRow(
+                title = "Show hidden files",
+                subtitle = "Files and folders starting with a dot",
+                checked = settings.showHidden,
+                onCheckedChange = { onUpdate { s -> s.copy(showHidden = it) } },
+            )
+
+            CardDivider()
+            SettingsSwitchRow(
+                title = "Show \"..\" folder",
+                subtitle = "Navigate up to parent directory",
+                checked = settings.showParentFolder,
+                onCheckedChange = { onUpdate { s -> s.copy(showParentFolder = it) } },
             )
         }
     }
@@ -617,7 +659,7 @@ private fun AboutDeveloperPage(
             }
         }
 
-        SectionHeader(icon = Icons.Outlined.Code, title = "Developer")
+        SectionHeader(title = "Developer")
         SettingsCard {
             Row(
                 modifier = Modifier
@@ -693,7 +735,7 @@ private fun AboutDeveloperPage(
             )
         }
 
-        SectionHeader(icon = Icons.Outlined.Info, title = "Resources")
+        SectionHeader(title = "Resources")
         SettingsCard {
             SettingsActionRow(
                 title = "Open source libraries",
@@ -765,7 +807,7 @@ private fun DiagnosticsPage(
     SettingsPageContainer {
         SubpageTopBar(title = "Diagnostics", onBack = onBack)
 
-        SectionHeader(icon = Icons.Outlined.BugReport, title = "Logs")
+        SectionHeader(title = "Logs")
         SettingsCard {
             SettingsActionRow(
                 title = "Save log to file",
@@ -803,7 +845,7 @@ private fun DiagnosticsPage(
             )
         }
 
-        SectionHeader(icon = Icons.Outlined.Info, title = "Support")
+        SectionHeader(title = "Support")
         SettingsCard {
             SettingsActionRow(
                 title = "Report an issue on GitHub",
@@ -991,6 +1033,16 @@ private fun <T> SettingsSegmentedSelector(
 }
 
 @Composable
+private fun ChevronTrailingIcon() {
+    Icon(
+        imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+        contentDescription = null,
+        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.size(20.dp),
+    )
+}
+
+@Composable
 private fun ExternalLinkTrailingIcon() {
     Icon(
         imageVector = Icons.AutoMirrored.Outlined.OpenInNew,
@@ -1001,26 +1053,81 @@ private fun ExternalLinkTrailingIcon() {
 }
 
 @Composable
-private fun SectionHeader(icon: ImageVector, title: String) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+private fun <T> SettingsDropdownRow(
+    title: String,
+    options: List<T>,
+    selected: T,
+    optionLabel: (T) -> String,
+    onSelect: (T) -> Unit,
+    icon: ImageVector? = null,
+    subtitle: String? = null,
+    optionIcon: ((T) -> ImageVector)? = null,
+) {
+    val cs = MaterialTheme.colorScheme
+    var expanded by remember { mutableStateOf(false) }
+
+    SettingsActionRow(
+        icon = icon,
+        title = title,
+        subtitle = subtitle,
+        onClick = { expanded = true },
+        trailing = {
+            Box {
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = cs.surfaceContainerHigh,
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                        modifier = Modifier.padding(start = 10.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+                    ) {
+                        Text(
+                            text = optionLabel(selected),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = cs.primary,
+                            maxLines = 1,
+                        )
+                        Icon(
+                            imageVector = Icons.Rounded.ArrowDropDown,
+                            contentDescription = null,
+                            tint = cs.primary,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                }
+                FloatingDropdownMenu(
+                    expanded = expanded,
+                    onDismissRequest = { expanded = false },
+                    offset = DpOffset(x = 0.dp, y = 4.dp),
+                ) {
+                    options.forEach { option ->
+                        FloatingMenuItem(
+                            text = optionLabel(option),
+                            icon = optionIcon?.invoke(option),
+                            checked = option == selected,
+                            onClick = {
+                                expanded = false
+                                onSelect(option)
+                            },
+                        )
+                    }
+                }
+            }
+        },
+    )
+}
+
+@Composable
+private fun SectionHeader(title: String) {
+    Text(
+        text = title,
+        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+        color = MaterialTheme.colorScheme.primary,
         modifier = Modifier
             .padding(start = 4.dp, top = 4.dp)
             .semantics { heading() },
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(16.dp),
-        )
-        Text(
-            text = title,
-            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-            color = MaterialTheme.colorScheme.primary,
-        )
-    }
+    )
 }
 
 @Composable
@@ -1081,10 +1188,14 @@ private fun SettingsActionRow(
                 modifier = Modifier.size(24.dp),
             )
         }
+        val hasLeading = leading != null || icon != null
         Column(
             modifier = Modifier
                 .weight(1f)
-                .padding(horizontal = 16.dp),
+                .padding(
+                    start = if (hasLeading) 16.dp else 0.dp,
+                    end = if (trailing != null) 16.dp else 0.dp,
+                ),
         ) {
             Text(
                 text = title,
@@ -1107,11 +1218,11 @@ private fun SettingsActionRow(
 
 @Composable
 private fun SettingsSwitchRow(
-    icon: ImageVector,
     title: String,
     subtitle: String?,
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
+    icon: ImageVector? = null,
 ) {
     val cs = MaterialTheme.colorScheme
     Row(
@@ -1125,16 +1236,18 @@ private fun SettingsSwitchRow(
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = cs.onSurfaceVariant,
-            modifier = Modifier.size(24.dp),
-        )
+        if (icon != null) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = cs.onSurfaceVariant,
+                modifier = Modifier.size(24.dp),
+            )
+        }
         Column(
             modifier = Modifier
                 .weight(1f)
-                .padding(horizontal = 16.dp),
+                .padding(start = if (icon != null) 16.dp else 0.dp, end = 16.dp),
         ) {
             Text(
                 text = title,
