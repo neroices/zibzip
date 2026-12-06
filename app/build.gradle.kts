@@ -22,7 +22,7 @@ plugins {
     alias(libs.plugins.detekt)
 }
 
-val baseVersion = "0.1.5"
+val baseVersion = "0.2.0-alpha"
 val pinnedNdkVersion = "30.0.16248370"
 val releaseAbis = listOf("arm64-v8a", "armeabi-v7a", "x86_64")
 
