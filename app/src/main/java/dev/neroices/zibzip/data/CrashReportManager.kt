@@ -44,7 +44,11 @@ object CrashReportManager {
     fun clearPendingCrashReport(context: Context) = clearPendingCrashReport(context.filesDir)
 
     fun clearPendingCrashReport(filesDir: File) {
-        runCatching { File(filesDir, CRASH_FILE_NAME).delete() }
+        try {
+            File(filesDir, CRASH_FILE_NAME).delete()
+        } catch (_: SecurityException) {
+            // Best-effort cleanup
+        }
     }
 
     fun buildDiagnostics(): String {

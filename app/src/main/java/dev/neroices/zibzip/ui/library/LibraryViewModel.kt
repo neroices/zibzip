@@ -207,7 +207,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
             MediaStore.Files.FileColumns.SIZE,
             MediaStore.Files.FileColumns.DATE_MODIFIED,
         )
-        runCatching {
+        try {
             app.contentResolver.query(
                 uri,
                 projection,
@@ -247,6 +247,10 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                     if (needRecent) recents.add(item)
                 }
             }
+        } catch (_: SecurityException) {
+            // Storage permission may be revoked mid-query
+        } catch (_: IllegalStateException) {
+            // ContentResolver query may fail on unmounted media volumes
         }
         return MediaStoreResult(categoryItems, recents)
     }
@@ -417,8 +421,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         dismissDialog()
         app.settings.update { it.copy(keepScreenOn = keepScreenOn) }
         val file = File(archive.path)
-        val parent = file.parentFile ?: app.storage.primaryRoot
-        val dest = extractDestination(file, parent, target)
+        val dest = File(destPath)
         if (startOp("Extracting ${file.name}", keepScreenOn = keepScreenOn) { p ->
                 val count = app.archives.extract(
                     archive = file,

@@ -140,7 +140,7 @@ fun ZibZipRoot() {
     val settings by app.settings.settings.collectAsStateWithLifecycle()
     val isAudioActive by remember(app.audioPlayer) {
         app.audioPlayer.state.map { it != null }.distinctUntilChanged()
-    }.collectAsStateWithLifecycle(initialValue = app.audioPlayer.state.value != null)
+    }.collectAsStateWithLifecycle(initialValue = false)
 
     var miniPlayerDock by rememberSaveable { mutableStateOf(MiniPlayerDock.Expanded) }
     LaunchedEffect(isAudioActive) {
@@ -660,7 +660,11 @@ private fun PendingCrashReportDialog(
             val clipboard = context.getSystemService(ClipboardManager::class.java)
             clipboard?.setPrimaryClip(ClipData.newPlainText("ZibZip Crash Report", report))
             app.toast("Crash report copied to clipboard")
-            runCatching { uriHandler.openUri("https://github.com/neroices/zibzip/issues/new") }
+            try {
+                uriHandler.openUri("https://github.com/neroices/zibzip/issues/new")
+            } catch (_: Exception) {
+                // No browser available to handle the URL
+            }
             onClear()
         },
     )

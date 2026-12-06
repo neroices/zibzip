@@ -179,10 +179,18 @@ class ShizukuFileBridge(private val context: Context) {
             Shizuku.bindUserService(serviceArgs, connection)
             return withTimeout(BIND_TIMEOUT_MS) { deferred.await() }
         } catch (e: CancellationException) {
-            runCatching { Shizuku.unbindUserService(serviceArgs, connection, true) }
+            try {
+                Shizuku.unbindUserService(serviceArgs, connection, true)
+            } catch (_: RuntimeException) {
+                // Best-effort unbind on cancellation
+            }
             throw e
         } catch (t: Throwable) {
-            runCatching { Shizuku.unbindUserService(serviceArgs, connection, true) }
+            try {
+                Shizuku.unbindUserService(serviceArgs, connection, true)
+            } catch (_: RuntimeException) {
+                // Best-effort unbind on failure
+            }
             if (!isReady()) throw ensureReadyException(path)
             throw ZibZipException.Io("Failed to start Shizuku file service: ${t.message}", t)
         }

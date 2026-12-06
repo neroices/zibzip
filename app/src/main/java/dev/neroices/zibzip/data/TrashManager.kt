@@ -9,6 +9,7 @@ import kotlinx.serialization.Transient
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.io.File
+import java.io.IOException
 import java.util.UUID
 
 @Serializable
@@ -123,7 +124,11 @@ class TrashManager(
             // Ensure .nomedia exists so gallery/media scanner won't index deleted items
             val nomedia = File(trashDir, NOMEDIA_FILE_NAME)
             if (!nomedia.exists()) {
-                runCatching { nomedia.createNewFile() }
+                try {
+                    nomedia.createNewFile()
+                } catch (_: IOException) {
+                    // Best-effort .nomedia marker creation
+                }
             }
 
             val id = "${System.currentTimeMillis()}_${UUID.randomUUID().toString().take(8)}"
@@ -203,8 +208,12 @@ class TrashManager(
                         tempInfo.delete()
                     }
                     moved++
-                } catch (_: Throwable) {
-                    runCatching { infoFile.writeText(serializeMetadata(metadata)) }
+                } catch (_: IOException) {
+                    try {
+                        infoFile.writeText(serializeMetadata(metadata))
+                    } catch (_: IOException) {
+                        // Metadata write failure does not prevent keeping the trashed item
+                    }
                     moved++
                 }
             }
@@ -291,9 +300,11 @@ class TrashManager(
                         this.trashFile = f
                         this.infoFile = infoFile
                     }
-                    runCatching {
+                    try {
                         if (!infoDir.exists()) infoDir.mkdirs()
                         infoFile.writeText(serializeMetadata(item))
+                    } catch (_: IOException) {
+                        // Self-healing metadata cache is optional
                     }
                     seenFileIds.add(id)
                     list.add(item)
@@ -389,7 +400,11 @@ class TrashManager(
             }
             val nomedia = File(td, NOMEDIA_FILE_NAME)
             if (!nomedia.exists()) {
-                runCatching { nomedia.createNewFile() }
+                try {
+                    nomedia.createNewFile()
+                } catch (_: IOException) {
+                    // Best-effort .nomedia marker creation
+                }
             }
         }
         count

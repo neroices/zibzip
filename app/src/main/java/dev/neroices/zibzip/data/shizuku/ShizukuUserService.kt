@@ -63,7 +63,11 @@ class ShizukuUserService @Suppress("unused") constructor() : IPrivilegedFileServ
                     }
                 }
             } catch (_: IOException) {
-                runCatching { writeSide.close() }
+                try {
+                    writeSide.close()
+                } catch (_: IOException) {
+                    // Best-effort cleanup
+                }
             }
         }.apply {
             isDaemon = true
