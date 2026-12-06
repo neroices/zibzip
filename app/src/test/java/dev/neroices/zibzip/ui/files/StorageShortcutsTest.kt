@@ -1,5 +1,7 @@
 package dev.neroices.zibzip.ui.files
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Folder
 import dev.neroices.zibzip.data.AppSettings
 import dev.neroices.zibzip.data.isShortcutPinned
 import dev.neroices.zibzip.data.withToggledPinnedShortcut
@@ -55,5 +57,32 @@ class StorageShortcutsTest {
             shortcuts.map { it.title },
         )
         assertEquals(listOf(true, true, false), shortcuts.map { it.pinned })
+    }
+
+    @Test
+    fun `buildQuickShortcuts uses minimal default template and Folder icon for pinned items`() {
+        val existing = setOf(
+            "/storage/emulated/0/Android/media/com.whatsapp",
+            "/storage/emulated/0/Download",
+            "/storage/emulated/0/DCIM",
+            "/storage/emulated/0/Documents",
+            "/storage/emulated/0/Pictures",
+            "/storage/emulated/0/Music",
+            "/storage/emulated/0/Movies",
+        )
+        val shortcuts = buildQuickShortcuts(
+            primaryRootPath = "/storage/emulated/0",
+            pinnedPaths = listOf("/storage/emulated/0/Android/media/com.whatsapp"),
+            existingOnly = true,
+            isDir = { it in existing },
+        )
+        assertEquals(
+            listOf("com.whatsapp", "Download", "Camera", "Documents"),
+            shortcuts.map { it.title },
+        )
+        assertEquals(
+            Icons.Rounded.Folder,
+            shortcuts.first().icon,
+        )
     }
 }

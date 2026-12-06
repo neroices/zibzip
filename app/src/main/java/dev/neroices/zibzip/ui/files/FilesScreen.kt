@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -36,7 +37,6 @@ import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.GridView
 import dev.neroices.zibzip.ui.components.MascotExpression
 import androidx.compose.material.icons.rounded.PhoneAndroid
-import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material.icons.rounded.SearchOff
 import androidx.compose.material.icons.rounded.SdCard
 import androidx.compose.material.icons.rounded.SelectAll
@@ -499,9 +499,17 @@ private fun StorageMenuChip(
     onOpenTrash: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val context = LocalContext.current
+    val primary = remember { context.zibzipApp.storage.primaryRoot.path }
     val cs = MaterialTheme.colorScheme
     val activeVolumePath = remember(currentPath, volumes) {
         resolveActiveVolumePath(currentPath, volumes)
+    }
+    val shortcuts = remember(primary, pinnedShortcuts) {
+        buildQuickShortcuts(primaryRootPath = primary, pinnedPaths = pinnedShortcuts)
+    }
+    val (pinnedMenuShortcuts, defaultMenuShortcuts) = remember(shortcuts) {
+        shortcuts.partition { it.pinned }
     }
 
     Box(modifier = modifier) {
@@ -543,15 +551,17 @@ private fun StorageMenuChip(
                 expanded = expanded,
                 onDismissRequest = onDismiss,
                 offset = DpOffset(x = 0.dp, y = 6.dp),
+                modifier = Modifier.widthIn(min = 248.dp, max = 320.dp),
             ) {
                 volumes.forEach { volume ->
-                    val label = if (volume.totalBytes > 0L) {
-                        "${volume.label} (${formatSize(volume.freeBytes)} free)"
+                    val subtitle = if (volume.totalBytes > 0L) {
+                        "${formatSize(volume.freeBytes)} free of ${formatSize(volume.totalBytes)}"
                     } else {
-                        volume.label
+                        null
                     }
                     FloatingMenuItem(
-                        text = label,
+                        text = volume.label,
+                        subtitle = subtitle,
                         icon = if (volume.isRemovable) Icons.Rounded.SdCard else Icons.Rounded.PhoneAndroid,
                         checked = volume.path == activeVolumePath,
                         tabularNumbers = true,
@@ -563,10 +573,7 @@ private fun StorageMenuChip(
                 }
                 if (useTrash) {
                     if (volumes.isNotEmpty()) {
-                        HorizontalDivider(
-                            color = cs.outlineVariant.copy(alpha = 0.25f),
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
-                        )
+                        StorageMenuDivider()
                     }
                     FloatingMenuItem(
                         text = "Trash",
@@ -577,26 +584,37 @@ private fun StorageMenuChip(
                         },
                     )
                 }
-                if (pinnedShortcuts.isNotEmpty()) {
-                    HorizontalDivider(
-                        color = cs.outlineVariant.copy(alpha = 0.25f),
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
-                    )
-                    pinnedShortcuts.forEach { shortcutPath ->
-                        val name = File(shortcutPath).name.ifEmpty { shortcutPath }
-                        FloatingMenuItem(
-                            text = name,
-                            icon = Icons.Rounded.PushPin,
-                            onClick = {
-                                onDismiss()
-                                onOpenPath(shortcutPath)
-                            },
-                        )
+                val shortcutGroups = listOf(pinnedMenuShortcuts, defaultMenuShortcuts)
+                    .filter { it.isNotEmpty() }
+                if (shortcutGroups.isNotEmpty()) {
+                    StorageMenuDivider()
+                    shortcutGroups.forEachIndexed { index, group ->
+                        if (index > 0) StorageMenuDivider()
+                        group.forEach { shortcut ->
+                            FloatingMenuItem(
+                                text = shortcut.title,
+                                leadingContent = {
+                                    QuickAccessFolderIcon(shortcut = shortcut, size = 22.dp)
+                                },
+                                onClick = {
+                                    onDismiss()
+                                    onOpenPath(shortcut.path)
+                                },
+                            )
+                        }
                     }
                 }
             }
         }
     }
+}
+
+@Composable
+private fun StorageMenuDivider() {
+    HorizontalDivider(
+        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f),
+        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+    )
 }
 
 @Composable

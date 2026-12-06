@@ -341,6 +341,8 @@ fun FloatingDropdownMenu(
 fun FloatingMenuItem(
     text: String,
     icon: ImageVector? = null,
+    subtitle: String? = null,
+    leadingContent: (@Composable () -> Unit)? = null,
     tint: Color = MaterialTheme.colorScheme.primary,
     textColor: Color = MaterialTheme.colorScheme.onSurface,
     checked: Boolean = false,
@@ -353,23 +355,46 @@ fun FloatingMenuItem(
     }
     DropdownMenuItem(
         text = {
-            Text(
-                text = text,
-                style = baseStyle,
-                color = textColor,
-            )
-        },
-        leadingIcon = if (icon != null) {
-            {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = tint,
-                    modifier = Modifier.size(20.dp),
+            if (subtitle == null) {
+                Text(
+                    text = text,
+                    style = baseStyle,
+                    color = textColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
+            } else {
+                Column {
+                    Text(
+                        text = text,
+                        style = baseStyle,
+                        color = textColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                        color = cs.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
-        } else {
-            null
+        },
+        leadingIcon = when {
+            leadingContent != null -> leadingContent
+            icon != null -> {
+                {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = tint,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
+            else -> null
         },
         trailingIcon = if (checked) {
             {

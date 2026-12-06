@@ -1,16 +1,19 @@
 package dev.neroices.zibzip.ui.files
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -20,43 +23,47 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Download
-import androidx.compose.material.icons.rounded.Image
-import androidx.compose.material.icons.rounded.LibraryMusic
-import androidx.compose.material.icons.rounded.Movie
+import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.PhotoCamera
-import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material.icons.rounded.SdCard
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.neroices.zibzip.data.TrashStats
 import dev.neroices.zibzip.data.normalizeShortcutPath
+import dev.neroices.zibzip.domain.FileKind
 import dev.neroices.zibzip.domain.StorageVolumeInfo
 import dev.neroices.zibzip.domain.formatSize
+import dev.neroices.zibzip.ui.components.FolderTileIcon
+import dev.neroices.zibzip.ui.components.kindVisual
 import dev.neroices.zibzip.ui.components.mouseDragScroll
+import dev.neroices.zibzip.ui.components.rememberThumbnail
+import dev.neroices.zibzip.ui.components.specialFolderBadgeIcon
 import dev.neroices.zibzip.zibzipApp
 import java.io.File
 
@@ -69,10 +76,7 @@ private data class DefaultFolderSpec(
 private val DefaultShortcutSpecs = listOf(
     DefaultFolderSpec("Download", "Download", Icons.Rounded.Download),
     DefaultFolderSpec("Camera", "DCIM", Icons.Rounded.PhotoCamera),
-    DefaultFolderSpec("Pictures", "Pictures", Icons.Rounded.Image),
     DefaultFolderSpec("Documents", "Documents", Icons.Rounded.Description),
-    DefaultFolderSpec("Music", "Music", Icons.Rounded.LibraryMusic),
-    DefaultFolderSpec("Movies", "Movies", Icons.Rounded.Movie),
 )
 
 internal data class QuickAccessShortcut(
@@ -111,7 +115,7 @@ internal fun buildQuickShortcuts(
         if (path.isEmpty() || !seen.add(path)) continue
         if (existingOnly && !isDir(path)) continue
         val title = File(path).name.ifEmpty { path }
-        result.add(QuickAccessShortcut(title = title, path = path, icon = Icons.Rounded.PushPin, pinned = true))
+        result.add(QuickAccessShortcut(title = title, path = path, icon = Icons.Rounded.Folder, pinned = true))
     }
 
     for (spec in DefaultShortcutSpecs) {
@@ -273,6 +277,11 @@ internal fun QuickAccessSection(
     modifier: Modifier = Modifier,
 ) {
     val cs = MaterialTheme.colorScheme
+    var editing by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(hasPinned) {
+        if (!hasPinned) editing = false
+    }
+
     Column(
         modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -290,11 +299,17 @@ internal fun QuickAccessSection(
                 color = cs.primary,
             )
             if (hasPinned && onUnpinShortcut != null) {
-                Text(
-                    text = "Hold pinned to remove",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = cs.onSurfaceVariant,
-                )
+                TextButton(
+                    onClick = { editing = !editing },
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
+                    modifier = Modifier.heightIn(min = 44.dp),
+                ) {
+                    Text(
+                        text = if (editing) "Done" else "Edit",
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                        color = cs.primary,
+                    )
+                }
             }
         }
         FlowRow(
@@ -307,7 +322,7 @@ internal fun QuickAccessSection(
                     shortcut = shortcut,
                     containerColor = chipContainerColor,
                     onClick = { onOpen(shortcut.path) },
-                    onLongClick = if (shortcut.pinned && onUnpinShortcut != null) {
+                    onRemove = if (editing && shortcut.pinned && onUnpinShortcut != null) {
                         { onUnpinShortcut(shortcut.path) }
                     } else {
                         null
@@ -416,15 +431,46 @@ internal fun StorageVolumeCard(
 }
 
 @Composable
+internal fun QuickAccessFolderIcon(
+    shortcut: QuickAccessShortcut,
+    size: Dp = 22.dp,
+    modifier: Modifier = Modifier,
+) {
+    val visual = kindVisual(FileKind.Folder)
+    val appIcon by rememberThumbnail(shortcut.path, FileKind.Folder, 0L)
+    val badge = remember(shortcut.title, shortcut.path) {
+        specialFolderBadgeIcon(shortcut.title, shortcut.path)
+    }
+    Box(modifier = modifier.size(size), contentAlignment = Alignment.Center) {
+        if (shortcut.pinned || appIcon != null) {
+            FolderTileIcon(
+                visual = visual,
+                badgeIcon = badge,
+                appIcon = appIcon,
+                folderSize = size,
+                badgeSize = (size * 0.44f).coerceAtLeast(9.dp),
+                appBadgeSize = (size * 0.52f).coerceAtLeast(11.dp),
+            )
+        } else {
+            Icon(
+                imageVector = shortcut.icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(size * 0.85f),
+            )
+        }
+    }
+}
+
+@Composable
 internal fun ShortcutChipPill(
     shortcut: QuickAccessShortcut,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    onLongClick: (() -> Unit)? = null,
+    onRemove: (() -> Unit)? = null,
     containerColor: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
 ) {
     val cs = MaterialTheme.colorScheme
-    val haptics = LocalHapticFeedback.current
     val borderColor = if (shortcut.pinned) {
         cs.primary.copy(alpha = 0.45f)
     } else {
@@ -439,29 +485,19 @@ internal fun ShortcutChipPill(
         modifier = modifier
             .defaultMinSize(minHeight = 44.dp)
             .clip(shape)
-            .combinedClickable(
-                onClick = onClick,
-                onLongClick = if (onLongClick != null) {
-                    {
-                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                        onLongClick()
-                    }
-                } else {
-                    null
-                },
-            ),
+            .clickable(onClick = onClick),
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            modifier = Modifier.padding(
+                start = 12.dp,
+                end = if (onRemove != null) 6.dp else 12.dp,
+                top = 8.dp,
+                bottom = 8.dp,
+            ),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Icon(
-                imageVector = shortcut.icon,
-                contentDescription = null,
-                tint = cs.primary,
-                modifier = Modifier.size(18.dp),
-            )
+            QuickAccessFolderIcon(shortcut = shortcut, size = 22.dp)
             Text(
                 text = shortcut.title,
                 style = MaterialTheme.typography.labelLarge,
@@ -469,6 +505,22 @@ internal fun ShortcutChipPill(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+            if (onRemove != null) {
+                Box(
+                    modifier = Modifier
+                        .size(28.dp)
+                        .clip(CircleShape)
+                        .clickable(onClick = onRemove),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Close,
+                        contentDescription = "Remove ${shortcut.title}",
+                        tint = cs.onSurfaceVariant,
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
+            }
         }
     }
 }
