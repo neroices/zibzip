@@ -142,13 +142,8 @@ fun ZibzipRoot() {
     }.collectAsStateWithLifecycle(initialValue = app.audioPlayer.state.value != null)
 
     var miniPlayerDock by rememberSaveable { mutableStateOf(MiniPlayerDock.Expanded) }
-    var lastDockedSide by rememberSaveable { mutableStateOf(MiniPlayerDock.Left) }
     LaunchedEffect(isAudioActive) {
         if (!isAudioActive) miniPlayerDock = MiniPlayerDock.Expanded
-    }
-    val setMiniPlayerDock: (MiniPlayerDock) -> Unit = { next ->
-        if (next != MiniPlayerDock.Expanded) lastDockedSide = next
-        miniPlayerDock = next
     }
 
     val density = LocalDensity.current
@@ -560,10 +555,9 @@ fun ZibzipRoot() {
                     AudioMiniPlayer(
                         controller = app.audioPlayer,
                         dock = miniPlayerDock,
-                        dockSideForTransition = lastDockedSide,
                         navBaseHeight = navBaseHeight,
                         navFabAnchorBottom = navFabAnchorBottom,
-                        onDockChange = setMiniPlayerDock,
+                        onDockChange = { miniPlayerDock = it },
                         onMeasuredHeightPx = { expandedAudioHeightPx = it },
                         modifier = Modifier
                             .align(Alignment.BottomCenter)

@@ -84,6 +84,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.AwaitPointerEventScope
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -117,12 +118,36 @@ enum class MiniPlayerDock {
     Right,
 }
 
+internal fun dockToTrackPosition(dock: MiniPlayerDock): Float = when (dock) {
+    MiniPlayerDock.Left -> 0f
+    MiniPlayerDock.Expanded -> 0.5f
+    MiniPlayerDock.Right -> 1f
+}
+
+internal fun resolveDockTarget(
+    startDock: MiniPlayerDock,
+    currentTrack: Float,
+    velocityRatioPerSec: Float,
+): MiniPlayerDock {
+    val clampedTrack = currentTrack.coerceIn(0f, 1f)
+    val projected = (clampedTrack + velocityRatioPerSec * 0.14f).coerceIn(0f, 1f)
+    val stabilized = when {
+        startDock == MiniPlayerDock.Left && clampedTrack < 0.58f -> projected.coerceAtMost(0.65f)
+        startDock == MiniPlayerDock.Right && clampedTrack > 0.42f -> projected.coerceAtLeast(0.35f)
+        else -> projected
+    }
+    return when {
+        stabilized < 0.25f -> MiniPlayerDock.Left
+        stabilized > 0.75f -> MiniPlayerDock.Right
+        else -> MiniPlayerDock.Expanded
+    }
+}
+
 /** Single morphing overlay smoothly transitioning between the expanded audio card and docked mini pill. */
 @Composable
 fun AudioMiniPlayer(
     controller: AudioPlayerController,
     dock: MiniPlayerDock,
-    dockSideForTransition: MiniPlayerDock,
     navBaseHeight: Dp,
     navFabAnchorBottom: Dp,
     onDockChange: (MiniPlayerDock) -> Unit,
@@ -162,7 +187,6 @@ fun AudioMiniPlayer(
             MorphingAudioPlayerHost(
                 state = playbackState,
                 dock = dock,
-                dockSideForTransition = dockSideForTransition,
                 navBaseHeight = navBaseHeight,
                 navFabAnchorBottom = navFabAnchorBottom,
                 controller = controller,
@@ -178,7 +202,6 @@ fun AudioMiniPlayer(
 private fun MorphingAudioPlayerHost(
     state: AudioPlaybackState,
     dock: MiniPlayerDock,
-    dockSideForTransition: MiniPlayerDock,
     navBaseHeight: Dp,
     navFabAnchorBottom: Dp,
     controller: AudioPlayerController,
@@ -205,64 +228,21 @@ private fun MorphingAudioPlayerHost(
         if (measuredPx > 0) onMeasuredHeightPx(measuredPx)
     }
 
-    val morph = remember { Animatable(if (dock == MiniPlayerDock.Expanded) 0f else 1f) }
-    val initialSide = if (dock == MiniPlayerDock.Right ||
-        (dock == MiniPlayerDock.Expanded && dockSideForTransition == MiniPlayerDock.Right)
-    ) {
-        1f
-    } else {
-        0f
-    }
-    val side = remember { Animatable(initialSide) }
-    val expandDragX = remember { Animatable(0f) }
+    val trackPosition = remember { Animatable(dockToTrackPosition(dock)) }
     val dismissY = remember { Animatable(0f) }
     var activeJob by remember { mutableStateOf<Job?>(null) }
 
     LaunchedEffect(state.sessionId) {
         activeJob?.cancel()
-        expandDragX.snapTo(0f)
         dismissY.snapTo(0f)
     }
 
-    LaunchedEffect(dock, dockSideForTransition) {
+    LaunchedEffect(dock) {
         activeJob?.cancel()
-        val targetMorph = if (dock == MiniPlayerDock.Expanded) 0f else 1f
-        if (dock != MiniPlayerDock.Expanded) {
-            val targetSide = if (dock == MiniPlayerDock.Right) 1f else 0f
-            launch {
-                expandDragX.animateTo(
-                    targetValue = 0f,
-                    animationSpec = spring(
-                        dampingRatio = Spring.DampingRatioNoBouncy,
-                        stiffness = Spring.StiffnessMediumLow,
-                    ),
-                )
-            }
-            launch {
-                side.animateTo(
-                    targetValue = targetSide,
-                    animationSpec = spring(
-                        dampingRatio = Spring.DampingRatioNoBouncy,
-                        stiffness = Spring.StiffnessMediumLow,
-                    ),
-                )
-            }
-        } else {
-            val originSide = if (dockSideForTransition == MiniPlayerDock.Right) 1f else 0f
-            side.snapTo(originSide)
-            launch {
-                expandDragX.animateTo(
-                    targetValue = 0f,
-                    animationSpec = spring(
-                        dampingRatio = Spring.DampingRatioNoBouncy,
-                        stiffness = Spring.StiffnessMediumLow,
-                    ),
-                )
-            }
-        }
-        launch {
-            morph.animateTo(
-                targetValue = targetMorph,
+        val targetTrack = dockToTrackPosition(dock)
+        if (abs(trackPosition.value - targetTrack) > 0.001f) {
+            trackPosition.animateTo(
+                targetValue = targetTrack,
                 animationSpec = spring(
                     dampingRatio = Spring.DampingRatioNoBouncy,
                     stiffness = Spring.StiffnessMediumLow,
@@ -299,9 +279,7 @@ private fun MorphingAudioPlayerHost(
     )
 
     val dismissTargetPx = with(density) { 120.dp.toPx() }
-    val dockThresholdPx = with(density) { 64.dp.toPx() }
     val dismissThresholdPx = with(density) { 54.dp.toPx() }
-    val flipThresholdPx = with(density) { 56.dp.toPx() }
     val coordsRef = remember { arrayOfNulls<LayoutCoordinates>(1) }
 
     BoxWithConstraints(
@@ -312,29 +290,22 @@ private fun MorphingAudioPlayerHost(
         val expandedWidth = (overlayWidth - 8.dp).coerceAtMost(352.dp).coerceAtLeast(FloatingFabSize)
         val expandedX = ((overlayWidth - expandedWidth) / 2f).coerceAtLeast(0.dp)
         val maxMiniX = (overlayWidth - FloatingFabSize).coerceAtLeast(0.dp)
-        val overlayWidthPx = with(density) { overlayWidth.toPx() }
         val maxMiniPx = with(density) { maxMiniX.toPx() }
 
-        val morphVal = morph.value.coerceIn(0f, 1f)
-        val sideVal = side.value.coerceIn(0f, 1f)
+        val t = trackPosition.value.coerceIn(0f, 1f)
+        val morphVal = (abs(t - 0.5f) * 2f).coerceIn(0f, 1f)
+        val sideVal = if (t < 0.5f) 0f else 1f
 
         val currentWidth = lerp(expandedWidth, FloatingFabSize, morphVal)
         val currentHeight = lerp(expandedHeightDp, FloatingFabSize, morphVal)
         val currentCorner = lerp(24.dp, FloatingFabSize / 2f, morphVal)
-        val currentWidthPx = with(density) { currentWidth.toPx() }
-        val baseX = lerp(expandedX, maxMiniX * sideVal, morphVal)
-        val rawTotalX = with(density) { baseX.toPx() + expandDragX.value * (1f - morphVal) }
-        val maxCurrentX = (overlayWidthPx - currentWidthPx).coerceAtLeast(0f)
-        val totalX = rawTotalX.coerceIn(0f, maxCurrentX)
-        val maxExpandDragPx = ((overlayWidthPx - with(density) { expandedWidth.toPx() }) / 2f)
-            .coerceAtLeast(dockThresholdPx * 1.4f)
+        val totalX = with(density) { lerp(expandedX, maxMiniX * sideVal, morphVal).toPx() }
         val expandedBottom = navBaseHeight + 24.dp
         val currentBottom = lerp(expandedBottom, navFabAnchorBottom, morphVal)
 
         val linearControlsAlpha = (1f - morphVal * 1.65f).coerceIn(0f, 1f)
         val controlsAlpha = linearControlsAlpha * linearControlsAlpha
-        // Draw the progress ring only after the morphing container has settled into a circle.
-        val ringAlpha = ((morphVal - 0.985f) / 0.015f).coerceIn(0f, 1f)
+        val ringAlpha = ((morphVal - 0.92f) / 0.08f).coerceIn(0f, 1f)
         val pausedOverlayAlpha = if (!state.isPlaying) ((morphVal - 0.94f) / 0.06f).coerceIn(0f, 1f) else 0f
 
         FloatingBlurSurface(
@@ -352,23 +323,18 @@ private fun MorphingAudioPlayerHost(
                     }
                     alpha = vertAlpha
                 }
-                .pointerInput(state.sessionId, dock, maxMiniPx, maxExpandDragPx) {
+                .pointerInput(state.sessionId, dock, maxMiniPx) {
                     val touchSlop = viewConfiguration.touchSlop
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
                         val context = PlayerGestureContext(
                             scope = scope,
                             touchSlop = touchSlop,
-                            isExpanded = dock == MiniPlayerDock.Expanded,
                             dock = dock,
                             maxMiniPx = maxMiniPx,
-                            maxExpandDragPx = maxExpandDragPx,
-                            dockThresholdPx = dockThresholdPx,
-                            flipThresholdPx = flipThresholdPx,
                             dismissThresholdPx = dismissThresholdPx,
                             dismissTargetPx = dismissTargetPx,
-                            expandDragX = expandDragX,
-                            side = side,
+                            trackPosition = trackPosition,
                             dismissY = dismissY,
                             sessionId = state.sessionId,
                             controller = controller,
@@ -454,16 +420,11 @@ private fun MorphingAudioPlayerHost(
 private class PlayerGestureContext(
     val scope: CoroutineScope,
     val touchSlop: Float,
-    val isExpanded: Boolean,
     val dock: MiniPlayerDock,
     val maxMiniPx: Float,
-    val maxExpandDragPx: Float,
-    val dockThresholdPx: Float,
-    val flipThresholdPx: Float,
     val dismissThresholdPx: Float,
     val dismissTargetPx: Float,
-    val expandDragX: Animatable<Float, AnimationVector1D>,
-    val side: Animatable<Float, AnimationVector1D>,
+    val trackPosition: Animatable<Float, AnimationVector1D>,
     val dismissY: Animatable<Float, AnimationVector1D>,
     val sessionId: Long,
     val controller: AudioPlayerController,
@@ -478,13 +439,14 @@ private suspend fun AwaitPointerEventScope.handlePlayerPointerGesture(
     ctx: PlayerGestureContext,
 ) {
     val startWindow = ctx.readCoords()?.takeIf { it.isAttached }?.localToWindow(down.position) ?: down.position
-    val startExpandDragX = ctx.expandDragX.value
-    val startMiniPx = ctx.side.value * ctx.maxMiniPx
+    val startTrack = ctx.trackPosition.value.coerceIn(0f, 1f)
     val startDismissY = ctx.dismissY.value
+    val velocityTracker = VelocityTracker().apply {
+        addPosition(down.uptimeMillis, startWindow)
+    }
 
     var axis = 0
-    var dragPosX = startExpandDragX
-    var miniPosPx = startMiniPx
+    var currentTrack = startTrack
     var dragDownY = startDismissY
     var finished = false
     ctx.onCancelJob()
@@ -501,8 +463,8 @@ private suspend fun AwaitPointerEventScope.handlePlayerPointerGesture(
                 finished = true
                 finishPlayerGesture(
                     axis = axis,
-                    dragPosX = dragPosX,
-                    miniPosPx = miniPosPx,
+                    currentTrack = currentTrack,
+                    velocityX = velocityTracker.calculateVelocity().x,
                     dragDownY = dragDownY,
                     ctx = ctx,
                 )
@@ -524,9 +486,14 @@ private suspend fun AwaitPointerEventScope.handlePlayerPointerGesture(
 
             if (axis == 1) {
                 change.consume()
-                dragPosX = (startExpandDragX + totalDx).coerceIn(-ctx.maxExpandDragPx, ctx.maxExpandDragPx)
-                miniPosPx = (startMiniPx + totalDx).coerceIn(0f, ctx.maxMiniPx)
-                applyHorizontalDrag(dragPosX, miniPosPx, ctx)
+                velocityTracker.addPosition(change.uptimeMillis, curWindow)
+                currentTrack = if (ctx.maxMiniPx > 0f) {
+                    (startTrack + totalDx / ctx.maxMiniPx).coerceIn(0f, 1f)
+                } else {
+                    startTrack
+                }
+                val snapTarget = currentTrack
+                ctx.scope.launch { ctx.trackPosition.snapTo(snapTarget) }
             } else if (axis == 2) {
                 change.consume()
                 dragDownY = (startDismissY + totalDy).coerceAtLeast(0f)
@@ -538,8 +505,8 @@ private suspend fun AwaitPointerEventScope.handlePlayerPointerGesture(
         if (!finished && axis != 0 && axis != -1) {
             finishPlayerGesture(
                 axis = axis,
-                dragPosX = dragPosX,
-                miniPosPx = miniPosPx,
+                currentTrack = currentTrack,
+                velocityX = velocityTracker.calculateVelocity().x,
                 dragDownY = dragDownY,
                 ctx = ctx,
             )
@@ -547,63 +514,36 @@ private suspend fun AwaitPointerEventScope.handlePlayerPointerGesture(
     }
 }
 
-private fun applyHorizontalDrag(dragPosX: Float, miniPosPx: Float, ctx: PlayerGestureContext) {
-    ctx.scope.launch {
-        if (ctx.isExpanded) {
-            ctx.expandDragX.snapTo(dragPosX)
-        } else if (ctx.maxMiniPx > 0f) {
-            ctx.side.snapTo((miniPosPx / ctx.maxMiniPx).coerceIn(0f, 1f))
-        }
-    }
-}
-
 private fun finishPlayerGesture(
     axis: Int,
-    dragPosX: Float,
-    miniPosPx: Float,
+    currentTrack: Float,
+    velocityX: Float,
     dragDownY: Float,
     ctx: PlayerGestureContext,
 ) {
     when (axis) {
         1 -> {
-            if (ctx.isExpanded) {
-                when {
-                    dragPosX < -ctx.dockThresholdPx -> ctx.onDockChange(MiniPlayerDock.Left)
-                    dragPosX > ctx.dockThresholdPx -> ctx.onDockChange(MiniPlayerDock.Right)
-                    else -> ctx.onAssignJob(
-                        ctx.scope.launch {
-                            ctx.expandDragX.animateTo(
-                                targetValue = 0f,
-                                animationSpec = spring(
-                                    dampingRatio = Spring.DampingRatioNoBouncy,
-                                    stiffness = Spring.StiffnessMedium,
-                                ),
-                            )
-                        },
-                    )
-                }
+            val velocityRatio = if (ctx.maxMiniPx > 0f) velocityX / ctx.maxMiniPx else 0f
+            val nextDock = resolveDockTarget(
+                startDock = ctx.dock,
+                currentTrack = currentTrack,
+                velocityRatioPerSec = velocityRatio,
+            )
+            if (nextDock != ctx.dock) {
+                ctx.onDockChange(nextDock)
             } else {
-                val nextDock = when {
-                    ctx.dock == MiniPlayerDock.Left && miniPosPx > ctx.flipThresholdPx -> MiniPlayerDock.Right
-                    ctx.dock == MiniPlayerDock.Right && miniPosPx < ctx.maxMiniPx - ctx.flipThresholdPx -> MiniPlayerDock.Left
-                    else -> ctx.dock
-                }
-                if (nextDock != ctx.dock) {
-                    ctx.onDockChange(nextDock)
-                } else {
-                    val restSide = if (ctx.dock == MiniPlayerDock.Right) 1f else 0f
-                    ctx.onAssignJob(
-                        ctx.scope.launch {
-                            ctx.side.animateTo(
-                                targetValue = restSide,
-                                animationSpec = spring(
-                                    dampingRatio = Spring.DampingRatioNoBouncy,
-                                    stiffness = Spring.StiffnessMedium,
-                                ),
-                            )
-                        },
-                    )
-                }
+                val restTrack = dockToTrackPosition(nextDock)
+                ctx.onAssignJob(
+                    ctx.scope.launch {
+                        ctx.trackPosition.animateTo(
+                            targetValue = restTrack,
+                            animationSpec = spring(
+                                dampingRatio = Spring.DampingRatioNoBouncy,
+                                stiffness = Spring.StiffnessMediumLow,
+                            ),
+                        )
+                    },
+                )
             }
         }
 
