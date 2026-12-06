@@ -12,6 +12,7 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -42,6 +43,7 @@ import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.DeleteSweep
 import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.LightMode
@@ -49,14 +51,14 @@ import androidx.compose.material.icons.outlined.SettingsBrightness
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material.icons.outlined.Tune
-import androidx.compose.material.icons.outlined.Update
 import androidx.compose.material.icons.rounded.ArrowDropDown
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
@@ -64,7 +66,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -109,6 +110,13 @@ import dev.neroices.zibzip.domain.formatSize
 import dev.neroices.zibzip.ui.components.ConfirmDialog
 import dev.neroices.zibzip.ui.components.FloatingDropdownMenu
 import dev.neroices.zibzip.ui.components.FloatingMenuItem
+import dev.neroices.zibzip.ui.components.MascotExpression
+import dev.neroices.zibzip.ui.components.UpdateBottomSheet
+import dev.neroices.zibzip.ui.components.UpdateLinearProgress
+import dev.neroices.zibzip.ui.components.ZibbyMascot
+import dev.neroices.zibzip.ui.components.formatDownloadProgress
+import dev.neroices.zibzip.ui.components.formatReleaseMeta
+import dev.neroices.zibzip.ui.components.formatVersionLabel
 import dev.neroices.zibzip.ui.files.LocalFloatingBarClearance
 import dev.neroices.zibzip.ui.shareTextFile
 import dev.neroices.zibzip.zibZipApp
@@ -267,6 +275,23 @@ internal fun updateRowSubtitle(state: UpdateState): String = when (state) {
     is UpdateState.Downloading -> "Downloading ${state.release.versionName}"
     is UpdateState.ReadyToInstall -> "Ready to install ${state.release.versionName}"
     is UpdateState.Error -> "Update check failed"
+}
+
+internal fun updateStatusCopy(
+    currentVersion: String,
+    state: UpdateState,
+): Pair<String, String> {
+    val currentLabel = formatVersionLabel(currentVersion)
+    return when (state) {
+        UpdateState.Idle -> currentLabel to "Check GitHub Releases for newer builds"
+        UpdateState.Checking -> "Checking for updates" to currentLabel
+        UpdateState.UpToDate -> "Up to date" to currentLabel
+        is UpdateState.Available -> "Update available" to formatReleaseMeta(currentVersion, state.release)
+        is UpdateState.Downloading -> "Downloading ${formatVersionLabel(state.release.versionName)}" to
+            formatDownloadProgress(state.bytesDownloaded, state.totalBytes)
+        is UpdateState.ReadyToInstall -> "Ready to install" to formatReleaseMeta(currentVersion, state.release)
+        is UpdateState.Error -> "Update check failed" to state.message
+    }
 }
 
 internal fun filesSettingsSummary(settings: AppSettings): String =
@@ -525,7 +550,6 @@ private fun MainSettingsPage(
                 title = "Updates",
                 subtitle = updateRowSubtitle(updateState),
                 icon = Icons.Outlined.SystemUpdate,
-                tabularNumbers = true,
                 trailing = { ChevronTrailingIcon() },
                 onClick = onNavigateToUpdates,
             )
@@ -534,7 +558,6 @@ private fun MainSettingsPage(
             SettingsActionRow(
                 title = "ZibZip",
                 subtitle = "Version ${BuildConfig.VERSION_NAME}",
-                tabularNumbers = true,
                 leading = {
                     Image(
                         painter = painterResource(R.drawable.ic_app_logo),
@@ -561,25 +584,28 @@ private fun UpdatesPage(
     val cs = MaterialTheme.colorScheme
     val updater = context.zibZipApp.updater
     val state by updater.state.collectAsStateWithLifecycle()
+    var showWhatsNew by rememberSaveable { mutableStateOf(false) }
+
+    val activeRelease = when (val s = state) {
+        is UpdateState.Available -> s.release
+        is UpdateState.Downloading -> s.release
+        is UpdateState.ReadyToInstall -> s.release
+        else -> null
+    }
+    LaunchedEffect(activeRelease) {
+        if (activeRelease == null) showWhatsNew = false
+    }
 
     SettingsPageContainer(title = "Updates", onBack = onBack) {
-        SectionHeader(title = "Release")
+        SectionHeader(title = "Status")
         SettingsCard {
-            SettingsActionRow(
-                title = "ZibZip ${BuildConfig.VERSION_NAME}",
-                subtitle = null,
-                icon = Icons.Outlined.Update,
-                tabularNumbers = true,
-                onClick = null,
-            )
-
-            CardDivider()
-            UpdateStatusSection(
+            UpdateStatusCard(
                 state = state,
                 onCheck = { updater.checkForUpdates() },
                 onDownload = { updater.downloadUpdate(it) },
                 onCancel = { updater.cancelDownload() },
                 onInstall = { updater.installDownloadedApk(it) },
+                onShowWhatsNew = { showWhatsNew = true },
                 cs = cs,
             )
         }
@@ -594,121 +620,157 @@ private fun UpdatesPage(
             )
         }
     }
+
+    if (showWhatsNew && activeRelease != null) {
+        UpdateBottomSheet(
+            release = activeRelease,
+            state = state,
+            onDismiss = { showWhatsNew = false },
+            onDownload = { updater.downloadUpdate(it) },
+            onCancel = { updater.cancelDownload() },
+            onInstall = { updater.installDownloadedApk(it) },
+        )
+    }
 }
 
 @Composable
-private fun UpdateStatusSection(
+private fun UpdateStatusCard(
     state: UpdateState,
     onCheck: () -> Unit,
     onDownload: (dev.neroices.zibzip.data.UpdateRelease) -> Unit,
     onCancel: () -> Unit,
     onInstall: (String) -> Unit,
+    onShowWhatsNew: () -> Unit,
     cs: androidx.compose.material3.ColorScheme,
 ) {
+    val (statusTitle, statusSubtitle) = updateStatusCopy(BuildConfig.VERSION_NAME, state)
+    val actionShape = RoundedCornerShape(8.dp)
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        when (state) {
-            UpdateState.Idle -> {
-                Text(
-                    text = "Checks GitHub Releases for newer builds",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = cs.onSurfaceVariant,
-                )
-                Button(onClick = onCheck, shape = RoundedCornerShape(12.dp)) {
-                    Text("Check for updates")
-                }
-            }
-
-            UpdateState.Checking -> {
-                Text(
-                    text = "Checking GitHub Releases",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = cs.onSurfaceVariant,
-                )
-                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-            }
-
-            UpdateState.UpToDate -> {
-                Text(
-                    text = "You have the latest build",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = cs.onSurfaceVariant,
-                )
-                TextButton(onClick = onCheck) {
-                    Text("Check again")
-                }
-            }
-
-            is UpdateState.Available -> {
-                val release = state.release
-                Text(
-                    text = "Available: ${release.title} (${formatSize(release.sizeBytes)})",
-                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium).tabular(),
-                    color = cs.onSurface,
-                )
-                if (release.notes.isNotBlank()) {
-                    Text(
-                        text = release.notes,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = cs.onSurfaceVariant,
-                        maxLines = 6,
-                        overflow = TextOverflow.Ellipsis,
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            if (state is UpdateState.Error) {
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(cs.errorContainer),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.ErrorOutline,
+                        contentDescription = null,
+                        tint = cs.error,
+                        modifier = Modifier.size(22.dp),
                     )
                 }
-                Button(onClick = { onDownload(release) }, shape = RoundedCornerShape(12.dp)) {
-                    Text("Download & install")
-                }
-            }
-
-            is UpdateState.Downloading -> {
-                val progress = if (state.totalBytes > 0L) {
-                    (state.bytesDownloaded.toFloat() / state.totalBytes).coerceIn(0f, 1f)
-                } else {
-                    0f
-                }
-                val sizeProgress = if (state.totalBytes > 0L) {
-                    "${formatSize(state.bytesDownloaded)} / ${formatSize(state.totalBytes)}"
-                } else {
-                    formatSize(state.bytesDownloaded)
-                }
-                Text(
-                    text = "Downloading ${state.release.versionName} · $sizeProgress",
-                    style = MaterialTheme.typography.bodySmall.tabular(),
-                    color = cs.onSurface,
+            } else {
+                ZibbyMascot(
+                    expression = MascotExpression.Neutral,
+                    modifier = Modifier.size(44.dp),
                 )
-                if (state.totalBytes > 0L) {
-                    LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
-                } else {
-                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                }
-                TextButton(onClick = onCancel) {
-                    Text("Cancel")
-                }
             }
-
-            is UpdateState.ReadyToInstall -> {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
                 Text(
-                    text = "Downloaded ${state.release.versionName}",
-                    style = MaterialTheme.typography.bodySmall,
+                    text = statusTitle,
+                    style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
+                    color = if (state is UpdateState.Error) cs.error else cs.onSurface,
+                )
+                Text(
+                    text = statusSubtitle,
+                    style = if (state is UpdateState.Downloading) {
+                        MaterialTheme.typography.bodySmall.tabular()
+                    } else {
+                        MaterialTheme.typography.bodySmall
+                    },
                     color = cs.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                 )
-                Button(onClick = { onInstall(state.apkPath) }, shape = RoundedCornerShape(12.dp)) {
-                    Text("Install update")
-                }
+            }
+        }
+
+        if (state == UpdateState.Checking) {
+            UpdateLinearProgress(bytesDownloaded = 0L, totalBytes = 0L)
+        } else if (state is UpdateState.Downloading) {
+            UpdateLinearProgress(bytesDownloaded = state.bytesDownloaded, totalBytes = state.totalBytes)
+        }
+
+        when (state) {
+            UpdateState.Idle -> Button(
+                onClick = onCheck,
+                shape = actionShape,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text("Check for updates")
             }
 
-            is UpdateState.Error -> {
-                Text(
-                    text = state.message,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = cs.error,
-                )
-                Button(onClick = onCheck, shape = RoundedCornerShape(12.dp)) {
-                    Text("Try again")
+            UpdateState.Checking -> Unit
+
+            UpdateState.UpToDate -> FilledTonalButton(
+                onClick = onCheck,
+                shape = actionShape,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text("Check again")
+            }
+
+            is UpdateState.Error -> Button(
+                onClick = onCheck,
+                shape = actionShape,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text("Try again")
+            }
+
+            is UpdateState.Available,
+            is UpdateState.Downloading,
+            is UpdateState.ReadyToInstall -> Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                FilledTonalButton(
+                    onClick = onShowWhatsNew,
+                    shape = actionShape,
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Text("What's new")
+                }
+                when (state) {
+                    is UpdateState.Available -> Button(
+                        onClick = { onDownload(state.release) },
+                        shape = actionShape,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text("Download")
+                    }
+
+                    is UpdateState.Downloading -> OutlinedButton(
+                        onClick = onCancel,
+                        shape = actionShape,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text("Cancel")
+                    }
+
+                    is UpdateState.ReadyToInstall -> Button(
+                        onClick = { onInstall(state.apkPath) },
+                        shape = actionShape,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text("Install update")
+                    }
                 }
             }
         }
@@ -823,7 +885,7 @@ private fun AboutDeveloperPage(
             )
             Text(
                 text = "Version ${BuildConfig.VERSION_NAME}",
-                style = MaterialTheme.typography.labelMedium.tabular(),
+                style = MaterialTheme.typography.labelMedium,
                 color = cs.primary,
                 modifier = Modifier.padding(top = 4.dp),
             )

@@ -217,7 +217,6 @@ class AppUpdater(
 
     fun downloadUpdate(release: UpdateRelease) {
         if (_state.value is UpdateState.Downloading) return
-        _promptRelease.value = null
         activeJob?.cancel()
         activeJob = scope.launch {
             _state.value = UpdateState.Downloading(release, 0L, release.sizeBytes)
@@ -320,6 +319,7 @@ class AppUpdater(
                 .setDataAndType(apkUri, "application/vnd.android.package-archive")
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
             context.startActivity(installIntent)
+            _promptRelease.value = null
             true
         } catch (e: Exception) {
             _state.value = UpdateState.Error(e.message?.takeIf { it.isNotBlank() } ?: "Unable to open package installer")

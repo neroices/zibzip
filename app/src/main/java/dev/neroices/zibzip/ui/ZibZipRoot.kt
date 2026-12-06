@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -46,10 +45,6 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -86,10 +81,8 @@ import dev.chrisbanes.haze.rememberHazeState
 import dev.neroices.zibzip.ui.components.FloatingFabSize
 import dev.neroices.zibzip.data.CrashReportManager
 import dev.neroices.zibzip.data.OpResult
-import dev.neroices.zibzip.data.UpdateRelease
 import dev.neroices.zibzip.data.withToggledPinnedShortcut
 import dev.neroices.zibzip.domain.OpState
-import dev.neroices.zibzip.domain.formatSize
 import dev.neroices.zibzip.zibZipApp
 import dev.neroices.zibzip.ui.archive.ArchiveViewerScreen
 import dev.neroices.zibzip.ui.archive.ArchivesViewModel
@@ -110,7 +103,7 @@ import dev.neroices.zibzip.ui.components.resolveBottomBarMode
 import dev.neroices.zibzip.ui.components.LocalBlur
 import dev.neroices.zibzip.ui.components.OperationsContainer
 import dev.neroices.zibzip.ui.components.PasteBar
-import dev.neroices.zibzip.ui.components.PopupDialogContainer
+import dev.neroices.zibzip.ui.components.UpdateBottomSheet
 import dev.neroices.zibzip.ui.files.FileDialog
 import dev.neroices.zibzip.ui.files.FilesScreen
 import dev.neroices.zibzip.ui.files.FilesSelectionBar
@@ -679,48 +672,18 @@ private fun UpdatePromptHost(
 
     if (!suppressed) {
         promptUpdate?.let { release ->
-            UpdatePromptDialog(
+            UpdateBottomSheet(
                 release = release,
+                state = updateState,
                 onDismiss = app.updater::dismissPrompt,
-                onDownload = {
+                onDownload = { target ->
                     promptedDownload = true
-                    app.toast("Downloading ZibZip ${release.versionName}")
-                    app.updater.downloadUpdate(release)
+                    app.updater.downloadUpdate(target)
                 },
+                onCancel = app.updater::cancelDownload,
+                onInstall = app.updater::installDownloadedApk,
             )
         }
-    }
-}
-
-@Composable
-private fun UpdatePromptDialog(
-    release: UpdateRelease,
-    onDismiss: () -> Unit,
-    onDownload: () -> Unit,
-) {
-    val cs = MaterialTheme.colorScheme
-    val sizeSuffix = if (release.sizeBytes > 0L) " · ${formatSize(release.sizeBytes)}" else ""
-    PopupDialogContainer(
-        onDismiss = onDismiss,
-        icon = Icons.Rounded.SystemUpdate,
-        iconContainerColor = cs.primaryContainer,
-        iconContentColor = cs.primary,
-        title = "Update available",
-        subtitle = "ZibZip ${release.versionName}$sizeSuffix",
-        confirmLabel = "Download",
-        cancelLabel = "Later",
-        onConfirm = onDownload,
-    ) {
-        val body = release.notes.ifBlank { "A new release is available on GitHub." }
-        androidx.compose.material3.Text(
-            text = body,
-            style = MaterialTheme.typography.bodySmall,
-            color = cs.onSurfaceVariant,
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(max = 180.dp)
-                .verticalScroll(rememberScrollState()),
-        )
     }
 }
 

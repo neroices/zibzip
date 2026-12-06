@@ -61,6 +61,7 @@ fun MarkdownViewer(
     searchQuery: String = "",
     searchCaseSensitive: Boolean = false,
     listState: LazyListState = rememberLazyListState(),
+    contentPadding: PaddingValues = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
 ) {
     val context = LocalContext.current
     val colorScheme = MaterialTheme.colorScheme
@@ -71,11 +72,11 @@ fun MarkdownViewer(
     val primaryColor = colorScheme.primary
     val searchHighlightColor = colors.searchMatch
 
-    SelectionContainer(modifier = modifier.fillMaxSize()) {
+    SelectionContainer(modifier = modifier) {
         LazyColumn(
             state = listState,
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+            modifier = Modifier.fillMaxWidth(),
+            contentPadding = contentPadding,
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             itemsIndexed(

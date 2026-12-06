@@ -8,6 +8,9 @@ import dev.neroices.zibzip.data.UpdateRelease
 import dev.neroices.zibzip.data.UpdateState
 import dev.neroices.zibzip.domain.SortField
 import dev.neroices.zibzip.domain.SortOption
+import dev.neroices.zibzip.ui.components.formatDownloadProgress
+import dev.neroices.zibzip.ui.components.formatReleaseMeta
+import dev.neroices.zibzip.ui.components.formatVersionLabel
 import java.io.ByteArrayOutputStream
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
@@ -100,5 +103,75 @@ class SettingsScreenTest {
         assertEquals("Downloading 0.2.0-alpha.2", updateRowSubtitle(UpdateState.Downloading(release, 100L, 1024L)))
         assertEquals("Ready to install 0.2.0-alpha.2", updateRowSubtitle(UpdateState.ReadyToInstall(release, "/tmp/a.apk")))
         assertEquals("Update check failed", updateRowSubtitle(UpdateState.Error("HTTP 500")))
+    }
+
+    @Test
+    fun `formatReleaseMeta and formatDownloadProgress join transition, badge, and sizes cleanly`() {
+        val preRelease = UpdateRelease(
+            versionName = "0.2.0-alpha.2",
+            tagName = "v0.2.0-alpha.2",
+            title = "v0.2.0-alpha.2",
+            notes = "",
+            releaseUrl = "",
+            apkName = "app-arm64-v8a-release.apk",
+            downloadUrl = "",
+            sizeBytes = 2048L,
+            preRelease = true,
+        )
+        assertEquals("v0.2.0-alpha.121", formatVersionLabel("0.2.0-alpha.121"))
+        assertEquals("v0.2.0-alpha.121", formatVersionLabel("v0.2.0-alpha.121"))
+        assertEquals(
+            "v0.2.0-alpha.1 → v0.2.0-alpha.2 · Pre-release · 2.0 KB",
+            formatReleaseMeta("0.2.0-alpha.1", preRelease),
+        )
+        assertEquals(
+            "v0.2.0-alpha.1 → v0.2.0-alpha.2",
+            formatReleaseMeta("0.2.0-alpha.1", preRelease.copy(preRelease = false, sizeBytes = 0L)),
+        )
+        assertEquals("512 B / 2.0 KB", formatDownloadProgress(512L, 2048L))
+        assertEquals("512 B", formatDownloadProgress(512L, 0L))
+    }
+
+    @Test
+    fun `updateStatusCopy produces crisp status copy without ellipsis or raw apk filenames`() {
+        val release = UpdateRelease(
+            versionName = "0.2.0-alpha.2",
+            tagName = "v0.2.0-alpha.2",
+            title = "v0.2.0-alpha.2",
+            notes = "",
+            releaseUrl = "",
+            apkName = "app-arm64-v8a-release.apk",
+            downloadUrl = "",
+            sizeBytes = 1024L,
+            preRelease = false,
+        )
+        assertEquals(
+            "v0.2.0-alpha.1" to "Check GitHub Releases for newer builds",
+            updateStatusCopy("0.2.0-alpha.1", UpdateState.Idle),
+        )
+        assertEquals(
+            "Checking for updates" to "v0.2.0-alpha.1",
+            updateStatusCopy("0.2.0-alpha.1", UpdateState.Checking),
+        )
+        assertEquals(
+            "Up to date" to "v0.2.0-alpha.1",
+            updateStatusCopy("0.2.0-alpha.1", UpdateState.UpToDate),
+        )
+        assertEquals(
+            "Update available" to "v0.2.0-alpha.1 → v0.2.0-alpha.2 · 1.0 KB",
+            updateStatusCopy("0.2.0-alpha.1", UpdateState.Available(release)),
+        )
+        assertEquals(
+            "Downloading v0.2.0-alpha.2" to "512 B / 1.0 KB",
+            updateStatusCopy("0.2.0-alpha.1", UpdateState.Downloading(release, 512L, 1024L)),
+        )
+        assertEquals(
+            "Ready to install" to "v0.2.0-alpha.1 → v0.2.0-alpha.2 · 1.0 KB",
+            updateStatusCopy("0.2.0-alpha.1", UpdateState.ReadyToInstall(release, "/tmp/a.apk")),
+        )
+        assertEquals(
+            "Update check failed" to "HTTP 500",
+            updateStatusCopy("0.2.0-alpha.1", UpdateState.Error("HTTP 500")),
+        )
     }
 }
