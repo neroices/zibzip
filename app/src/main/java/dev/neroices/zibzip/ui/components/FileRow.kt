@@ -2,20 +2,29 @@
 
 package dev.neroices.zibzip.ui.components
 
+import android.graphics.Bitmap
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.InsertDriveFile
 import androidx.compose.material.icons.rounded.Android
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Code
@@ -24,29 +33,30 @@ import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.FolderZip
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.LibraryMusic
-import androidx.compose.material.icons.automirrored.rounded.InsertDriveFile
 import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.foundation.Image
-import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import dev.neroices.zibzip.data.ItemSize
 import dev.neroices.zibzip.domain.FileKind
 import java.time.Instant
 import java.time.ZoneId
@@ -113,10 +123,58 @@ private val dateFormat: DateTimeFormatter =
 fun formatDate(epochMillis: Long): String =
     if (epochMillis <= 0) "—" else dateFormat.format(Instant.ofEpochMilli(epochMillis))
 
+@Composable
+internal fun BoxScope.FilePreviewContent(
+    title: String,
+    path: String?,
+    kind: FileKind,
+    visual: KindVisual,
+    thumbnail: Bitmap?,
+    iconSize: Dp,
+) {
+    if (kind == FileKind.Folder) {
+        val folderBadge = remember(title, path) {
+            specialFolderBadgeIcon(title, path)
+        }
+        FolderTileIcon(
+            visual = visual,
+            badgeIcon = folderBadge,
+            appIcon = thumbnail,
+        )
+    } else if (thumbnail != null) {
+        Image(
+            bitmap = thumbnail.asImageBitmap(),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.matchParentSize(),
+        )
+        if (kind == FileKind.Video || kind == FileKind.Audio) {
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .background(Color.Black.copy(alpha = if (kind == FileKind.Audio) 0.35f else 0.28f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = if (kind == FileKind.Audio) Icons.Rounded.MusicNote else Icons.Rounded.PlayArrow,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(iconSize * 0.8f),
+                )
+            }
+        }
+    } else {
+        Icon(
+            imageVector = visual.icon,
+            contentDescription = null,
+            tint = visual.content,
+            modifier = Modifier.size(iconSize),
+        )
+    }
+}
+
 /**
- * High performance compact list row (52dp).
- * Tinted 36dp icon tile, name, size/date subtitle, and optional type badge.
- * Selected row swaps tile for a bright primary checkmark.
+ * Compact file row supporting configurable [itemSize] density.
  */
 @Composable
 fun FileRow(
@@ -131,6 +189,7 @@ fun FileRow(
     dimmed: Boolean = false,
     path: String? = null,
     lastModified: Long = 0L,
+    itemSize: ItemSize = ItemSize.Medium,
 ) {
     val cs = MaterialTheme.colorScheme
     val visual = kindVisual(kind)
@@ -141,6 +200,36 @@ fun FileRow(
     } else {
         subtitle
     }
+    val rowHeight = when (itemSize) {
+        ItemSize.Small -> 44.dp
+        ItemSize.Medium -> 52.dp
+        ItemSize.Large -> 64.dp
+    }
+    val tileSize = when (itemSize) {
+        ItemSize.Small -> 30.dp
+        ItemSize.Medium -> 36.dp
+        ItemSize.Large -> 44.dp
+    }
+    val tileRadius = when (itemSize) {
+        ItemSize.Small -> 8.dp
+        ItemSize.Medium -> 10.dp
+        ItemSize.Large -> 12.dp
+    }
+    val iconSize = when (itemSize) {
+        ItemSize.Small -> 18.dp
+        ItemSize.Medium -> 20.dp
+        ItemSize.Large -> 24.dp
+    }
+    val verticalPad = when (itemSize) {
+        ItemSize.Small -> 4.dp
+        ItemSize.Medium -> 6.dp
+        ItemSize.Large -> 8.dp
+    }
+    val titleStyle = when (itemSize) {
+        ItemSize.Small -> MaterialTheme.typography.bodySmall
+        ItemSize.Medium -> MaterialTheme.typography.bodyMedium
+        ItemSize.Large -> MaterialTheme.typography.bodyLarge
+    }.copy(fontWeight = FontWeight.Medium)
 
     Row(
         modifier = modifier
@@ -150,14 +239,14 @@ fun FileRow(
             .clip(RoundedCornerShape(12.dp))
             .background(if (selected) cs.primaryContainer.copy(alpha = 0.35f) else Color.Transparent)
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
-            .heightIn(min = 52.dp)
-            .padding(horizontal = 8.dp, vertical = 6.dp),
+            .heightIn(min = rowHeight)
+            .padding(horizontal = 8.dp, vertical = verticalPad),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
             modifier = Modifier
-                .size(36.dp)
-                .clip(RoundedCornerShape(10.dp))
+                .size(tileSize)
+                .clip(RoundedCornerShape(tileRadius))
                 .background(if (selected) cs.primary else visual.container),
             contentAlignment = Alignment.Center,
         ) {
@@ -166,62 +255,16 @@ fun FileRow(
                     imageVector = Icons.Rounded.Check,
                     contentDescription = null,
                     tint = cs.onPrimary,
-                    modifier = Modifier.size(20.dp),
+                    modifier = Modifier.size(iconSize),
                 )
-            } else if (kind == FileKind.Folder) {
-                val folderBadge = remember(title, path) {
-                    specialFolderBadgeIcon(title, path)
-                }
-                FolderTileIcon(
-                    visual = visual,
-                    badgeIcon = folderBadge,
-                    appIcon = thumbnail,
-                )
-            } else if (thumbnail != null) {
-                val thumb = thumbnail
-                if (thumb != null) {
-                    Image(
-                        bitmap = thumb.asImageBitmap(),
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.matchParentSize(),
-                    )
-                }
-                if (kind == FileKind.Video) {
-                    Box(
-                        modifier = Modifier
-                            .matchParentSize()
-                            .background(Color.Black.copy(alpha = 0.28f)),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.PlayArrow,
-                            contentDescription = null,
-                            tint = Color.White,
-                            modifier = Modifier.size(16.dp),
-                        )
-                    }
-                } else if (kind == FileKind.Audio) {
-                    Box(
-                        modifier = Modifier
-                            .matchParentSize()
-                            .background(Color.Black.copy(alpha = 0.35f)),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.MusicNote,
-                            contentDescription = null,
-                            tint = Color.White,
-                            modifier = Modifier.size(16.dp),
-                        )
-                    }
-                }
             } else {
-                Icon(
-                    imageVector = visual.icon,
-                    contentDescription = null,
-                    tint = visual.content,
-                    modifier = Modifier.size(20.dp),
+                FilePreviewContent(
+                    title = title,
+                    path = path,
+                    kind = kind,
+                    visual = visual,
+                    thumbnail = thumbnail,
+                    iconSize = iconSize,
                 )
             }
         }
@@ -229,7 +272,7 @@ fun FileRow(
         Column(Modifier.weight(1f)) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                style = titleStyle,
                 color = cs.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -250,6 +293,123 @@ fun FileRow(
                 color = cs.onSurfaceVariant,
                 maxLines = 1,
             )
+        }
+    }
+}
+
+/** Grid tile card supporting configurable [itemSize] density. */
+@Composable
+fun FileGridTile(
+    title: String,
+    subtitle: String,
+    kind: FileKind,
+    selected: Boolean,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    dimmed: Boolean = false,
+    path: String? = null,
+    lastModified: Long = 0L,
+    itemSize: ItemSize = ItemSize.Medium,
+) {
+    val cs = MaterialTheme.colorScheme
+    val visual = kindVisual(kind)
+    val thumbnail by rememberThumbnail(path, kind, lastModified)
+    val apkVersion by rememberApkVersion(path, kind, lastModified)
+    val effectiveSubtitle = if (kind == FileKind.Apk && !apkVersion.isNullOrBlank()) {
+        "$apkVersion · $subtitle"
+    } else {
+        subtitle
+    }
+    val previewHeight = when (itemSize) {
+        ItemSize.Small -> 68.dp
+        ItemSize.Medium -> 88.dp
+        ItemSize.Large -> 116.dp
+    }
+    val iconSize = when (itemSize) {
+        ItemSize.Small -> 24.dp
+        ItemSize.Medium -> 28.dp
+        ItemSize.Large -> 34.dp
+    }
+    val titleStyle = when (itemSize) {
+        ItemSize.Small -> MaterialTheme.typography.labelMedium
+        ItemSize.Medium -> MaterialTheme.typography.bodySmall
+        ItemSize.Large -> MaterialTheme.typography.bodyMedium
+    }.copy(fontWeight = FontWeight.Medium)
+    val shape = RoundedCornerShape(14.dp)
+
+    Surface(
+        shape = shape,
+        color = if (selected) cs.primaryContainer.copy(alpha = 0.35f) else cs.surfaceContainerLow,
+        border = BorderStroke(
+            width = if (selected) 1.5.dp else 1.dp,
+            color = if (selected) cs.primary.copy(alpha = 0.7f) else cs.outlineVariant.copy(alpha = 0.25f),
+        ),
+        modifier = modifier
+            .fillMaxWidth()
+            .alpha(if (dimmed) 0.5f else 1f)
+            .clip(shape)
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick),
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(previewHeight)
+                    .padding(6.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(visual.container),
+                contentAlignment = Alignment.Center,
+            ) {
+                FilePreviewContent(
+                    title = title,
+                    path = path,
+                    kind = kind,
+                    visual = visual,
+                    thumbnail = thumbnail,
+                    iconSize = iconSize,
+                )
+                if (selected) {
+                    Surface(
+                        shape = CircleShape,
+                        color = cs.primary,
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(6.dp)
+                            .size(22.dp),
+                    ) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Rounded.Check,
+                                contentDescription = null,
+                                tint = cs.onPrimary,
+                                modifier = Modifier.size(14.dp),
+                            )
+                        }
+                    }
+                }
+            }
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 10.dp, end = 10.dp, bottom = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Text(
+                    text = title,
+                    style = titleStyle,
+                    color = cs.onSurface,
+                    maxLines = if (itemSize == ItemSize.Small) 1 else 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = effectiveSubtitle,
+                    style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                    color = cs.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
     }
 }

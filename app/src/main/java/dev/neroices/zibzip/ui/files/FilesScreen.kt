@@ -91,6 +91,8 @@ import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.neroices.zibzip.data.AppSettings
+import dev.neroices.zibzip.data.FolderLayout
+import dev.neroices.zibzip.data.ItemSize
 import dev.neroices.zibzip.data.withToggledPinnedShortcut
 import java.io.File
 import dev.neroices.zibzip.domain.FileItem
@@ -110,6 +112,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import dev.neroices.zibzip.ui.components.EmptyState
+import dev.neroices.zibzip.ui.components.FileGridTile
 import dev.neroices.zibzip.ui.components.FileRow
 import dev.neroices.zibzip.ui.components.LoadingState
 import dev.neroices.zibzip.ui.components.NewItemFab
@@ -550,6 +553,16 @@ private fun SortMenu(settings: AppSettings, onChange: ((AppSettings) -> AppSetti
         },
         extraItems = {
             SortToggleMenuItem(
+                label = "Grid view",
+                checked = settings.folderLayout == FolderLayout.Grid,
+                onClick = {
+                    onChange { s ->
+                        val next = if (s.folderLayout == FolderLayout.Grid) FolderLayout.List else FolderLayout.Grid
+                        s.copy(folderLayout = next)
+                    }
+                },
+            )
+            SortToggleMenuItem(
                 label = "Folders first",
                 checked = settings.sort.foldersFirst,
                 onClick = { onChange { s -> s.copy(sort = s.sort.copy(foldersFirst = !s.sort.foldersFirst)) } },
@@ -841,15 +854,38 @@ private fun FileList(
                 items.isEmpty() && !showNavigateUp -> EmptyState(Icons.Rounded.FolderOpen, "This folder is empty")
                 else -> {
                     val base = ui.path.orEmpty()
-                    key(ui.path) {
+                    val isGrid = settings.folderLayout == FolderLayout.Grid
+                    val gridColumns = if (isGrid) {
+                        GridCells.Adaptive(
+                            minSize = when (settings.itemSize) {
+                                ItemSize.Small -> 104.dp
+                                ItemSize.Medium -> 136.dp
+                                ItemSize.Large -> 176.dp
+                            },
+                        )
+                    } else {
+                        GridCells.Adaptive(minSize = 340.dp)
+                    }
+                    val gridPadding = if (isGrid) {
+                        PaddingValues(
+                            start = 12.dp,
+                            end = 12.dp,
+                            top = 6.dp,
+                            bottom = LocalFloatingBarClearance.current,
+                        )
+                    } else {
+                        PaddingValues(top = 2.dp, bottom = LocalFloatingBarClearance.current)
+                    }
+                    key(ui.path, settings.folderLayout, settings.itemSize) {
                         LazyVerticalGrid(
-                            columns = GridCells.Adaptive(minSize = 340.dp),
+                            columns = gridColumns,
                             state = lazyGridState,
                             modifier = Modifier
                                 .fillMaxSize()
                                 .mouseDragScroll(lazyGridState),
-                            contentPadding = PaddingValues(top = 2.dp, bottom = LocalFloatingBarClearance.current),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            contentPadding = gridPadding,
+                            horizontalArrangement = Arrangement.spacedBy(if (isGrid) 10.dp else 8.dp),
+                            verticalArrangement = Arrangement.spacedBy(if (isGrid) 10.dp else 0.dp),
                         ) {
                             if (showNavigateUp) {
                                 item(key = "..", span = { GridItemSpan(maxLineSpan) }, contentType = "parent_dir") {
@@ -861,6 +897,7 @@ private fun FileList(
                                         selected = false,
                                         onClick = onNavigateUp,
                                         onLongClick = {},
+                                        itemSize = if (isGrid) ItemSize.Small else settings.itemSize,
                                     )
                                 }
                             }
@@ -894,18 +931,34 @@ private fun FileList(
                                         } else details
                                     }
 
-                                    FileRow(
-                                        title = item.name,
-                                        subtitle = subtitle,
-                                        kind = item.kind,
-                                        badge = item.typeLabel,
-                                        selected = item.path in ui.selection,
-                                        onClick = { onClick(item) },
-                                        onLongClick = { onLongClick(item) },
-                                        dimmed = item.isHidden,
-                                        path = item.path,
-                                        lastModified = item.lastModified,
-                                    )
+                                    if (isGrid) {
+                                        FileGridTile(
+                                            title = item.name,
+                                            subtitle = subtitle,
+                                            kind = item.kind,
+                                            selected = item.path in ui.selection,
+                                            onClick = { onClick(item) },
+                                            onLongClick = { onLongClick(item) },
+                                            dimmed = item.isHidden,
+                                            path = item.path,
+                                            lastModified = item.lastModified,
+                                            itemSize = settings.itemSize,
+                                        )
+                                    } else {
+                                        FileRow(
+                                            title = item.name,
+                                            subtitle = subtitle,
+                                            kind = item.kind,
+                                            badge = item.typeLabel,
+                                            selected = item.path in ui.selection,
+                                            onClick = { onClick(item) },
+                                            onLongClick = { onLongClick(item) },
+                                            dimmed = item.isHidden,
+                                            path = item.path,
+                                            lastModified = item.lastModified,
+                                            itemSize = settings.itemSize,
+                                        )
+                                    }
                                 }
                             }
                         }

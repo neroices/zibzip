@@ -95,6 +95,8 @@ import dev.neroices.zibzip.BuildConfig
 import dev.neroices.zibzip.R
 import dev.neroices.zibzip.data.AppSettings
 import dev.neroices.zibzip.data.CrashReportManager
+import dev.neroices.zibzip.data.FolderLayout
+import dev.neroices.zibzip.data.ItemSize
 import dev.neroices.zibzip.data.ThemeMode
 import dev.neroices.zibzip.data.TrashStats
 import dev.neroices.zibzip.domain.SortField
@@ -407,6 +409,24 @@ private fun MainSettingsPage(
 
         SectionHeader(icon = Icons.Outlined.Folder, title = "Files")
         SettingsCard {
+            SettingsSegmentedSelector(
+                label = "Layout",
+                options = FolderLayout.entries,
+                selected = settings.folderLayout,
+                optionLabel = { it.name },
+                onSelect = { layout -> onUpdate { it.copy(folderLayout = layout) } },
+            )
+
+            CardDivider()
+            SettingsSegmentedSelector(
+                label = "Item size",
+                options = ItemSize.entries,
+                selected = settings.itemSize,
+                optionLabel = { it.name },
+                onSelect = { size -> onUpdate { it.copy(itemSize = size) } },
+            )
+
+            CardDivider()
             SettingsSegmentedSelector(
                 label = "Sort by",
                 options = SortField.entries,

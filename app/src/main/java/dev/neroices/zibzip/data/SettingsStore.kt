@@ -11,10 +11,16 @@ import kotlinx.serialization.json.Json
 
 enum class ThemeMode { System, Light, Dark }
 
+enum class FolderLayout { List, Grid }
+
+enum class ItemSize { Small, Medium, Large }
+
 data class AppSettings(
     val theme: ThemeMode = ThemeMode.System,
     val dynamicColor: Boolean = true,
     val blur: Boolean = true,
+    val folderLayout: FolderLayout = FolderLayout.List,
+    val itemSize: ItemSize = ItemSize.Medium,
     val showHidden: Boolean = false,
     val sort: SortOption = SortOption(),
     val useTrash: Boolean = false,
@@ -57,6 +63,8 @@ class SettingsStore(context: Context) {
             .putString(KEY_THEME, next.theme.name)
             .putBoolean(KEY_DYNAMIC, next.dynamicColor)
             .putBoolean(KEY_BLUR, next.blur)
+            .putString(KEY_FOLDER_LAYOUT, next.folderLayout.name)
+            .putString(KEY_ITEM_SIZE, next.itemSize.name)
             .putBoolean(KEY_HIDDEN, next.showHidden)
             .putString(KEY_SORT_FIELD, next.sort.field.name)
             .putBoolean(KEY_SORT_ASC, next.sort.ascending)
@@ -72,6 +80,8 @@ class SettingsStore(context: Context) {
         theme = enumOr(prefs.getString(KEY_THEME, null), ThemeMode.System),
         dynamicColor = prefs.getBoolean(KEY_DYNAMIC, true),
         blur = prefs.getBoolean(KEY_BLUR, true),
+        folderLayout = enumOr(prefs.getString(KEY_FOLDER_LAYOUT, null), FolderLayout.List),
+        itemSize = enumOr(prefs.getString(KEY_ITEM_SIZE, null), ItemSize.Medium),
         showHidden = prefs.getBoolean(KEY_HIDDEN, false),
         sort = SortOption(
             field = enumOr(prefs.getString(KEY_SORT_FIELD, null), SortField.Name),
@@ -93,6 +103,8 @@ class SettingsStore(context: Context) {
         const val KEY_THEME = "theme"
         const val KEY_DYNAMIC = "dynamic_color"
         const val KEY_BLUR = "blur"
+        const val KEY_FOLDER_LAYOUT = "folder_layout"
+        const val KEY_ITEM_SIZE = "item_size"
         const val KEY_HIDDEN = "show_hidden"
         const val KEY_SORT_FIELD = "sort_field"
         const val KEY_SORT_ASC = "sort_asc"
