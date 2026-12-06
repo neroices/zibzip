@@ -2,9 +2,6 @@ package dev.neroices.zibzip.domain
 
 import java.util.Locale
 
-/** What to do when an extracted file already exists in the destination. */
-enum class ConflictPolicy { KeepBoth, Overwrite, Skip }
-
 fun formatSize(bytes: Long): String {
     if (bytes < 0) return "—"
     if (bytes < 1024) return "$bytes B"

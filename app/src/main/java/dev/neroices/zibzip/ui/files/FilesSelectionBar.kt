@@ -1,0 +1,75 @@
+package dev.neroices.zibzip.ui.files
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.neroices.zibzip.data.isShortcutPinned
+import dev.neroices.zibzip.data.withToggledPinnedShortcut
+import dev.neroices.zibzip.domain.FileItem
+import dev.neroices.zibzip.domain.FileKind
+import dev.neroices.zibzip.ui.components.SelectionBar
+import dev.neroices.zibzip.ui.shareFiles
+import dev.neroices.zibzip.zibzipApp
+
+/** The floating action pill that replaces the action bar while items are selected. */
+@Composable
+fun FilesSelectionBar(vm: FilesViewModel, modifier: Modifier = Modifier) {
+    val ui by vm.ui.collectAsStateWithLifecycle()
+    val items by vm.items.collectAsStateWithLifecycle()
+    val selected by remember(ui.selection, items) {
+        derivedStateOf { items.filter { it.path in ui.selection } }
+    }
+    ItemsSelectionBar(
+        selected = selected,
+        onCopy = { vm.copySelection(cut = false) },
+        onCut = { vm.copySelection(cut = true) },
+        onShowDialog = vm::showDialog,
+        modifier = modifier,
+    )
+}
+
+@Composable
+internal fun ItemsSelectionBar(
+    selected: List<FileItem>,
+    onCopy: () -> Unit,
+    onCut: () -> Unit,
+    onShowDialog: (FileDialog) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    val app = context.zibzipApp
+    val appSettings by app.settings.settings.collectAsStateWithLifecycle()
+    val single = selected.singleOrNull()
+    val singleDir = single?.takeIf { it.isDirectory }
+    val singlePinned = singleDir != null && appSettings.isShortcutPinned(singleDir.path)
+
+    SelectionBar(
+        single = single != null,
+        singleIsArchive = single != null && single.kind == FileKind.Archive,
+        singleIsDirectory = singleDir != null,
+        singlePinned = singlePinned,
+        onCopy = onCopy,
+        onCut = onCut,
+        onDelete = { onShowDialog(FileDialog.Delete(selected)) },
+        onCompress = { onShowDialog(FileDialog.Compress(selected)) },
+        onShare = {
+            val files = selected.filter { !it.isDirectory }
+            if (files.isEmpty()) app.toast("Folders can't be shared. Compress them first.")
+            else context.shareFiles(files.map { it.path })
+        },
+        onRename = { single?.let { onShowDialog(FileDialog.Rename(it)) } },
+        onTogglePin = singleDir?.let { dir ->
+            {
+                app.settings.update { it.withToggledPinnedShortcut(dir.path) }
+                app.toast(if (singlePinned) "Unpinned \"${dir.name}\"" else "Pinned \"${dir.name}\" to shortcuts")
+            }
+        },
+        onDetails = { onShowDialog(FileDialog.Details(selected)) },
+        onExtract = { single?.let { onShowDialog(FileDialog.Extract(it)) } },
+        modifier = modifier,
+    )
+}
