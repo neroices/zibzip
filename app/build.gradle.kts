@@ -160,7 +160,7 @@ android {
         minSdk = 30
         targetSdk = 36
         versionCode = gitCommitCount * 10
-        versionName = gitExactTag ?: "$baseVersion.$gitCommitCount"
+        versionName = gitExactTag ?: "$baseVersion+$gitCommitCount"
     }
 
     signingConfigs {

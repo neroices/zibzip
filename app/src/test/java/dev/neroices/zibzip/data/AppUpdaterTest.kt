@@ -21,6 +21,8 @@ class AppUpdaterTest {
 
     @Test
     fun `SemVer orders alpha, beta, stable, and 4-part versions numerically`() {
+        val alpha = SemVer.parse("v0.2.0-alpha")!!
+        val alphaDev = SemVer.parse("0.2.0-alpha+121")!!
         val alpha1 = SemVer.parse("v0.2.0-alpha.1")!!
         val alpha2 = SemVer.parse("0.2.0-alpha.2")!!
         val alpha10 = SemVer.parse("0.2.0-alpha.10")!!
@@ -28,6 +30,8 @@ class AppUpdaterTest {
         val stable = SemVer.parse("v1.0.0")!!
         val postStable = SemVer.parse("v1.0.0.120")!!
 
+        assertEquals(0, alpha.compareTo(alphaDev))
+        assertTrue(alphaDev < alpha1)
         assertTrue(alpha1 < alpha2)
         assertTrue(alpha2 < alpha10)
         assertTrue(alpha10 < beta1)
