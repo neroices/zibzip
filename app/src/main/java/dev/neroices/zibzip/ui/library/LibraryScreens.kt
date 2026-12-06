@@ -217,6 +217,7 @@ fun LibraryScreen(
 fun LibrarySelectionBar(
     vm: LibraryViewModel,
     modifier: Modifier = Modifier,
+    onOpenLocation: ((String) -> Unit)? = null,
 ) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     val pool = remember(ui.categories, ui.subpage, ui.recents) {
@@ -232,6 +233,12 @@ fun LibrarySelectionBar(
         onCopy = { vm.copySelection(selected, cut = false) },
         onCut = { vm.copySelection(selected, cut = true) },
         onShowDialog = vm::showDialog,
+        onOpenLocation = onOpenLocation?.let { cb ->
+            { item ->
+                vm.clearSelection()
+                cb(item.parentPath)
+            }
+        },
         modifier = modifier,
     )
 }

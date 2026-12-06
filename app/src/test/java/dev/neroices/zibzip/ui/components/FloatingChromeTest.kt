@@ -126,4 +126,32 @@ class FloatingChromeTest {
             ).map { it.label },
         )
     }
+
+    @Test
+    fun `selectionMenuEntries includes Open location only for single item when provided`() {
+        assertEquals(
+            listOf("Open location", "Rename", "Share", "Details"),
+            selectionMenuEntries(
+                single = true,
+                singleIsArchive = false,
+                onOpenLocation = {},
+            ).map { it.label },
+        )
+        assertEquals(
+            listOf("Extract", "Open location", "Rename", "Share", "Details"),
+            selectionMenuEntries(
+                single = true,
+                singleIsArchive = true,
+                onOpenLocation = {},
+            ).map { it.label },
+        )
+        assertEquals(
+            listOf("Share", "Details"),
+            selectionMenuEntries(
+                single = false,
+                singleIsArchive = false,
+                onOpenLocation = {},
+            ).map { it.label },
+        )
+    }
 }

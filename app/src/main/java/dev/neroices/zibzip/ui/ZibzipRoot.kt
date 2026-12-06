@@ -528,7 +528,13 @@ fun ZibzipRoot() {
                                                 onSearch = filesVm::openSearch,
                                             )
                                             FloatingBottomBarMode.FilesSelection -> FilesSelectionBar(filesVm)
-                                            FloatingBottomBarMode.LibrarySelection -> LibrarySelectionBar(vm = libraryVm)
+                                            FloatingBottomBarMode.LibrarySelection -> LibrarySelectionBar(
+                                                vm = libraryVm,
+                                                onOpenLocation = { parentPath ->
+                                                    filesVm.open(parentPath)
+                                                    openScreen(AppScreen.Files)
+                                                },
+                                            )
                                             FloatingBottomBarMode.Hidden -> Unit
                                         }
                                     }

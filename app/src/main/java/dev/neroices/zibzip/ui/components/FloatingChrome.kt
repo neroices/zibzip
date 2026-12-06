@@ -47,6 +47,7 @@ import androidx.compose.material.icons.rounded.ContentPaste
 import androidx.compose.material.icons.rounded.CreateNewFolder
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.DriveFileRenameOutline
+import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.PushPin
@@ -573,12 +574,16 @@ internal fun selectionMenuEntries(
     singleIsDirectory: Boolean = false,
     singlePinned: Boolean = false,
     onExtract: () -> Unit = {},
+    onOpenLocation: (() -> Unit)? = null,
     onRename: () -> Unit = {},
     onTogglePin: (() -> Unit)? = null,
     onShare: () -> Unit = {},
     onDetails: () -> Unit = {},
 ): List<SelectionMenuEntry> = buildList {
     if (singleIsArchive) add(SelectionMenuEntry("Extract", Icons.Rounded.Unarchive, onExtract))
+    if (single && onOpenLocation != null) {
+        add(SelectionMenuEntry("Open location", Icons.Rounded.FolderOpen, onOpenLocation))
+    }
     if (single) add(SelectionMenuEntry("Rename", Icons.Rounded.DriveFileRenameOutline, onRename))
     if (singleIsDirectory && onTogglePin != null) {
         add(
@@ -609,6 +614,7 @@ fun SelectionBar(
     modifier: Modifier = Modifier,
     singleIsDirectory: Boolean = false,
     singlePinned: Boolean = false,
+    onOpenLocation: (() -> Unit)? = null,
     onTogglePin: (() -> Unit)? = null,
 ) {
     var menu by remember { mutableStateOf(false) }
@@ -619,6 +625,7 @@ fun SelectionBar(
         singleIsDirectory = singleIsDirectory,
         singlePinned = singlePinned,
         onExtract = onExtract,
+        onOpenLocation = onOpenLocation,
         onRename = onRename,
         onTogglePin = onTogglePin,
         onShare = onShare,

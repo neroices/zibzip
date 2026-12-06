@@ -28,6 +28,15 @@ fun FilesSelectionBar(vm: FilesViewModel, modifier: Modifier = Modifier) {
         onCopy = { vm.copySelection(cut = false) },
         onCut = { vm.copySelection(cut = true) },
         onShowDialog = vm::showDialog,
+        onOpenLocation = if (ui.isSearching) {
+            { item ->
+                vm.clearSelection()
+                vm.closeSearch()
+                vm.open(item.parentPath)
+            }
+        } else {
+            null
+        },
         modifier = modifier,
     )
 }
@@ -39,6 +48,7 @@ internal fun ItemsSelectionBar(
     onCut: () -> Unit,
     onShowDialog: (FileDialog) -> Unit,
     modifier: Modifier = Modifier,
+    onOpenLocation: ((FileItem) -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val app = context.zibzipApp
@@ -61,6 +71,7 @@ internal fun ItemsSelectionBar(
             if (files.isEmpty()) app.toast("Folders can't be shared. Compress them first.")
             else context.shareFiles(files.map { it.path })
         },
+        onOpenLocation = single?.let { item -> onOpenLocation?.let { cb -> { cb(item) } } },
         onRename = { single?.let { onShowDialog(FileDialog.Rename(it)) } },
         onTogglePin = singleDir?.let { dir ->
             {
