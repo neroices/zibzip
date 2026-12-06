@@ -1,10 +1,18 @@
 name: CI
 
 on:
+  push:
+    branches: [ main ]
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+      - 'LICENSE'
+      - '.gitignore'
   pull_request:
     branches: [ main ]
     paths-ignore:
       - '**.md'
+      - 'docs/**'
       - 'LICENSE'
       - '.gitignore'
   workflow_dispatch:
@@ -53,30 +61,15 @@ jobs:
 
       - name: Set up Android NDK
         run: |
-          NDK_DIR=$(find "$ANDROID_HOME/ndk" -maxdepth 1 -name "30.*" 2>/dev/null | sort -V | tail -n 1)
-          if [ -z "$NDK_DIR" ]; then
-            echo "NDK 30 not found, installing ndk;30.0.16248370..."
+          NDK_DIR="$ANDROID_HOME/ndk/30.0.16248370"
+          if [ ! -d "$NDK_DIR" ]; then
             echo "y" | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --install "ndk;30.0.16248370"
-            NDK_DIR="$ANDROID_HOME/ndk/30.0.16248370"
           fi
           echo "Using Android NDK: $NDK_DIR"
-          sudo ln -sfn "$NDK_DIR" /opt/android-ndk
           echo "ANDROID_NDK_HOME=$NDK_DIR" >> "$GITHUB_ENV"
 
-      - name: Build Native Rust Core (cargo-ndk)
-        run: ./gradlew cargoNdkBuild --no-daemon
-
-      - name: Build Native Rust Core (host)
-        run: ./gradlew cargoBuildHost --no-daemon
-
-      - name: Build Debug APK
-        run: ./gradlew assembleDebug --no-daemon
-
-      - name: Run Unit Tests
-        run: ./gradlew test --no-daemon
-
-      - name: Run Detekt
-        run: ./gradlew detekt --no-daemon
+      - name: Build, Test & Lint
+        run: ./gradlew assembleDebug testDebugUnitTest detekt lintDebug --no-daemon
 
       - name: Upload Debug APK
         if: success()

@@ -1,4 +1,19 @@
 import java.util.Properties
+import javax.inject.Inject
+import org.gradle.api.DefaultTask
+import org.gradle.api.file.DirectoryProperty
+import org.gradle.api.file.RegularFileProperty
+import org.gradle.api.provider.ListProperty
+import org.gradle.api.provider.Property
+import org.gradle.api.tasks.Input
+import org.gradle.api.tasks.InputDirectory
+import org.gradle.api.tasks.InputFile
+import org.gradle.api.tasks.OutputDirectory
+import org.gradle.api.tasks.PathSensitive
+import org.gradle.api.tasks.PathSensitivity
+import org.gradle.api.tasks.TaskAction
+import org.gradle.process.ExecOperations
+import org.gradle.work.DisableCachingByDefault
 
 plugins {
     alias(libs.plugins.android.application)
@@ -8,6 +23,8 @@ plugins {
 }
 
 val baseVersion = "0.1.5"
+val pinnedNdkVersion = "30.0.16248370"
+val releaseAbis = listOf("arm64-v8a", "armeabi-v7a", "x86_64")
 
 val gitCommitCount: Int = runCatching {
     providers.exec {
@@ -15,15 +32,116 @@ val gitCommitCount: Int = runCatching {
     }.standardOutput.asText.get().trim().toInt()
 }.getOrElse { 1 }
 
-val gitHash: String = runCatching {
+val gitExactTag: String? = runCatching {
     providers.exec {
-        commandLine("git", "rev-parse", "--short=7", "HEAD")
-    }.standardOutput.asText.get().trim()
-}.getOrElse { "unknown" }
+        commandLine("git", "tag", "--points-at", "HEAD")
+    }.standardOutput.asText.get()
+        .lineSequence()
+        .map { it.trim() }
+        .firstOrNull { it.startsWith("v") }
+        ?.removePrefix("v")
+        ?.takeIf { it.isNotEmpty() }
+}.getOrNull()
 
-val isReleaseBuild = gradle.startParameter.taskNames.any {
+// AGP applies splits.abi globally across variants, so enable it only when a release task runs.
+val enableAbiSplits = gradle.startParameter.taskNames.any {
     it.contains("release", ignoreCase = true)
 }
+
+val localProperties = Properties().apply {
+    val localPropertiesFile = rootProject.layout.projectDirectory.file("local.properties").asFile
+    if (localPropertiesFile.exists()) {
+        localPropertiesFile.inputStream().use { load(it) }
+    }
+}
+
+val resolvedNdkDir: String? = (
+    project.findProperty("ndk.dir") as? String
+        ?: providers.environmentVariable("ANDROID_NDK_HOME").orNull
+        ?: localProperties.getProperty("ndk.dir")
+        ?: "/opt/android-ndk".takeIf { file(it).exists() }
+    )?.takeIf { !it.isBlank() }
+
+val sdkDirFromEnvOrLocal: String? =
+    providers.environmentVariable("ANDROID_HOME").orNull
+        ?: providers.environmentVariable("ANDROID_SDK_ROOT").orNull
+        ?: localProperties.getProperty("sdk.dir")
+
+val cargoNdkHome: String = resolvedNdkDir
+    ?: sdkDirFromEnvOrLocal?.let { "$it/ndk/$pinnedNdkVersion" }
+    ?: "/opt/android-ndk"
+
+val cargoBinPath = File(System.getProperty("user.home"), ".cargo/bin").absolutePath
+val cargoEnvPath = "$cargoBinPath:" + (providers.environmentVariable("PATH").orNull ?: "")
+
+@DisableCachingByDefault(because = "Delegates incremental compilation to Cargo")
+abstract class CargoNdkTask : DefaultTask() {
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val cargoToml: RegularFileProperty
+
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val cargoLock: RegularFileProperty
+
+    @get:InputDirectory
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val rustSrcDir: DirectoryProperty
+
+    @get:Input
+    abstract val abis: ListProperty<String>
+
+    @get:Input
+    abstract val ndkHome: Property<String>
+
+    @get:Input
+    abstract val cargoPath: Property<String>
+
+    @get:OutputDirectory
+    abstract val outputDir: DirectoryProperty
+
+    @get:Inject
+    abstract val execOperations: ExecOperations
+
+    @TaskAction
+    fun build() {
+        val workDir = cargoToml.get().asFile.parentFile
+        val outPath = outputDir.get().asFile.absolutePath
+        val targetArgs = abis.get().flatMap { listOf("-t", it) }
+        execOperations.exec {
+            workingDir = workDir
+            environment("ANDROID_NDK_HOME", ndkHome.get())
+            environment("PATH", cargoPath.get())
+            commandLine(listOf("cargo", "ndk") + targetArgs + listOf("-o", outPath, "build", "--release"))
+        }
+    }
+}
+
+val cargoNdkDebug = tasks.register<CargoNdkTask>("cargoNdkDebug") {
+    description = "Compile Rust native library for debug (arm64-v8a)"
+    group = "build"
+    cargoToml.set(rootProject.layout.projectDirectory.file("rust/Cargo.toml"))
+    cargoLock.set(rootProject.layout.projectDirectory.file("rust/Cargo.lock"))
+    rustSrcDir.set(rootProject.layout.projectDirectory.dir("rust/src"))
+    abis.set(listOf("arm64-v8a"))
+    ndkHome.set(cargoNdkHome)
+    cargoPath.set(cargoEnvPath)
+    outputDir.set(layout.buildDirectory.dir("generated/jniLibs/debug"))
+}
+
+val cargoNdkBuild = tasks.register<CargoNdkTask>("cargoNdkBuild") {
+    description = "Compile Rust native library for all release ABIs via cargo-ndk"
+    group = "build"
+    cargoToml.set(rootProject.layout.projectDirectory.file("rust/Cargo.toml"))
+    cargoLock.set(rootProject.layout.projectDirectory.file("rust/Cargo.lock"))
+    rustSrcDir.set(rootProject.layout.projectDirectory.dir("rust/src"))
+    abis.set(releaseAbis)
+    ndkHome.set(cargoNdkHome)
+    cargoPath.set(cargoEnvPath)
+    outputDir.set(layout.buildDirectory.dir("generated/jniLibs/release"))
+}
+
+var hasReleaseKeystore = false
 
 android {
     namespace = "dev.neroices.zibzip"
@@ -32,77 +150,76 @@ android {
             minorApiLevel = 2
         }
     }
-    ndkPath = "/opt/android-ndk"
-    ndkVersion = "30.0.16248370"
+    if (resolvedNdkDir != null) {
+        ndkPath = resolvedNdkDir
+    }
+    ndkVersion = pinnedNdkVersion
 
     defaultConfig {
         applicationId = "dev.neroices.zibzip"
         minSdk = 30
         targetSdk = 36
-        versionCode = if (isReleaseBuild) gitCommitCount else (gitCommitCount * 10) + 2
-        versionName = "$baseVersion-r$gitHash"
-
-        ndk {
-            abiFilters += if (isReleaseBuild) {
-                setOf("arm64-v8a", "armeabi-v7a", "x86_64")
-            } else {
-                setOf("arm64-v8a")
-            }
-        }
-    }
-
-    sourceSets {
-        getByName("main") {
-            jniLibs.directories.add("src/main/jniLibs")
-        }
-    }
-
-    val localProperties = Properties().apply {
-        val localPropertiesFile = rootProject.file("local.properties")
-        if (localPropertiesFile.exists()) {
-            localPropertiesFile.inputStream().use { load(it) }
-        }
+        versionCode = gitCommitCount * 10
+        versionName = gitExactTag ?: "$baseVersion.$gitCommitCount"
     }
 
     signingConfigs {
         create("release") {
-            val storeFilePath = localProperties.getProperty("release.storeFile")
+            val storeFilePath = providers.environmentVariable("ANDROID_KEYSTORE_PATH").orNull
+                ?: localProperties.getProperty("release.storeFile")
                 ?: localProperties.getProperty("storeFile")
                 ?: localProperties.getProperty("keystore.path")
                 ?: localProperties.getProperty("keystore.file")
-            val storePass = localProperties.getProperty("release.storePassword")
+            val storePass = providers.environmentVariable("ANDROID_KEYSTORE_PASSWORD").orNull
+                ?: localProperties.getProperty("release.storePassword")
                 ?: localProperties.getProperty("storePassword")
                 ?: localProperties.getProperty("keystore.password")
-            val kAlias = localProperties.getProperty("release.keyAlias")
+            val kAlias = providers.environmentVariable("ANDROID_KEY_ALIAS").orNull
+                ?: localProperties.getProperty("release.keyAlias")
                 ?: localProperties.getProperty("keyAlias")
                 ?: localProperties.getProperty("keystore.alias")
-            val kPass = localProperties.getProperty("release.keyPassword")
+            val kPass = providers.environmentVariable("ANDROID_KEY_PASSWORD").orNull
+                ?: localProperties.getProperty("release.keyPassword")
                 ?: localProperties.getProperty("keyPassword")
                 ?: localProperties.getProperty("keystore.keyPassword")
                 ?: storePass
 
             if (!storeFilePath.isNullOrBlank() && !storePass.isNullOrBlank() && !kAlias.isNullOrBlank()) {
-                val resolvedFile = file(storeFilePath).let { f ->
-                    if (f.isAbsolute) f else rootProject.file(storeFilePath)
+                val candidate = file(storeFilePath)
+                val resolvedFile = if (candidate.isAbsolute) {
+                    candidate
+                } else {
+                    rootProject.layout.projectDirectory.file(storeFilePath).asFile
                 }
-                storeFile = resolvedFile
-                storePassword = storePass
-                keyAlias = kAlias
-                keyPassword = kPass
+                if (resolvedFile.exists()) {
+                    storeFile = resolvedFile
+                    storePassword = storePass
+                    keyAlias = kAlias
+                    keyPassword = kPass
+                    hasReleaseKeystore = true
+                }
             }
         }
     }
 
     buildTypes {
+        debug {
+            applicationIdSuffix = ".debug"
+            if (!enableAbiSplits) {
+                ndk {
+                    abiFilters += "arm64-v8a"
+                }
+            }
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            val releaseSigning = signingConfigs.getByName("release")
-            signingConfig = if (releaseSigning.storeFile != null && releaseSigning.storeFile!!.exists()) {
-                releaseSigning
-            } else {
-                signingConfigs.getByName("debug")
+            if (!enableAbiSplits) {
+                ndk {
+                    abiFilters += releaseAbis
+                }
             }
+            signingConfig = if (hasReleaseKeystore) signingConfigs.getByName("release") else null
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
@@ -110,15 +227,15 @@ android {
         }
     }
 
-    compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_21
-        targetCompatibility = JavaVersion.VERSION_21
-    }
-
     buildFeatures {
         compose = true
         buildConfig = true
         aidl = true
+    }
+
+    lint {
+        abortOnError = true
+        checkDependencies = true
     }
 
     packaging {
@@ -140,31 +257,50 @@ android {
 
     splits {
         abi {
-            isEnable = isReleaseBuild
+            isEnable = enableAbiSplits
             reset()
-            include("arm64-v8a", "armeabi-v7a", "x86_64")
+            include(*releaseAbis.toTypedArray())
             isUniversalApk = true
         }
     }
 }
 
 kotlin {
+    jvmToolchain(21)
     compilerOptions {
-        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_21)
+        allWarningsAsErrors.set(true)
     }
 }
 
-// Map each ABI to a distinct integer code to ensure 64-bit has higher priority
+val isCiEnv = providers.environmentVariable("CI").orNull == "true"
+
+// Map each ABI to a distinct integer code so 64-bit APKs outrank 32-bit splits.
 val abiCodes = mapOf("armeabi-v7a" to 1, "arm64-v8a" to 2, "x86_64" to 3)
 androidComponents {
     onVariants { variant ->
+        val isReleaseVariant = variant.buildType == "release"
+        val cargoTask = if (isReleaseVariant) cargoNdkBuild else cargoNdkDebug
+        variant.sources.jniLibs?.addGeneratedSourceDirectory(cargoTask, CargoNdkTask::outputDir)
+
         variant.outputs.forEach { output ->
             val abi = output.filters.find {
                 it.filterType == com.android.build.api.variant.FilterConfiguration.FilterType.ABI
             }?.identifier
-            if (abi != null) {
-                output.versionCode.set((gitCommitCount * 10) + (abiCodes[abi] ?: 0))
+            if (isReleaseVariant) {
+                output.versionCode.set((gitCommitCount * 10) + (abi?.let { abiCodes[it] ?: 0 } ?: 0))
+            } else {
+                output.versionCode.set((gitCommitCount * 10) + (abi?.let { abiCodes[it] ?: 0 } ?: 2))
             }
+        }
+    }
+}
+
+tasks.matching { it.name == "packageRelease" || it.name == "bundleRelease" }.configureEach {
+    val ci = isCiEnv
+    val hasKeystore = hasReleaseKeystore
+    doFirst {
+        if (ci && !hasKeystore) {
+            throw GradleException("Release keystore is required for CI release builds")
         }
     }
 }
@@ -213,49 +349,17 @@ tasks.withType<dev.detekt.gradle.Detekt>().configureEach {
     }
 }
 
-// --- Cargo NDK Tasks per Architecture ---
-val targetAbis = listOf("arm64-v8a", "armeabi-v7a", "x86_64")
-val ndkDirPath = project.findProperty("ndk.dir") as? String
-    ?: System.getenv("ANDROID_NDK_HOME")
-    ?: "/opt/android-ndk"
-val cargoBinPath = File(System.getProperty("user.home"), ".cargo/bin").absolutePath
-val updatedPath = "$cargoBinPath:" + (System.getenv("PATH") ?: "")
-val rustDirPath = rootProject.file("rust")
-val jniLibsDirPath = file("src/main/jniLibs").absolutePath
-
-targetAbis.forEach { abi ->
-    val taskName = "cargoBuild_" + abi.replace('-', '_')
-    tasks.register<Exec>(taskName) {
-        description = "Compile Rust native library for $abi using cargo-ndk"
-        group = "build"
-        workingDir = rustDirPath
-        environment("ANDROID_NDK_HOME", ndkDirPath)
-        environment("PATH", updatedPath)
-        commandLine("cargo", "ndk", "-t", abi, "-o", jniLibsDirPath, "build", "--release")
-    }
-}
-
-tasks.register<Exec>("cargoNdkBuild") {
-    description = "Compile Rust native library for all target ABIs using cargo-ndk"
-    group = "build"
-    workingDir = rustDirPath
-    environment("ANDROID_NDK_HOME", ndkDirPath)
-    environment("PATH", updatedPath)
-    commandLine(
-        "cargo", "ndk",
-        "-t", "arm64-v8a",
-        "-t", "armeabi-v7a",
-        "-t", "x86_64",
-        "-o", jniLibsDirPath,
-        "build", "--release"
-    )
-}
+val rustDir = rootProject.layout.projectDirectory.dir("rust")
 
 tasks.register<Exec>("cargoBuildHost") {
     description = "Compile Rust native library for host desktop JVM unit tests"
     group = "build"
-    workingDir = rustDirPath
-    environment("PATH", updatedPath)
+    workingDir = rustDir.asFile
+    inputs.file(rustDir.file("Cargo.toml")).withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.file(rustDir.file("Cargo.lock")).withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.dir(rustDir.dir("src")).withPathSensitivity(PathSensitivity.RELATIVE)
+    outputs.file(rustDir.file("target/release/${System.mapLibraryName("zibzip")}"))
+    environment("PATH", cargoEnvPath)
     commandLine("cargo", "build", "--release")
 }
 
@@ -263,18 +367,8 @@ tasks.withType<Test>().configureEach {
     dependsOn("cargoBuildHost")
 }
 
-// Hook into Android's build process so the native libs are compiled when assembling APKs
-tasks.configureEach {
-    if (name == "mergeDebugJniLibFolders") {
-        dependsOn("cargoBuild_arm64_v8a")
-    } else if (name == "mergeReleaseJniLibFolders") {
-        dependsOn("cargoNdkBuild")
-    }
-}
-
 tasks.register("cargoBuild") {
-    description = "Alias to compile all architectures via cargo-ndk"
+    description = "Alias to compile all release ABIs via cargo-ndk"
     group = "build"
-    dependsOn("cargoNdkBuild")
+    dependsOn(cargoNdkBuild)
 }
-
