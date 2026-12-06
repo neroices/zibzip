@@ -107,6 +107,7 @@ import dev.neroices.zibzip.ui.files.FileDialog
 import dev.neroices.zibzip.ui.files.FilesScreen
 import dev.neroices.zibzip.ui.files.FilesSelectionBar
 import dev.neroices.zibzip.ui.files.FilesViewModel
+import dev.neroices.zibzip.ui.files.TrashScreen
 import dev.neroices.zibzip.ui.files.resolveActiveVolumePath
 import dev.neroices.zibzip.ui.editor.TextEditorArgs
 import dev.neroices.zibzip.ui.editor.TextEditorScreen
@@ -154,6 +155,7 @@ fun ZibzipRoot() {
     val hasTasks = runningTasks.isNotEmpty()
 
     var screen by rememberSaveable { mutableStateOf(AppScreen.Files) }
+    var trashReturnScreen by rememberSaveable { mutableStateOf(AppScreen.Files) }
     val viewer = viewerState
     val clipboard = clipboardState
     val barMode = resolveBottomBarMode(
@@ -246,7 +248,6 @@ fun ZibzipRoot() {
     var textEditorArgs by remember { mutableStateOf<TextEditorArgs?>(null) }
     var pdfViewerArgs by remember { mutableStateOf<PdfViewerArgs?>(null) }
     var pendingCrashReport by remember { mutableStateOf<String?>(null) }
-    val uriHandler = LocalUriHandler.current
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
@@ -309,6 +310,12 @@ fun ZibzipRoot() {
         if (next != screen) libraryVm.onTabExit()
         screen = next
     }
+    val openTrash: () -> Unit = {
+        if (screen != AppScreen.Trash) {
+            trashReturnScreen = if (screen == AppScreen.Library) AppScreen.Library else AppScreen.Files
+        }
+        openScreen(AppScreen.Trash)
+    }
 
     BackHandler(
         enabled = true,
@@ -320,6 +327,7 @@ fun ZibzipRoot() {
             imageViewerArgs != null -> imageViewerArgs = null
             viewer != null -> archivesVm.back()
             screen == AppScreen.Library && libraryVm.handleBack() -> Unit
+            screen == AppScreen.Trash -> openScreen(trashReturnScreen)
             screen != AppScreen.Files -> openScreen(AppScreen.Files)
             filesUi.selection.isNotEmpty() -> filesVm.clearSelection()
             filesUi.searchOpen -> filesVm.closeSearch()
@@ -384,6 +392,7 @@ fun ZibzipRoot() {
                                 onOpenText = { path, isReadOnly -> textEditorArgs = TextEditorArgs(path, isReadOnly) },
                                 onOpenPdf = { path -> pdfViewerArgs = PdfViewerArgs(path) },
                                 onOpenLibrary = { openScreen(AppScreen.Library) },
+                                onOpenTrash = openTrash,
                                 onOpenSettings = { openScreen(AppScreen.Settings) },
                             )
 
@@ -403,13 +412,15 @@ fun ZibzipRoot() {
                                     filesVm.open(path)
                                     openScreen(AppScreen.Files)
                                 },
-                                onOpenTrash = {
-                                    openScreen(AppScreen.Files)
-                                    filesVm.showDialog(FileDialog.Trash)
-                                },
+                                onOpenTrash = openTrash,
                                 onTogglePin = { path -> app.settings.update { it.withToggledPinnedShortcut(path) } },
                                 onRefreshStorage = filesVm::refreshVolumes,
                                 onBack = { openScreen(AppScreen.Files) },
+                            )
+
+                            AppScreen.Trash -> TrashScreen(
+                                vm = filesVm,
+                                onBack = { openScreen(trashReturnScreen) },
                             )
 
                             AppScreen.Settings -> SettingsScreen(
@@ -613,36 +624,46 @@ fun ZibzipRoot() {
         }
 
         pendingCrashReport?.let { report ->
-            CrashReportDialog(
+            PendingCrashReportDialog(
                 report = report,
-                onDismiss = {
-                    CrashReportManager.clearPendingCrashReport(context)
-                    pendingCrashReport = null
-                },
-                onCopy = {
-                    val clipboard = context.getSystemService(ClipboardManager::class.java)
-                    clipboard?.setPrimaryClip(ClipData.newPlainText("zibzip Crash Report", report))
-                    app.toast("Crash report copied to clipboard")
-                    CrashReportManager.clearPendingCrashReport(context)
-                    pendingCrashReport = null
-                },
-                onSaveToFile = {
-                    saveCrashLogLauncher.launch(CrashReportManager.getLogFileName())
-                },
-                onShare = {
-                    context.shareTextFile(report, CrashReportManager.getLogFileName())
-                },
-                onReportOnGithub = {
-                    val clipboard = context.getSystemService(ClipboardManager::class.java)
-                    clipboard?.setPrimaryClip(ClipData.newPlainText("zibzip Crash Report", report))
-                    app.toast("Crash report copied to clipboard")
-                    runCatching { uriHandler.openUri("https://github.com/neroices/zibzip/issues/new") }
+                onSaveToFile = { saveCrashLogLauncher.launch(CrashReportManager.getLogFileName()) },
+                onClear = {
                     CrashReportManager.clearPendingCrashReport(context)
                     pendingCrashReport = null
                 },
             )
         }
     }
+}
+
+@Composable
+private fun PendingCrashReportDialog(
+    report: String,
+    onSaveToFile: () -> Unit,
+    onClear: () -> Unit,
+) {
+    val context = LocalContext.current
+    val app = context.zibzipApp
+    val uriHandler = LocalUriHandler.current
+    CrashReportDialog(
+        report = report,
+        onDismiss = onClear,
+        onCopy = {
+            val clipboard = context.getSystemService(ClipboardManager::class.java)
+            clipboard?.setPrimaryClip(ClipData.newPlainText("zibzip Crash Report", report))
+            app.toast("Crash report copied to clipboard")
+            onClear()
+        },
+        onSaveToFile = onSaveToFile,
+        onShare = { context.shareTextFile(report, CrashReportManager.getLogFileName()) },
+        onReportOnGithub = {
+            val clipboard = context.getSystemService(ClipboardManager::class.java)
+            clipboard?.setPrimaryClip(ClipData.newPlainText("zibzip Crash Report", report))
+            app.toast("Crash report copied to clipboard")
+            runCatching { uriHandler.openUri("https://github.com/neroices/zibzip/issues/new") }
+            onClear()
+        },
+    )
 }
 
 private fun AnimatedContentTransitionScope<AppScreen>.rootScreenTransition(): ContentTransform {

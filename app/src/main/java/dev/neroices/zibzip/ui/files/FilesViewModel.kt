@@ -48,7 +48,6 @@ sealed interface FileDialog {
     data class Details(val items: List<FileItem>) : FileDialog
     data class Compress(val items: List<FileItem>) : FileDialog
     data class Extract(val archive: FileItem) : FileDialog
-    data object Trash : FileDialog
 }
 
 /** Where extracted files go. */

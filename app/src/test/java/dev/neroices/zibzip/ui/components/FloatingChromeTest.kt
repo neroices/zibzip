@@ -74,17 +74,19 @@ class FloatingChromeTest {
     }
 
     @Test
-    fun `resolveBottomBarMode keeps Hidden on Settings even with background selections`() {
-        assertEquals(
-            FloatingBottomBarMode.Hidden,
-            resolveBottomBarMode(
-                screen = AppScreen.Settings,
-                filesAtFolder = true,
-                filesSearchOpen = false,
-                filesHasSelection = true,
-                libraryHasSelection = true,
-            ),
-        )
+    fun `resolveBottomBarMode keeps Hidden on Settings and Trash even with background selections`() {
+        listOf(AppScreen.Settings, AppScreen.Trash).forEach { screen ->
+            assertEquals(
+                FloatingBottomBarMode.Hidden,
+                resolveBottomBarMode(
+                    screen = screen,
+                    filesAtFolder = true,
+                    filesSearchOpen = false,
+                    filesHasSelection = true,
+                    libraryHasSelection = true,
+                ),
+            )
+        }
     }
 
     @Test

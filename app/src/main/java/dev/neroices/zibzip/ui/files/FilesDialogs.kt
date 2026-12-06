@@ -31,12 +31,6 @@ internal fun FilesDialogs(vm: FilesViewModel, dialog: FileDialog?, settings: App
         onDelete = vm::delete,
         onCompress = vm::compress,
         onExtract = vm::extract,
-        trashSheet = {
-            TrashBottomSheet(
-                vm = vm,
-                onDismiss = vm::dismissDialog,
-            )
-        },
     )
 }
 
@@ -53,7 +47,6 @@ internal fun FileDialogsHost(
     onExtract: (FileItem, ExtractTarget, ConflictPolicy, String?, Boolean) -> Unit,
     onCreateFolder: (String) -> Unit = {},
     onCreateFile: (String) -> Unit = {},
-    trashSheet: @Composable () -> Unit = {},
 ) {
     when (dialog) {
         null -> Unit
@@ -111,7 +104,5 @@ internal fun FileDialogsHost(
                 onExtract(dialog.archive, target, conflict, password, keepScreenOn)
             },
         )
-
-        FileDialog.Trash -> trashSheet()
     }
 }

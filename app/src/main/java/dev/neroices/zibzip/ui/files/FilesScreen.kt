@@ -135,6 +135,7 @@ fun FilesScreen(
     onOpenText: (path: String, isReadOnly: Boolean) -> Unit = { _, _ -> },
     onOpenPdf: (path: String) -> Unit = {},
     onOpenLibrary: () -> Unit = {},
+    onOpenTrash: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
 ) {
     val ui by vm.ui.collectAsStateWithLifecycle()
@@ -157,6 +158,7 @@ fun FilesScreen(
                 storageMenuExpanded = showStorageMenu && !isWide,
                 onStorageMenuChange = { expanded -> if (!isWide) showStorageMenu = expanded },
                 onOpenLibrary = onOpenLibrary,
+                onOpenTrash = onOpenTrash,
                 onOpenSettings = onOpenSettings,
             )
             Row(Modifier.weight(1f).fillMaxWidth()) {
@@ -173,7 +175,7 @@ fun FilesScreen(
                             currentPath = ui.path,
                             pinnedShortcuts = settings.pinnedShortcuts,
                             onOpen = { targetPath -> vm.open(targetPath) },
-                            onOpenTrash = { vm.showDialog(FileDialog.Trash) },
+                            onOpenTrash = onOpenTrash,
                             onUnpinShortcut = { path ->
                                 vm.updateSettings { it.withToggledPinnedShortcut(path) }
                                 context.zibzipApp.toast("Removed \"${File(path).name}\" from shortcuts")
@@ -284,6 +286,7 @@ private fun FilesTopBar(
     storageMenuExpanded: Boolean,
     onStorageMenuChange: (Boolean) -> Unit,
     onOpenLibrary: () -> Unit,
+    onOpenTrash: () -> Unit,
     onOpenSettings: () -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
@@ -357,7 +360,7 @@ private fun FilesTopBar(
                         useTrash = settings.useTrash,
                         pinnedShortcuts = settings.pinnedShortcuts,
                         onOpenPath = vm::open,
-                        onOpenTrash = { vm.showDialog(FileDialog.Trash) },
+                        onOpenTrash = onOpenTrash,
                         modifier = Modifier.padding(start = 12.dp),
                     )
                     Spacer(Modifier.weight(1f))
@@ -384,7 +387,7 @@ private fun FilesTopBar(
                         useTrash = settings.useTrash,
                         pinnedShortcuts = settings.pinnedShortcuts,
                         onNavigate = vm::open,
-                        onOpenTrash = { vm.showDialog(FileDialog.Trash) },
+                        onOpenTrash = onOpenTrash,
                         modifier = Modifier
                             .weight(1f)
                             .padding(start = 12.dp, end = 4.dp),

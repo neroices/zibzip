@@ -103,6 +103,7 @@ import dev.neroices.zibzip.domain.formatSize
 enum class AppScreen {
     Files,
     Library,
+    Trash,
     Settings,
 }
 
