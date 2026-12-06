@@ -1,6 +1,9 @@
 package dev.neroices.zibzip.ui.library
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,6 +17,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -23,8 +27,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Search
@@ -38,6 +42,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
@@ -48,6 +53,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
@@ -66,18 +72,20 @@ import dev.neroices.zibzip.domain.StorageVolumeInfo
 import dev.neroices.zibzip.domain.formatSize
 import dev.neroices.zibzip.domain.itemsLabel
 import dev.neroices.zibzip.ui.components.EmptyState
+import dev.neroices.zibzip.ui.components.FilePreviewContent
 import dev.neroices.zibzip.ui.components.FileRow
 import dev.neroices.zibzip.ui.components.LoadingState
 import dev.neroices.zibzip.ui.components.MascotExpression
 import dev.neroices.zibzip.ui.components.SortMenuButton
 import dev.neroices.zibzip.ui.components.formatDate
 import dev.neroices.zibzip.ui.components.kindVisual
+import dev.neroices.zibzip.ui.components.rememberThumbnail
 import dev.neroices.zibzip.ui.files.FileDialogsHost
 import dev.neroices.zibzip.ui.files.ItemsSelectionBar
 import dev.neroices.zibzip.ui.files.LocalFloatingBarClearance
-import dev.neroices.zibzip.ui.files.QuickAccessShortcut
-import dev.neroices.zibzip.ui.files.ShortcutChipPill
+import dev.neroices.zibzip.ui.files.QuickAccessSection
 import dev.neroices.zibzip.ui.files.StorageVolumeCard
+import dev.neroices.zibzip.ui.files.TrashLocationCard
 import dev.neroices.zibzip.ui.files.buildQuickShortcuts
 import dev.neroices.zibzip.ui.files.openFileItem
 import dev.neroices.zibzip.zibzipApp
@@ -92,8 +100,10 @@ private fun FileCategory.fileKind(): FileKind = when (this) {
     FileCategory.Documents -> FileKind.Document
 }
 
+private const val HUB_RECENTS_LIMIT = 12
+
 @Composable
-fun CategoriesScreen(
+fun LibraryScreen(
     vm: LibraryViewModel,
     settings: AppSettings,
     onOpenArchive: (String) -> Unit,
@@ -108,12 +118,12 @@ fun CategoriesScreen(
     onOpenTrash: () -> Unit = {},
     onTogglePin: (String) -> Unit = {},
     onRefreshStorage: () -> Unit = {},
+    onBack: () -> Unit = {},
 ) {
     val ui by vm.ui.collectAsStateWithLifecycle()
-    val category = ui.selectedCategory
 
-    if (category == null) {
-        CategoryHub(
+    when (val subpage = ui.subpage) {
+        LibrarySubpage.Hub -> LibraryHub(
             ui = ui,
             vm = vm,
             settings = settings,
@@ -123,101 +133,96 @@ fun CategoriesScreen(
             onOpenTrash = onOpenTrash,
             onTogglePin = onTogglePin,
             onRefreshStorage = onRefreshStorage,
-            modifier = modifier,
-        )
-    } else {
-        val rawItems = remember(ui.categories, category) { ui.categories[category].orEmpty() }
-        val visibleItems = remember(rawItems, ui.query) { filterLibraryItems(rawItems, ui.query) }
-        val totalBytes = remember(visibleItems) { visibleItems.sumOf { it.size } }
-        val visual = kindVisual(category.fileKind())
-        val emptyTitle = "No ${category.title.lowercase()} found"
-        val emptyMessage = if (category == FileCategory.Documents) {
-            "PDFs, Office files, e-books, and text notes on storage appear here"
-        } else {
-            "${category.title} across your storage will appear here"
-        }
-
-        LibraryFileListScreen(
-            title = category.title,
-            subtitle = when {
-                ui.scanning && rawItems.isEmpty() -> "Scanning…"
-                else -> "${itemsLabel(visibleItems.size)} · ${formatSize(totalBytes)}"
-            },
-            items = visibleItems,
-            allBucketEmpty = rawItems.isEmpty(),
-            ui = ui,
-            settings = settings,
-            emptyIcon = visual.icon,
-            emptyTitle = emptyTitle,
-            emptyMessage = emptyMessage,
-            showBack = true,
-            sortOption = ui.sort,
-            onSortChange = vm::setSort,
-            onBack = { vm.openCategory(null) },
-            vm = vm,
             onOpenArchive = onOpenArchive,
             onOpenImage = onOpenImage,
             onOpenVideo = onOpenVideo,
             onOpenText = onOpenText,
             onOpenPdf = onOpenPdf,
+            onBack = onBack,
             modifier = modifier,
         )
+
+        LibrarySubpage.AllRecents -> {
+            val visibleItems = remember(ui.recents, ui.query) { filterLibraryItems(ui.recents, ui.query) }
+            LibraryFileListScreen(
+                title = "Recents",
+                subtitle = when {
+                    ui.scanning && ui.recents.isEmpty() -> "Scanning..."
+                    else -> itemsLabel(visibleItems.size)
+                },
+                items = visibleItems,
+                allBucketEmpty = ui.recents.isEmpty(),
+                ui = ui,
+                settings = settings,
+                emptyIcon = Icons.Rounded.Schedule,
+                emptyTitle = "No recent files",
+                emptyMessage = "Recently added or modified files across storage appear here",
+                showBack = true,
+                sortOption = null,
+                onSortChange = {},
+                onBack = vm::openHub,
+                vm = vm,
+                onOpenArchive = onOpenArchive,
+                onOpenImage = onOpenImage,
+                onOpenVideo = onOpenVideo,
+                onOpenText = onOpenText,
+                onOpenPdf = onOpenPdf,
+                modifier = modifier,
+            )
+        }
+
+        is LibrarySubpage.Category -> {
+            val category = subpage.category
+            val rawItems = remember(ui.categories, category) { ui.categories[category].orEmpty() }
+            val visibleItems = remember(rawItems, ui.query) { filterLibraryItems(rawItems, ui.query) }
+            val totalBytes = remember(visibleItems) { visibleItems.sumOf { it.size } }
+            val visual = kindVisual(category.fileKind())
+            val emptyTitle = "No ${category.title.lowercase()} found"
+            val emptyMessage = if (category == FileCategory.Documents) {
+                "PDFs, Office files, e-books, and text notes on storage appear here"
+            } else {
+                "${category.title} across your storage will appear here"
+            }
+
+            LibraryFileListScreen(
+                title = category.title,
+                subtitle = when {
+                    ui.scanning && rawItems.isEmpty() -> "Scanning..."
+                    else -> "${itemsLabel(visibleItems.size)} · ${formatSize(totalBytes)}"
+                },
+                items = visibleItems,
+                allBucketEmpty = rawItems.isEmpty(),
+                ui = ui,
+                settings = settings,
+                emptyIcon = visual.icon,
+                emptyTitle = emptyTitle,
+                emptyMessage = emptyMessage,
+                showBack = true,
+                sortOption = ui.sort,
+                onSortChange = vm::setSort,
+                onBack = vm::openHub,
+                vm = vm,
+                onOpenArchive = onOpenArchive,
+                onOpenImage = onOpenImage,
+                onOpenVideo = onOpenVideo,
+                onOpenText = onOpenText,
+                onOpenPdf = onOpenPdf,
+                modifier = modifier,
+            )
+        }
     }
-}
-
-@Composable
-fun RecentsScreen(
-    vm: LibraryViewModel,
-    settings: AppSettings,
-    onOpenArchive: (String) -> Unit,
-    onOpenImage: (List<String>, Int) -> Unit,
-    onOpenVideo: (String) -> Unit,
-    onOpenText: (String, Boolean) -> Unit,
-    onOpenPdf: (String) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val ui by vm.ui.collectAsStateWithLifecycle()
-    val visibleItems = remember(ui.recents, ui.query) { filterLibraryItems(ui.recents, ui.query) }
-
-    LibraryFileListScreen(
-        title = "Recents",
-        subtitle = when {
-            ui.scanning && ui.recents.isEmpty() -> "Scanning…"
-            else -> itemsLabel(visibleItems.size)
-        },
-        items = visibleItems,
-        allBucketEmpty = ui.recents.isEmpty(),
-        ui = ui,
-        settings = settings,
-        emptyIcon = Icons.Rounded.Schedule,
-        emptyTitle = "No recent files",
-        emptyMessage = "Recently added or modified files across storage appear here",
-        showBack = false,
-        sortOption = null,
-        onSortChange = {},
-        onBack = {},
-        vm = vm,
-        onOpenArchive = onOpenArchive,
-        onOpenImage = onOpenImage,
-        onOpenVideo = onOpenVideo,
-        onOpenText = onOpenText,
-        onOpenPdf = onOpenPdf,
-        modifier = modifier,
-    )
 }
 
 @Composable
 fun LibrarySelectionBar(
     vm: LibraryViewModel,
-    isCategoriesTab: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val ui by vm.ui.collectAsStateWithLifecycle()
-    val pool = remember(ui.categories, ui.selectedCategory, ui.recents, isCategoriesTab) {
-        if (isCategoriesTab) {
-            ui.selectedCategory?.let { ui.categories[it] }.orEmpty()
-        } else {
-            ui.recents
+    val pool = remember(ui.categories, ui.subpage, ui.recents) {
+        when (val subpage = ui.subpage) {
+            LibrarySubpage.Hub, LibrarySubpage.AllRecents -> ui.recents
+            is LibrarySubpage.Category -> ui.categories[subpage.category].orEmpty()
         }
     }
     val selected = remember(ui.selection, pool) { pool.filter { it.path in ui.selection } }
@@ -232,7 +237,7 @@ fun LibrarySelectionBar(
 }
 
 @Composable
-private fun CategoryHub(
+private fun LibraryHub(
     ui: LibraryUiState,
     vm: LibraryViewModel,
     settings: AppSettings,
@@ -242,162 +247,342 @@ private fun CategoryHub(
     onOpenTrash: () -> Unit,
     onTogglePin: (String) -> Unit,
     onRefreshStorage: () -> Unit,
+    onOpenArchive: (String) -> Unit,
+    onOpenImage: (List<String>, Int) -> Unit,
+    onOpenVideo: (String) -> Unit,
+    onOpenText: (String, Boolean) -> Unit,
+    onOpenPdf: (String) -> Unit,
+    onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+    val app = context.zibzipApp
     val cs = MaterialTheme.colorScheme
-    val primary = remember { context.zibzipApp.storage.primaryRoot.path }
+    val primary = remember { app.storage.primaryRoot.path }
     val shortcuts = remember(primary, settings.pinnedShortcuts) {
         buildQuickShortcuts(primaryRootPath = primary, pinnedPaths = settings.pinnedShortcuts)
     }
     LaunchedEffect(Unit) { onRefreshStorage() }
 
+    val hubRecents = remember(ui.recents) { ui.recents.take(HUB_RECENTS_LIMIT) }
     val totalCount = remember(ui.summaries) { ui.summaries.values.sumOf { it.count } }
     val totalBytes = remember(ui.summaries) { ui.summaries.values.sumOf { it.totalBytes } }
     val subtitle = when {
-        ui.scanning && !ui.scanned && totalCount == 0 -> "Scanning storage…"
-        totalCount == 0 -> "Browse files by type"
+        ui.scanning && !ui.scanned && totalCount == 0 -> "Scanning storage..."
+        totalCount == 0 -> "Recents, categories, and storage"
         else -> "${itemsLabel(totalCount)} · ${formatSize(totalBytes)}"
     }
 
-    Column(modifier = modifier.fillMaxSize()) {
-        LibraryHeaderBar(
-            title = "Categories",
-            subtitle = subtitle,
-            showBack = false,
-            onBack = {},
-            searchEnabled = false,
-            onSearch = {},
-            sortOption = null,
-            onSortChange = {},
-            scanning = ui.scanning,
-            onRefresh = {
-                onRefreshStorage()
-                vm.scan()
-            },
-        )
-
-        if (ui.scanning) {
-            LinearProgressIndicator(
-                modifier = Modifier.fillMaxWidth(),
-                color = MaterialTheme.colorScheme.primary,
-            )
-        } else {
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f))
-        }
-
-        LazyVerticalGrid(
-            columns = GridCells.Adaptive(minSize = 160.dp),
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(
-                start = 16.dp,
-                end = 16.dp,
-                top = 12.dp,
-                bottom = LocalFloatingBarClearance.current,
-            ),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            if (volumes.isNotEmpty()) {
-                item(span = { GridItemSpan(maxLineSpan) }, key = "header_storage") {
-                    Text(
-                        text = "Storage",
-                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                        color = cs.primary,
-                        modifier = Modifier.padding(start = 4.dp),
-                    )
-                }
-                items(
-                    items = volumes,
-                    key = { "vol_${it.path}" },
-                    span = { GridItemSpan(if (volumes.size == 1) maxLineSpan else 1) },
-                ) { volume ->
-                    StorageVolumeCard(
-                        volume = volume,
-                        isActive = volume.path == activeVolumePath,
-                        compact = volumes.size > 1,
-                        containerColor = cs.surfaceContainerLow,
-                        onClick = { onOpenFolder(volume.path) },
-                    )
-                }
+    Box(modifier = modifier.fillMaxSize()) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            if (ui.selection.isNotEmpty()) {
+                LibrarySelectionHeader(
+                    selectedCount = ui.selection.size,
+                    onClear = vm::clearSelection,
+                    onSelectAll = { vm.selectAll(hubRecents) },
+                )
+            } else {
+                LibraryHeaderBar(
+                    title = "Library",
+                    subtitle = subtitle,
+                    showBack = true,
+                    onBack = onBack,
+                    searchEnabled = false,
+                    onSearch = {},
+                    sortOption = null,
+                    onSortChange = {},
+                    scanning = ui.scanning,
+                    onRefresh = {
+                        onRefreshStorage()
+                        vm.scan()
+                    },
+                )
             }
 
-            if (shortcuts.isNotEmpty() || settings.useTrash) {
-                item(span = { GridItemSpan(maxLineSpan) }, key = "section_quick_access") {
-                    Column(
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.padding(top = 4.dp),
-                    ) {
+            if (ui.scanning) {
+                LinearProgressIndicator(
+                    modifier = Modifier.fillMaxWidth(),
+                    color = cs.primary,
+                )
+            } else {
+                HorizontalDivider(color = cs.outlineVariant.copy(alpha = 0.25f))
+            }
+
+            LazyVerticalGrid(
+                columns = GridCells.Adaptive(minSize = 156.dp),
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(
+                    start = 16.dp,
+                    end = 16.dp,
+                    top = 12.dp,
+                    bottom = LocalFloatingBarClearance.current,
+                ),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                item(span = { GridItemSpan(maxLineSpan) }, key = "section_recents") {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 4.dp),
+                                .padding(start = 4.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
-                                text = "Quick access",
+                                text = "Recents",
                                 style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
                                 color = cs.primary,
                             )
-                            if (settings.pinnedShortcuts.isNotEmpty()) {
-                                Text(
-                                    text = "Hold pinned to remove",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = cs.onSurfaceVariant,
-                                )
+                            if (ui.recents.isNotEmpty()) {
+                                TextButton(
+                                    onClick = { vm.openSubpage(LibrarySubpage.AllRecents) },
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                    modifier = Modifier.heightIn(min = 44.dp),
+                                ) {
+                                    Text(
+                                        text = "See all",
+                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                        color = cs.primary,
+                                    )
+                                }
                             }
                         }
-                        LazyRow(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            items(shortcuts, key = { "shortcut_${it.path}" }) { shortcut ->
-                                ShortcutChipPill(
-                                    shortcut = shortcut,
-                                    containerColor = cs.surfaceContainerLow,
-                                    onClick = { onOpenFolder(shortcut.path) },
-                                    onLongClick = if (shortcut.pinned) {
-                                        {
-                                            onTogglePin(shortcut.path)
-                                            context.zibzipApp.toast("Removed \"${shortcut.title}\" from shortcuts")
-                                        }
-                                    } else {
-                                        null
-                                    },
-                                )
+
+                        when {
+                            ui.scanning && !ui.scanned && hubRecents.isEmpty() -> {
+                                Surface(
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = cs.surfaceContainerLow,
+                                    border = BorderStroke(1.dp, cs.outlineVariant.copy(alpha = 0.25f)),
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 14.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    ) {
+                                        CircularProgressIndicator(
+                                            modifier = Modifier.size(18.dp),
+                                            strokeWidth = 2.dp,
+                                            color = cs.primary,
+                                        )
+                                        Text(
+                                            text = "Scanning recent files...",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = cs.onSurfaceVariant,
+                                        )
+                                    }
+                                }
                             }
-                            if (settings.useTrash) {
-                                item(key = "shortcut_trash") {
-                                    ShortcutChipPill(
-                                        shortcut = QuickAccessShortcut("Trash", "__trash__", Icons.Rounded.Delete),
-                                        containerColor = cs.surfaceContainerLow,
-                                        onClick = onOpenTrash,
+
+                            hubRecents.isEmpty() -> {
+                                Surface(
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = cs.surfaceContainerLow,
+                                    border = BorderStroke(1.dp, cs.outlineVariant.copy(alpha = 0.25f)),
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    Text(
+                                        text = "No recent files yet",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = cs.onSurfaceVariant,
+                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 14.dp),
+                                    )
+                                }
+                            }
+
+                            else -> LazyRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                items(hubRecents, key = { "recent_${it.path}" }) { item ->
+                                    RecentEntryCard(
+                                        item = item,
+                                        selected = item.path in ui.selection,
+                                        onClick = {
+                                            if (ui.selection.isNotEmpty()) {
+                                                vm.toggleSelection(item.path)
+                                            } else {
+                                                openFileItem(
+                                                    context = context,
+                                                    item = item,
+                                                    items = ui.recents,
+                                                    onOpenArchive = onOpenArchive,
+                                                    onOpenImage = onOpenImage,
+                                                    onOpenVideo = onOpenVideo,
+                                                    onOpenText = onOpenText,
+                                                    onOpenPdf = onOpenPdf,
+                                                )
+                                            }
+                                        },
+                                        onLongClick = { vm.toggleSelection(item.path) },
                                     )
                                 }
                             }
                         }
                     }
                 }
-            }
 
-            if (volumes.isNotEmpty() || shortcuts.isNotEmpty() || settings.useTrash) {
                 item(span = { GridItemSpan(maxLineSpan) }, key = "header_categories") {
                     Text(
                         text = "Categories",
                         style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
                         color = cs.primary,
-                        modifier = Modifier.padding(start = 4.dp, top = 4.dp),
+                        modifier = Modifier.padding(start = 4.dp, top = 6.dp),
+                    )
+                }
+
+                items(FileCategory.entries, key = { it.name }) { category ->
+                    val summary = ui.summaries[category] ?: CategorySummary()
+                    CategoryTile(
+                        category = category,
+                        summary = summary,
+                        scanning = ui.scanning && !ui.scanned,
+                        onClick = { vm.openSubpage(LibrarySubpage.Category(category)) },
+                    )
+                }
+
+                if (shortcuts.isNotEmpty()) {
+                    item(span = { GridItemSpan(maxLineSpan) }, key = "section_quick_access") {
+                        QuickAccessSection(
+                            shortcuts = shortcuts,
+                            hasPinned = settings.pinnedShortcuts.isNotEmpty(),
+                            onOpen = onOpenFolder,
+                            onUnpinShortcut = { path ->
+                                onTogglePin(path)
+                                app.toast("Removed \"${File(path).name}\" from shortcuts")
+                            },
+                            chipContainerColor = cs.surfaceContainerLow,
+                            modifier = Modifier.padding(top = 6.dp),
+                        )
+                    }
+                }
+
+                if (volumes.isNotEmpty() || settings.useTrash) {
+                    item(span = { GridItemSpan(maxLineSpan) }, key = "header_storage") {
+                        Text(
+                            text = "Storage",
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                            color = cs.primary,
+                            modifier = Modifier.padding(start = 4.dp, top = 6.dp),
+                        )
+                    }
+                    items(
+                        items = volumes,
+                        key = { "vol_${it.path}" },
+                        span = { GridItemSpan(if (volumes.size == 1) maxLineSpan else 1) },
+                    ) { volume ->
+                        StorageVolumeCard(
+                            volume = volume,
+                            isActive = volume.path == activeVolumePath,
+                            compact = true,
+                            containerColor = cs.surfaceContainerLow,
+                            onClick = { onOpenFolder(volume.path) },
+                        )
+                    }
+                    if (settings.useTrash) {
+                        item(span = { GridItemSpan(maxLineSpan) }, key = "location_trash") {
+                            TrashLocationCard(
+                                onClick = onOpenTrash,
+                                compact = true,
+                                containerColor = cs.surfaceContainerLow,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        FileDialogsHost(
+            app = app,
+            dialog = ui.dialog,
+            settings = settings,
+            suggestedArchiveName = vm::suggestedArchiveName,
+            onDismiss = vm::dismissDialog,
+            onRename = vm::rename,
+            onDelete = vm::delete,
+            onCompress = vm::compress,
+            onExtract = vm::extract,
+        )
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun RecentEntryCard(
+    item: FileItem,
+    selected: Boolean,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+) {
+    val cs = MaterialTheme.colorScheme
+    val visual = kindVisual(item.kind)
+    val thumbnail by rememberThumbnail(item.path, item.kind, item.lastModified)
+    val parentName = remember(item.path) { File(item.path).parentFile?.name.orEmpty() }
+    val meta = if (parentName.isEmpty()) {
+        formatSize(item.size)
+    } else {
+        "${formatSize(item.size)} · $parentName"
+    }
+    val shape = RoundedCornerShape(14.dp)
+
+    Surface(
+        shape = shape,
+        color = if (selected) cs.primaryContainer.copy(alpha = 0.35f) else cs.surfaceContainerLow,
+        border = BorderStroke(
+            width = if (selected) 1.5.dp else 1.dp,
+            color = if (selected) cs.primary.copy(alpha = 0.7f) else cs.outlineVariant.copy(alpha = 0.25f),
+        ),
+        modifier = Modifier
+            .width(204.dp)
+            .heightIn(min = 60.dp)
+            .clip(shape)
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(42.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(if (selected) cs.primary else visual.container),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (selected) {
+                    Icon(
+                        imageVector = Icons.Rounded.Check,
+                        contentDescription = null,
+                        tint = cs.onPrimary,
+                        modifier = Modifier.size(20.dp),
+                    )
+                } else {
+                    FilePreviewContent(
+                        title = item.name,
+                        path = item.path,
+                        kind = item.kind,
+                        visual = visual,
+                        thumbnail = thumbnail,
+                        iconSize = 20.dp,
                     )
                 }
             }
-
-            items(FileCategory.entries, key = { it.name }) { category ->
-                val summary = ui.summaries[category] ?: CategorySummary()
-                CategoryTile(
-                    category = category,
-                    summary = summary,
-                    scanning = ui.scanning && !ui.scanned,
-                    onClick = { vm.openCategory(category) },
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = item.name,
+                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
+                    color = cs.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = meta,
+                    style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                    color = cs.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }
@@ -414,52 +599,90 @@ private fun CategoryTile(
     val cs = MaterialTheme.colorScheme
     val visual = kindVisual(category.fileKind())
     val countLabel = when {
-        scanning && summary.count == 0 -> "Scanning…"
+        scanning && summary.count == 0 -> "Scanning..."
         summary.count == 0 -> "Empty"
-        else -> "${itemsLabel(summary.count)} · ${formatSize(summary.totalBytes)}"
+        else -> "${summary.count} · ${formatSize(summary.totalBytes)}"
     }
 
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(14.dp),
         color = cs.surfaceContainerLow,
         border = BorderStroke(1.dp, cs.outlineVariant.copy(alpha = 0.25f)),
+        modifier = Modifier.heightIn(min = 56.dp),
     ) {
-        Column(
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Surface(
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(10.dp),
                 color = visual.container,
-                modifier = Modifier.size(44.dp),
+                modifier = Modifier.size(36.dp),
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
                         imageVector = visual.icon,
                         contentDescription = null,
                         tint = visual.content,
-                        modifier = Modifier.size(22.dp),
+                        modifier = Modifier.size(19.dp),
                     )
                 }
             }
-            Spacer(Modifier.height(16.dp))
-            Text(
-                text = category.title,
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                color = cs.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Spacer(Modifier.height(4.dp))
-            Text(
-                text = countLabel,
-                style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
-                color = cs.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = category.title,
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                    color = cs.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = countLabel,
+                    style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                    color = cs.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun LibrarySelectionHeader(
+    selectedCount: Int,
+    onClear: () -> Unit,
+    onSelectAll: () -> Unit,
+) {
+    val cs = MaterialTheme.colorScheme
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .statusBarsPadding()
+            .heightIn(min = 56.dp)
+            .padding(horizontal = 4.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IconButton(onClick = onClear) {
+            Icon(Icons.Rounded.Close, contentDescription = "Clear selection", tint = cs.primary)
+        }
+        Text(
+            text = "$selectedCount selected",
+            style = MaterialTheme.typography.titleMedium.copy(
+                fontWeight = FontWeight.SemiBold,
+                fontFeatureSettings = "tnum",
+            ),
+            color = cs.onSurface,
+            modifier = Modifier
+                .weight(1f)
+                .padding(horizontal = 4.dp),
+        )
+        IconButton(onClick = onSelectAll) {
+            Icon(Icons.Rounded.SelectAll, contentDescription = "Select all", tint = cs.primary)
         }
     }
 }
@@ -725,7 +948,7 @@ private fun LibraryHeaderBar(
             IconButton(onClick = onBack) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                    contentDescription = "Back to categories",
+                    contentDescription = "Back",
                     tint = cs.primary,
                 )
             }

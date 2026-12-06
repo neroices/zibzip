@@ -37,6 +37,12 @@ import kotlinx.coroutines.withContext
 
 private const val MAX_RECENTS = 200
 
+sealed interface LibrarySubpage {
+    data object Hub : LibrarySubpage
+    data object AllRecents : LibrarySubpage
+    data class Category(val category: FileCategory) : LibrarySubpage
+}
+
 data class CategorySummary(
     val count: Int = 0,
     val totalBytes: Long = 0L,
@@ -46,7 +52,7 @@ data class LibraryUiState(
     val categories: Map<FileCategory, List<FileItem>> = FileCategory.entries.associateWith { emptyList() },
     val summaries: Map<FileCategory, CategorySummary> = FileCategory.entries.associateWith { CategorySummary() },
     val recents: List<FileItem> = emptyList(),
-    val selectedCategory: FileCategory? = null,
+    val subpage: LibrarySubpage = LibrarySubpage.Hub,
     val sort: SortOption = SortOption(SortField.Date, ascending = false),
     val searchOpen: Boolean = false,
     val query: String = "",
@@ -265,16 +271,18 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         return found
     }
 
-    fun openCategory(category: FileCategory?) {
+    fun openSubpage(subpage: LibrarySubpage) {
         _ui.update {
             it.copy(
-                selectedCategory = category,
+                subpage = subpage,
                 selection = emptySet(),
                 searchOpen = false,
                 query = "",
             )
         }
     }
+
+    fun openHub() = openSubpage(LibrarySubpage.Hub)
 
     fun openSearch() = _ui.update { it.copy(searchOpen = true) }
 
@@ -306,8 +314,14 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun onTabExit() {
-        clearSelection()
-        closeSearch()
+        _ui.update {
+            it.copy(
+                subpage = LibrarySubpage.Hub,
+                selection = emptySet(),
+                searchOpen = false,
+                query = "",
+            )
+        }
     }
 
     fun handleBack(): Boolean {
@@ -323,8 +337,8 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                 true
             }
 
-            state.selectedCategory != null -> {
-                openCategory(null)
+            state.subpage != LibrarySubpage.Hub -> {
+                openHub()
                 true
             }
 
@@ -421,7 +435,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun suggestedArchiveName(items: List<FileItem>): String =
-        suggestedArchiveName(items, _ui.value.selectedCategory?.title)
+        suggestedArchiveName(items, (_ui.value.subpage as? LibrarySubpage.Category)?.category?.title)
 
     private fun startOp(
         title: String,

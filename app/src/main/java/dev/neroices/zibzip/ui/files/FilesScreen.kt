@@ -1,9 +1,7 @@
 package dev.neroices.zibzip.ui.files
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -15,7 +13,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -30,13 +27,16 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.rounded.ArrowDropDown
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.FolderOpen
+import androidx.compose.material.icons.rounded.GridView
 import dev.neroices.zibzip.ui.components.MascotExpression
 import androidx.compose.material.icons.rounded.PhoneAndroid
-import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material.icons.rounded.SearchOff
 import androidx.compose.material.icons.rounded.SdCard
 import androidx.compose.material.icons.rounded.SelectAll
@@ -70,7 +70,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
@@ -86,7 +85,7 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -114,43 +113,36 @@ import kotlinx.coroutines.withContext
 import dev.neroices.zibzip.ui.components.EmptyState
 import dev.neroices.zibzip.ui.components.FileGridTile
 import dev.neroices.zibzip.ui.components.FileRow
+import dev.neroices.zibzip.ui.components.FloatingDropdownMenu
+import dev.neroices.zibzip.ui.components.FloatingMenuItem
 import dev.neroices.zibzip.ui.components.LoadingState
-import dev.neroices.zibzip.ui.components.NewItemFab
 import dev.neroices.zibzip.ui.components.SortMenuButton
 import dev.neroices.zibzip.ui.components.SortToggleMenuItem
+import dev.neroices.zibzip.ui.components.ToolbarIconButton
 import dev.neroices.zibzip.ui.components.formatDate
 
 /** Space kept free at the bottom of lists so the floating bars never cover the last rows. */
-val FloatingBarClearance = 150.dp
+val FloatingBarClearance = 96.dp
 val LocalFloatingBarClearance = androidx.compose.runtime.compositionLocalOf { FloatingBarClearance }
 
 @Composable
 fun FilesScreen(
     vm: FilesViewModel,
     onOpenArchive: (String) -> Unit,
-    showFab: Boolean,
     modifier: Modifier = Modifier,
-    fabBottomTarget: Dp = 78.dp,
     onOpenImage: (images: List<String>, initialIndex: Int) -> Unit = { _, _ -> },
     onOpenVideo: (path: String) -> Unit = {},
     onOpenText: (path: String, isReadOnly: Boolean) -> Unit = { _, _ -> },
     onOpenPdf: (path: String) -> Unit = {},
+    onOpenLibrary: () -> Unit = {},
+    onOpenSettings: () -> Unit = {},
 ) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     val items by vm.items.collectAsStateWithLifecycle()
     val settings by vm.settings.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var showStorageSheet by rememberSaveable { mutableStateOf(false) }
-
-    val fabBottomOffset by animateDpAsState(
-        targetValue = fabBottomTarget,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioNoBouncy,
-            stiffness = Spring.StiffnessMediumLow,
-        ),
-        label = "fabBottomOffset",
-    )
+    var showStorageMenu by rememberSaveable { mutableStateOf(false) }
 
     BoxWithConstraints(modifier.fillMaxSize()) {
         val isWide = maxWidth >= 600.dp || (maxWidth > maxHeight && maxWidth >= 500.dp)
@@ -161,7 +153,11 @@ fun FilesScreen(
                 count = items.size,
                 settings = settings,
                 vm = vm,
-                onOpenStorageSheet = { if (!isWide) showStorageSheet = true },
+                isWide = isWide,
+                storageMenuExpanded = showStorageMenu && !isWide,
+                onStorageMenuChange = { expanded -> if (!isWide) showStorageMenu = expanded },
+                onOpenLibrary = onOpenLibrary,
+                onOpenSettings = onOpenSettings,
             )
             Row(Modifier.weight(1f).fillMaxWidth()) {
                 if (isWide) {
@@ -274,60 +270,6 @@ fun FilesScreen(
             }
         }
 
-        val fabVisible = showFab && ui.path != null && ui.selection.isEmpty() && !ui.searchOpen
-        var fabExpanded by remember { mutableStateOf(false) }
-        LaunchedEffect(fabVisible) {
-            if (!fabVisible) fabExpanded = false
-        }
-        BackHandler(enabled = fabExpanded) {
-            fabExpanded = false
-        }
-
-        if (fabVisible) {
-            if (fabExpanded) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            onClick = { fabExpanded = false },
-                        ),
-                )
-            }
-            NewItemFab(
-                expanded = fabExpanded,
-                onExpandedChange = { fabExpanded = it },
-                onNewFolder = { vm.showDialog(FileDialog.NewFolder) },
-                onNewFile = { vm.showDialog(FileDialog.NewFile) },
-                onNewArchive = { vm.showDialog(FileDialog.Compress(emptyList())) },
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .navigationBarsPadding()
-                    .padding(end = 16.dp, bottom = fabBottomOffset),
-            )
-        }
-        if (showStorageSheet && !isWide) {
-            StorageBottomSheet(
-                volumes = ui.volumes,
-                useTrash = settings.useTrash,
-                currentPath = ui.path,
-                pinnedShortcuts = settings.pinnedShortcuts,
-                onOpen = { targetPath ->
-                    showStorageSheet = false
-                    vm.open(targetPath)
-                },
-                onOpenTrash = {
-                    showStorageSheet = false
-                    vm.showDialog(FileDialog.Trash)
-                },
-                onUnpinShortcut = { path ->
-                    vm.updateSettings { it.withToggledPinnedShortcut(path) }
-                    context.zibzipApp.toast("Removed \"${File(path).name}\" from shortcuts")
-                },
-                onDismiss = { showStorageSheet = false },
-            )
-        }
         FilesDialogs(vm, ui.dialog, settings)
     }
 }
@@ -338,7 +280,11 @@ private fun FilesTopBar(
     count: Int,
     settings: AppSettings,
     vm: FilesViewModel,
-    onOpenStorageSheet: () -> Unit,
+    isWide: Boolean,
+    storageMenuExpanded: Boolean,
+    onStorageMenuChange: (Boolean) -> Unit,
+    onOpenLibrary: () -> Unit,
+    onOpenSettings: () -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
     Column(Modifier.fillMaxWidth()) {
@@ -400,28 +346,60 @@ private fun FilesTopBar(
                 }
 
                 ui.path == null -> {
-                    RootCrumbChip(
+                    StorageMenuChip(
                         text = "Storage",
-                        onClick = onOpenStorageSheet,
+                        showDropdown = !isWide,
+                        expanded = storageMenuExpanded,
+                        onToggle = { onStorageMenuChange(true) },
+                        onDismiss = { onStorageMenuChange(false) },
+                        volumes = ui.volumes,
+                        currentPath = ui.path,
+                        useTrash = settings.useTrash,
+                        pinnedShortcuts = settings.pinnedShortcuts,
+                        onOpenPath = vm::open,
+                        onOpenTrash = { vm.showDialog(FileDialog.Trash) },
                         modifier = Modifier.padding(start = 12.dp),
                     )
                     Spacer(Modifier.weight(1f))
+                    ToolbarIconButton(
+                        icon = Icons.Rounded.GridView,
+                        description = "Library",
+                        onClick = onOpenLibrary,
+                    )
+                    ToolbarIconButton(
+                        icon = Icons.Outlined.Settings,
+                        description = "Settings",
+                        onClick = onOpenSettings,
+                    )
                 }
 
                 else -> {
                     Breadcrumbs(
                         path = ui.path.orEmpty(),
                         volumes = ui.volumes,
+                        showStorageDropdown = !isWide,
+                        storageMenuExpanded = storageMenuExpanded,
+                        onOpenStorageMenu = { onStorageMenuChange(true) },
+                        onDismissStorageMenu = { onStorageMenuChange(false) },
+                        useTrash = settings.useTrash,
+                        pinnedShortcuts = settings.pinnedShortcuts,
                         onNavigate = vm::open,
-                        onOpenStorageSheet = onOpenStorageSheet,
+                        onOpenTrash = { vm.showDialog(FileDialog.Trash) },
                         modifier = Modifier
                             .weight(1f)
                             .padding(start = 12.dp, end = 4.dp),
                     )
-                    IconButton(onClick = vm::openSearch) {
-                        Icon(Icons.Rounded.Search, "Search", tint = cs.primary)
-                    }
+                    ToolbarIconButton(
+                        icon = Icons.Rounded.GridView,
+                        description = "Library",
+                        onClick = onOpenLibrary,
+                    )
                     SortMenu(settings, vm::updateSettings)
+                    ToolbarIconButton(
+                        icon = Icons.Outlined.Settings,
+                        description = "Settings",
+                        onClick = onOpenSettings,
+                    )
                 }
             }
         }
@@ -446,8 +424,14 @@ private fun FilesTopBar(
 private fun Breadcrumbs(
     path: String,
     volumes: List<StorageVolumeInfo>,
+    showStorageDropdown: Boolean,
+    storageMenuExpanded: Boolean,
+    onOpenStorageMenu: () -> Unit,
+    onDismissStorageMenu: () -> Unit,
+    useTrash: Boolean,
+    pinnedShortcuts: List<String>,
     onNavigate: (String) -> Unit,
-    onOpenStorageSheet: () -> Unit,
+    onOpenTrash: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -472,9 +456,18 @@ private fun Breadcrumbs(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        RootCrumbChip(
+        StorageMenuChip(
             text = rootLabel,
-            onClick = onOpenStorageSheet,
+            showDropdown = showStorageDropdown,
+            expanded = storageMenuExpanded,
+            onToggle = onOpenStorageMenu,
+            onDismiss = onDismissStorageMenu,
+            volumes = volumes,
+            currentPath = path,
+            useTrash = useTrash,
+            pinnedShortcuts = pinnedShortcuts,
+            onOpenPath = onNavigate,
+            onOpenTrash = onOpenTrash,
         )
         var acc = root
         segments.forEachIndexed { i, segment ->
@@ -492,35 +485,116 @@ private fun Breadcrumbs(
 }
 
 @Composable
-private fun RootCrumbChip(
+private fun StorageMenuChip(
     text: String,
-    onClick: () -> Unit,
+    showDropdown: Boolean,
+    expanded: Boolean,
+    onToggle: () -> Unit,
+    onDismiss: () -> Unit,
+    volumes: List<StorageVolumeInfo>,
+    currentPath: String?,
+    useTrash: Boolean,
+    pinnedShortcuts: List<String>,
+    onOpenPath: (String) -> Unit,
+    onOpenTrash: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val cs = MaterialTheme.colorScheme
-    Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(12.dp),
-        color = cs.surfaceContainerHigh,
-        modifier = modifier,
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(start = 10.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
+    val activeVolumePath = remember(currentPath, volumes) {
+        resolveActiveVolumePath(currentPath, volumes)
+    }
+
+    Box(modifier = modifier) {
+        Surface(
+            onClick = { if (showDropdown) onToggle() },
+            enabled = showDropdown,
+            shape = RoundedCornerShape(12.dp),
+            color = cs.surfaceContainerHigh,
         ) {
-            Text(
-                text = text,
-                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                color = cs.onSurface,
-                maxLines = 1,
-            )
-            Icon(
-                imageVector = Icons.Rounded.ArrowDropDown,
-                contentDescription = "Switch storage",
-                tint = cs.primary,
-                modifier = Modifier.size(20.dp),
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(
+                    start = 10.dp,
+                    end = if (showDropdown) 6.dp else 10.dp,
+                    top = 6.dp,
+                    bottom = 6.dp,
+                ),
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Text(
+                    text = text,
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                    color = cs.onSurface,
+                    maxLines = 1,
+                )
+                if (showDropdown) {
+                    Icon(
+                        imageVector = Icons.Rounded.ArrowDropDown,
+                        contentDescription = "Switch storage",
+                        tint = cs.primary,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
+        }
+
+        if (showDropdown) {
+            FloatingDropdownMenu(
+                expanded = expanded,
+                onDismissRequest = onDismiss,
+                offset = DpOffset(x = 0.dp, y = 6.dp),
+            ) {
+                volumes.forEach { volume ->
+                    val label = if (volume.totalBytes > 0L) {
+                        "${volume.label} (${formatSize(volume.freeBytes)} free)"
+                    } else {
+                        volume.label
+                    }
+                    FloatingMenuItem(
+                        text = label,
+                        icon = if (volume.isRemovable) Icons.Rounded.SdCard else Icons.Rounded.PhoneAndroid,
+                        checked = volume.path == activeVolumePath,
+                        tabularNumbers = true,
+                        onClick = {
+                            onDismiss()
+                            onOpenPath(volume.path)
+                        },
+                    )
+                }
+                if (useTrash) {
+                    if (volumes.isNotEmpty()) {
+                        HorizontalDivider(
+                            color = cs.outlineVariant.copy(alpha = 0.25f),
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                        )
+                    }
+                    FloatingMenuItem(
+                        text = "Trash",
+                        icon = Icons.Rounded.Delete,
+                        onClick = {
+                            onDismiss()
+                            onOpenTrash()
+                        },
+                    )
+                }
+                if (pinnedShortcuts.isNotEmpty()) {
+                    HorizontalDivider(
+                        color = cs.outlineVariant.copy(alpha = 0.25f),
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                    )
+                    pinnedShortcuts.forEach { shortcutPath ->
+                        val name = File(shortcutPath).name.ifEmpty { shortcutPath }
+                        FloatingMenuItem(
+                            text = name,
+                            icon = Icons.Rounded.PushPin,
+                            onClick = {
+                                onDismiss()
+                                onOpenPath(shortcutPath)
+                            },
+                        )
+                    }
+                }
+            }
         }
     }
 }

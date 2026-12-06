@@ -6,34 +6,84 @@ import org.junit.Test
 class FloatingChromeTest {
 
     @Test
-    fun `resolveBottomBarMode selects FilesSelection only when Files tab has selection`() {
+    fun `resolveBottomBarMode selects FilesActions or FilesSelection on Files screen`() {
+        assertEquals(
+            FloatingBottomBarMode.FilesActions,
+            resolveBottomBarMode(
+                screen = AppScreen.Files,
+                filesAtFolder = true,
+                filesSearchOpen = false,
+                filesHasSelection = false,
+                libraryHasSelection = true,
+            ),
+        )
         assertEquals(
             FloatingBottomBarMode.FilesSelection,
-            resolveBottomBarMode(tab = Tab.Files, filesHasSelection = true, libraryHasSelection = false),
+            resolveBottomBarMode(
+                screen = AppScreen.Files,
+                filesAtFolder = true,
+                filesSearchOpen = true,
+                filesHasSelection = true,
+                libraryHasSelection = false,
+            ),
         )
         assertEquals(
-            FloatingBottomBarMode.MainNav,
-            resolveBottomBarMode(tab = Tab.Files, filesHasSelection = false, libraryHasSelection = true),
+            FloatingBottomBarMode.Hidden,
+            resolveBottomBarMode(
+                screen = AppScreen.Files,
+                filesAtFolder = true,
+                filesSearchOpen = true,
+                filesHasSelection = false,
+                libraryHasSelection = false,
+            ),
+        )
+        assertEquals(
+            FloatingBottomBarMode.Hidden,
+            resolveBottomBarMode(
+                screen = AppScreen.Files,
+                filesAtFolder = false,
+                filesSearchOpen = false,
+                filesHasSelection = false,
+                libraryHasSelection = false,
+            ),
         )
     }
 
     @Test
-    fun `resolveBottomBarMode selects LibrarySelection on Categories and Recents tabs`() {
+    fun `resolveBottomBarMode selects LibrarySelection on Library only when selected`() {
         assertEquals(
             FloatingBottomBarMode.LibrarySelection,
-            resolveBottomBarMode(tab = Tab.Categories, filesHasSelection = false, libraryHasSelection = true),
+            resolveBottomBarMode(
+                screen = AppScreen.Library,
+                filesAtFolder = true,
+                filesSearchOpen = false,
+                filesHasSelection = false,
+                libraryHasSelection = true,
+            ),
         )
         assertEquals(
-            FloatingBottomBarMode.LibrarySelection,
-            resolveBottomBarMode(tab = Tab.Recents, filesHasSelection = false, libraryHasSelection = true),
+            FloatingBottomBarMode.Hidden,
+            resolveBottomBarMode(
+                screen = AppScreen.Library,
+                filesAtFolder = true,
+                filesSearchOpen = false,
+                filesHasSelection = true,
+                libraryHasSelection = false,
+            ),
         )
     }
 
     @Test
-    fun `resolveBottomBarMode keeps MainNav on Settings even with background selections`() {
+    fun `resolveBottomBarMode keeps Hidden on Settings even with background selections`() {
         assertEquals(
-            FloatingBottomBarMode.MainNav,
-            resolveBottomBarMode(tab = Tab.Settings, filesHasSelection = true, libraryHasSelection = true),
+            FloatingBottomBarMode.Hidden,
+            resolveBottomBarMode(
+                screen = AppScreen.Settings,
+                filesAtFolder = true,
+                filesSearchOpen = false,
+                filesHasSelection = true,
+                libraryHasSelection = true,
+            ),
         )
     }
 

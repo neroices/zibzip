@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -31,16 +30,11 @@ import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material.icons.rounded.SdCard
-import androidx.compose.material3.BottomSheetDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -130,48 +124,6 @@ internal fun buildQuickShortcuts(
     return result
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun StorageBottomSheet(
-    volumes: List<StorageVolumeInfo>,
-    useTrash: Boolean = false,
-    currentPath: String? = null,
-    pinnedShortcuts: List<String> = emptyList(),
-    onOpen: (String) -> Unit,
-    onOpenTrash: () -> Unit = {},
-    onUnpinShortcut: ((String) -> Unit)? = null,
-    onDismiss: () -> Unit,
-) {
-    val sheetState = rememberBottomSheetState(
-        initialValue = SheetValue.Hidden,
-        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
-    )
-
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        sheetMaxWidth = 440.dp,
-        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
-        dragHandle = { BottomSheetDefaults.DragHandle() },
-    ) {
-        StorageNavigationContent(
-            volumes = volumes,
-            useTrash = useTrash,
-            currentPath = currentPath,
-            pinnedShortcuts = pinnedShortcuts,
-            onOpen = onOpen,
-            onOpenTrash = onOpenTrash,
-            onUnpinShortcut = onUnpinShortcut,
-            modifier = Modifier
-                .fillMaxWidth()
-                .widthIn(max = 440.dp)
-                .padding(horizontal = 16.dp)
-                .padding(bottom = 24.dp),
-        )
-    }
-}
-
 @Composable
 fun StorageNavigationContent(
     volumes: List<StorageVolumeInfo>,
@@ -210,112 +162,158 @@ fun StorageNavigationContent(
         }
 
         if (useTrash) {
-            var trashStats by remember { mutableStateOf<TrashStats?>(null) }
-            LaunchedEffect(Unit) {
-                trashStats = context.zibzipApp.trash.getTrashStats()
-            }
-
-            Surface(
+            TrashLocationCard(
                 onClick = onOpenTrash,
-                shape = RoundedCornerShape(20.dp),
-                color = cs.surfaceContainerHigh,
-                border = BorderStroke(1.dp, cs.outlineVariant.copy(alpha = 0.2f)),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Surface(
-                        shape = CircleShape,
-                        color = cs.primaryContainer,
-                        modifier = Modifier.size(40.dp),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Delete,
-                            contentDescription = null,
-                            tint = cs.onPrimaryContainer,
-                            modifier = Modifier
-                                .padding(8.dp)
-                                .fillMaxSize(),
-                        )
-                    }
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            text = "Trash",
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                            color = cs.onSurface,
-                        )
-                        val stats = trashStats
-                        Text(
-                            text = when {
-                                stats == null -> "Restore or permanently delete items"
-                                stats.count == 0 -> "Empty"
-                                else -> {
-                                    val unit = if (stats.count == 1) "item" else "items"
-                                    "${countLabel(stats.count, unit)} · ${formatSize(stats.totalBytes)}"
-                                }
-                            },
-                            style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
-                            color = cs.onSurfaceVariant,
-                        )
-                    }
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                        contentDescription = null,
-                        tint = cs.onSurfaceVariant.copy(alpha = 0.5f),
-                        modifier = Modifier.size(20.dp),
-                    )
-                }
-            }
+                containerColor = cs.surfaceContainerHigh,
+            )
         }
 
         if (shortcuts.isNotEmpty()) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 4.dp, top = 4.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = "Quick shortcuts",
-                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                    color = cs.primary,
-                )
-                if (pinnedShortcuts.isNotEmpty() && onUnpinShortcut != null) {
-                    Text(
-                        text = "Hold pinned to remove",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = cs.onSurfaceVariant,
-                    )
-                }
-            }
-
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                shortcuts.forEach { shortcut ->
-                    ShortcutChipPill(
-                        shortcut = shortcut,
-                        onClick = { onOpen(shortcut.path) },
-                        onLongClick = if (shortcut.pinned && onUnpinShortcut != null) {
-                            { onUnpinShortcut(shortcut.path) }
-                        } else {
-                            null
-                        },
-                    )
-                }
-            }
+            QuickAccessSection(
+                shortcuts = shortcuts,
+                hasPinned = pinnedShortcuts.isNotEmpty(),
+                onOpen = onOpen,
+                onUnpinShortcut = onUnpinShortcut,
+                chipContainerColor = cs.surfaceContainerHigh,
+            )
         }
 
         if (includeBottomClearance) {
             Spacer(Modifier.height(LocalFloatingBarClearance.current))
+        }
+    }
+}
+
+@Composable
+internal fun TrashLocationCard(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    compact: Boolean = false,
+    containerColor: Color = MaterialTheme.colorScheme.surfaceContainerLow,
+) {
+    val context = LocalContext.current
+    val cs = MaterialTheme.colorScheme
+    var trashStats by remember { mutableStateOf<TrashStats?>(null) }
+    LaunchedEffect(Unit) {
+        trashStats = context.zibzipApp.trash.getTrashStats()
+    }
+
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(20.dp),
+        color = containerColor,
+        border = BorderStroke(1.dp, cs.outlineVariant.copy(alpha = 0.25f)),
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(if (compact) 12.dp else 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Surface(
+                shape = CircleShape,
+                color = cs.primaryContainer,
+                modifier = Modifier.size(if (compact) 36.dp else 40.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Delete,
+                    contentDescription = null,
+                    tint = cs.onPrimaryContainer,
+                    modifier = Modifier
+                        .padding(8.dp)
+                        .fillMaxSize(),
+                )
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = "Trash",
+                    style = (
+                        if (compact) MaterialTheme.typography.titleSmall
+                        else MaterialTheme.typography.titleMedium
+                        ).copy(fontWeight = FontWeight.SemiBold),
+                    color = cs.onSurface,
+                )
+                val stats = trashStats
+                Text(
+                    text = when {
+                        stats == null -> "Restore or permanently delete items"
+                        stats.count == 0 -> "Empty"
+                        else -> {
+                            val unit = if (stats.count == 1) "item" else "items"
+                            "${countLabel(stats.count, unit)} · ${formatSize(stats.totalBytes)}"
+                        }
+                    },
+                    style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                    color = cs.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (!compact) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                    contentDescription = null,
+                    tint = cs.onSurfaceVariant.copy(alpha = 0.5f),
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+internal fun QuickAccessSection(
+    shortcuts: List<QuickAccessShortcut>,
+    hasPinned: Boolean,
+    onOpen: (String) -> Unit,
+    onUnpinShortcut: ((String) -> Unit)? = null,
+    chipContainerColor: Color = MaterialTheme.colorScheme.surfaceContainerLow,
+    modifier: Modifier = Modifier,
+) {
+    val cs = MaterialTheme.colorScheme
+    Column(
+        modifier = modifier,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 4.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = "Quick access",
+                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                color = cs.primary,
+            )
+            if (hasPinned && onUnpinShortcut != null) {
+                Text(
+                    text = "Hold pinned to remove",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = cs.onSurfaceVariant,
+                )
+            }
+        }
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            shortcuts.forEach { shortcut ->
+                ShortcutChipPill(
+                    shortcut = shortcut,
+                    containerColor = chipContainerColor,
+                    onClick = { onOpen(shortcut.path) },
+                    onLongClick = if (shortcut.pinned && onUnpinShortcut != null) {
+                        { onUnpinShortcut(shortcut.path) }
+                    } else {
+                        null
+                    },
+                )
+            }
         }
     }
 }

@@ -20,6 +20,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -79,23 +81,21 @@ import dev.neroices.zibzip.ui.archive.ArchiveViewerScreen
 import dev.neroices.zibzip.ui.archive.ArchivesViewModel
 import dev.neroices.zibzip.ui.audio.AudioMiniPlayer
 import dev.neroices.zibzip.ui.audio.MiniPlayerDock
-import dev.neroices.zibzip.ui.library.CategoriesScreen
+import dev.neroices.zibzip.ui.library.LibraryScreen
 import dev.neroices.zibzip.ui.library.LibrarySelectionBar
 import dev.neroices.zibzip.ui.library.LibraryViewModel
-import dev.neroices.zibzip.ui.library.RecentsScreen
 import dev.neroices.zibzip.ui.archive.ViewerDialog
+import dev.neroices.zibzip.ui.components.AppScreen
 import dev.neroices.zibzip.ui.components.ArchiveSelectionBar
 import dev.neroices.zibzip.ui.components.BlurConfig
 import dev.neroices.zibzip.ui.components.CrashReportDialog
+import dev.neroices.zibzip.ui.components.FilesActionBar
 import dev.neroices.zibzip.ui.components.FloatingBottomBarMode
-import dev.neroices.zibzip.ui.components.FloatingNavBar
 import dev.neroices.zibzip.ui.components.FloatingPillTransition
 import dev.neroices.zibzip.ui.components.resolveBottomBarMode
 import dev.neroices.zibzip.ui.components.LocalBlur
-import dev.neroices.zibzip.ui.components.OperationCard
 import dev.neroices.zibzip.ui.components.OperationsContainer
 import dev.neroices.zibzip.ui.components.PasteBar
-import dev.neroices.zibzip.ui.components.Tab
 import dev.neroices.zibzip.ui.files.FileDialog
 import dev.neroices.zibzip.ui.files.FilesScreen
 import dev.neroices.zibzip.ui.files.FilesSelectionBar
@@ -113,8 +113,8 @@ import dev.neroices.zibzip.ui.settings.SettingsScreen
 import kotlinx.coroutines.launch
 
 /**
- * Root composable: permission gate, the three tabs, the archive viewer overlay and the floating
- * chrome (navigation pill, selection / paste bars, operation progress, snackbars).
+ * Root composable: permission gate, the files workspace, secondary destinations (library,
+ * settings), the archive viewer overlay and the floating chrome.
  */
 @Composable
 fun ZibzipRoot() {
@@ -151,8 +151,31 @@ fun ZibzipRoot() {
     var tasksHeightPx by remember { mutableIntStateOf(0) }
     val hasTasks = runningTasks.isNotEmpty()
 
+    var screen by rememberSaveable { mutableStateOf(AppScreen.Files) }
+    val viewer = viewerState
+    val clipboard = clipboardState
+    val barMode = resolveBottomBarMode(
+        screen = screen,
+        filesAtFolder = filesUi.path != null,
+        filesSearchOpen = filesUi.searchOpen,
+        filesHasSelection = filesUi.selection.isNotEmpty(),
+        libraryHasSelection = libraryUi.selection.isNotEmpty(),
+    )
+    var lastVisibleBarMode by remember { mutableStateOf(FloatingBottomBarMode.FilesActions) }
+    if (barMode != FloatingBottomBarMode.Hidden) {
+        lastVisibleBarMode = barMode
+    }
+    val hasBottomBar = viewer == null && (
+        (screen == AppScreen.Files && clipboard != null) ||
+            barMode != FloatingBottomBarMode.Hidden
+        )
+
     val isExpandedAudioVisible = isAudioActive && miniPlayerDock == MiniPlayerDock.Expanded
-    val navBaseHeight = if (navBaseHeightPx > 0) with(density) { navBaseHeightPx.toDp() } else 60.dp
+    val navBaseHeight = when {
+        !hasBottomBar -> 0.dp
+        navBaseHeightPx > 0 -> with(density) { navBaseHeightPx.toDp() }
+        else -> 60.dp
+    }
     val expandedAudioExtra = if (expandedAudioHeightPx > 0) {
         with(density) { expandedAudioHeightPx.toDp() } + 12.dp
     } else {
@@ -177,15 +200,12 @@ fun ZibzipRoot() {
         else -> 64.dp
     }
     val navFabAnchor = navBaseHeight + 18.dp
-    val fabBottomTarget = navFabAnchor + tasksExtra + when {
-        isExpandedAudioVisible -> expandedAudioExtra
-        isAudioActive && miniPlayerDock == MiniPlayerDock.Right -> FloatingFabSize + 12.dp
-        else -> 0.dp
-    }
-
-    val fallbackChromeHeight = 80.dp + (if (isExpandedAudioVisible) expandedAudioExtra else 0.dp) + tasksExtra
+    val navBarBottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val fallbackChromeHeight = (if (hasBottomBar) 80.dp else 0.dp) +
+        (if (isExpandedAudioVisible) expandedAudioExtra else 0.dp) +
+        tasksExtra
     val effectiveChromeHeight = if (floatingChromeHeightPx > 0) with(density) { floatingChromeHeightPx.toDp() } else fallbackChromeHeight
-    val targetClearance = effectiveChromeHeight + 76.dp
+    val targetClearance = effectiveChromeHeight + navBarBottomInset + 24.dp
     val bottomClearance by animateDpAsState(
         targetValue = targetClearance,
         animationSpec = spring(
@@ -219,7 +239,6 @@ fun ZibzipRoot() {
         }
     }
 
-    var tab by rememberSaveable { mutableStateOf(Tab.Files) }
     var imageViewerArgs by remember { mutableStateOf<ImageViewerArgs?>(null) }
     var videoPlayerArgs by remember { mutableStateOf<VideoPlayerArgs?>(null) }
     var textEditorArgs by remember { mutableStateOf<TextEditorArgs?>(null) }
@@ -282,8 +301,12 @@ fun ZibzipRoot() {
         }
     }
 
-    val viewer = viewerState
     var lastBackPressTime by remember { mutableLongStateOf(0L) }
+
+    val openScreen: (AppScreen) -> Unit = { next ->
+        if (next != screen) libraryVm.onTabExit()
+        screen = next
+    }
 
     BackHandler(
         enabled = true,
@@ -294,8 +317,8 @@ fun ZibzipRoot() {
             textEditorArgs != null -> textEditorArgs = null
             imageViewerArgs != null -> imageViewerArgs = null
             viewer != null -> archivesVm.back()
-            (tab == Tab.Categories || tab == Tab.Recents) && libraryVm.handleBack() -> Unit
-            tab != Tab.Files -> tab = Tab.Files
+            screen == AppScreen.Library && libraryVm.handleBack() -> Unit
+            screen != AppScreen.Files -> openScreen(AppScreen.Files)
             filesUi.selection.isNotEmpty() -> filesVm.clearSelection()
             filesUi.searchOpen -> filesVm.closeSearch()
             !filesUi.atRoot -> filesVm.back()
@@ -327,7 +350,6 @@ fun ZibzipRoot() {
             return@Box
         }
 
-        val clipboard = clipboardState
         val hazeState = rememberHazeState()
 
         CompositionLocalProvider(
@@ -345,19 +367,19 @@ fun ZibzipRoot() {
                         .background(MaterialTheme.colorScheme.surface)
                         .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
                 ) {
-                    when (tab) {
-                        Tab.Files -> FilesScreen(
+                    when (screen) {
+                        AppScreen.Files -> FilesScreen(
                             vm = filesVm,
                             onOpenArchive = archivesVm::openArchive,
-                            showFab = clipboard == null,
-                            fabBottomTarget = fabBottomTarget,
                             onOpenImage = { imgs, idx -> imageViewerArgs = ImageViewerArgs(imgs, idx) },
                             onOpenVideo = { path -> videoPlayerArgs = VideoPlayerArgs(path) },
                             onOpenText = { path, isReadOnly -> textEditorArgs = TextEditorArgs(path, isReadOnly) },
                             onOpenPdf = { path -> pdfViewerArgs = PdfViewerArgs(path) },
+                            onOpenLibrary = { openScreen(AppScreen.Library) },
+                            onOpenSettings = { openScreen(AppScreen.Settings) },
                         )
 
-                        Tab.Categories -> CategoriesScreen(
+                        AppScreen.Library -> LibraryScreen(
                             vm = libraryVm,
                             settings = settings,
                             onOpenArchive = archivesVm::openArchive,
@@ -371,29 +393,22 @@ fun ZibzipRoot() {
                             },
                             onOpenFolder = { path ->
                                 filesVm.open(path)
-                                libraryVm.onTabExit()
-                                tab = Tab.Files
+                                openScreen(AppScreen.Files)
                             },
                             onOpenTrash = {
-                                libraryVm.onTabExit()
-                                tab = Tab.Files
+                                openScreen(AppScreen.Files)
                                 filesVm.showDialog(FileDialog.Trash)
                             },
                             onTogglePin = { path -> app.settings.update { it.withToggledPinnedShortcut(path) } },
                             onRefreshStorage = filesVm::refreshVolumes,
+                            onBack = { openScreen(AppScreen.Files) },
                         )
 
-                        Tab.Recents -> RecentsScreen(
-                            vm = libraryVm,
+                        AppScreen.Settings -> SettingsScreen(
                             settings = settings,
-                            onOpenArchive = archivesVm::openArchive,
-                            onOpenImage = { imgs, idx -> imageViewerArgs = ImageViewerArgs(imgs, idx) },
-                            onOpenVideo = { path -> videoPlayerArgs = VideoPlayerArgs(path) },
-                            onOpenText = { path, isReadOnly -> textEditorArgs = TextEditorArgs(path, isReadOnly) },
-                            onOpenPdf = { path -> pdfViewerArgs = PdfViewerArgs(path) },
+                            onUpdate = { transform -> app.settings.update(transform) },
+                            onBack = { openScreen(AppScreen.Files) },
                         )
-
-                        Tab.Settings -> SettingsScreen(settings, onUpdate = { transform -> app.settings.update(transform) })
                     }
                     if (viewer != null) {
                         ArchiveViewerScreen(
@@ -436,7 +451,7 @@ fun ZibzipRoot() {
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp),
                         ) {
-                            if (viewer == null && tab == Tab.Files && clipboard != null) {
+                            if (viewer == null && screen == AppScreen.Files && clipboard != null) {
                                 PasteBar(
                                     count = clipboard.paths.size,
                                     cut = clipboard.cut,
@@ -473,32 +488,49 @@ fun ZibzipRoot() {
                                     )
                                 }
                             } else {
-                                val barMode = resolveBottomBarMode(
-                                    tab = tab,
-                                    filesHasSelection = filesUi.selection.isNotEmpty(),
-                                    libraryHasSelection = libraryUi.selection.isNotEmpty(),
-                                )
-                                FloatingPillTransition(
-                                    targetState = barMode,
-                                    isEnteringSelection = { _, target -> target != FloatingBottomBarMode.MainNav },
-                                    modifier = Modifier
-                                        .widthIn(max = 352.dp)
-                                        .fillMaxWidth(),
-                                ) { mode ->
-                                    when (mode) {
-                                        FloatingBottomBarMode.FilesSelection -> FilesSelectionBar(filesVm)
-                                        FloatingBottomBarMode.LibrarySelection -> LibrarySelectionBar(
-                                            vm = libraryVm,
-                                            isCategoriesTab = tab == Tab.Categories,
-                                        )
-
-                                        FloatingBottomBarMode.MainNav -> FloatingNavBar(
-                                            selected = tab,
-                                            onSelect = { next ->
-                                                if (next != tab) libraryVm.onTabExit()
-                                                tab = next
-                                            },
-                                        )
+                                AnimatedVisibility(
+                                    visible = barMode != FloatingBottomBarMode.Hidden,
+                                    enter = slideInVertically(
+                                        animationSpec = spring(
+                                            dampingRatio = Spring.DampingRatioNoBouncy,
+                                            stiffness = Spring.StiffnessMediumLow,
+                                        ),
+                                    ) { height -> height / 2 } + fadeIn(
+                                        animationSpec = tween(durationMillis = 180),
+                                    ) + scaleIn(
+                                        initialScale = 0.94f,
+                                        animationSpec = tween(durationMillis = 180),
+                                    ),
+                                    exit = slideOutVertically(
+                                        animationSpec = tween(durationMillis = 140, easing = FastOutSlowInEasing),
+                                    ) { height -> height / 2 } + fadeOut(
+                                        animationSpec = tween(durationMillis = 120),
+                                    ) + scaleOut(
+                                        targetScale = 0.94f,
+                                        animationSpec = tween(durationMillis = 120),
+                                    ),
+                                ) {
+                                    FloatingPillTransition(
+                                        targetState = lastVisibleBarMode,
+                                        isEnteringSelection = { _, target ->
+                                            target == FloatingBottomBarMode.FilesSelection ||
+                                                target == FloatingBottomBarMode.LibrarySelection
+                                        },
+                                        modifier = Modifier
+                                            .widthIn(max = 352.dp)
+                                            .fillMaxWidth(),
+                                    ) { mode ->
+                                        when (mode) {
+                                            FloatingBottomBarMode.FilesActions -> FilesActionBar(
+                                                onNewFolder = { filesVm.showDialog(FileDialog.NewFolder) },
+                                                onNewFile = { filesVm.showDialog(FileDialog.NewFile) },
+                                                onNewArchive = { filesVm.showDialog(FileDialog.Compress(emptyList())) },
+                                                onSearch = filesVm::openSearch,
+                                            )
+                                            FloatingBottomBarMode.FilesSelection -> FilesSelectionBar(filesVm)
+                                            FloatingBottomBarMode.LibrarySelection -> LibrarySelectionBar(vm = libraryVm)
+                                            FloatingBottomBarMode.Hidden -> Unit
+                                        }
                                     }
                                 }
                             }

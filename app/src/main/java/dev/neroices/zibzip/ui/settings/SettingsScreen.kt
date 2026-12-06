@@ -305,6 +305,7 @@ fun SettingsScreen(
     settings: AppSettings,
     onUpdate: ((AppSettings) -> AppSettings) -> Unit,
     modifier: Modifier = Modifier,
+    onBack: () -> Unit = {},
 ) {
     var subpage by rememberSaveable { mutableStateOf(SettingsSubpage.Main) }
 
@@ -337,6 +338,7 @@ fun SettingsScreen(
             SettingsSubpage.Main -> MainSettingsPage(
                 settings = settings,
                 onUpdate = onUpdate,
+                onBack = onBack,
                 onNavigateToAbout = { subpage = SettingsSubpage.About },
             )
 
@@ -361,20 +363,14 @@ fun SettingsScreen(
 private fun MainSettingsPage(
     settings: AppSettings,
     onUpdate: ((AppSettings) -> AppSettings) -> Unit,
+    onBack: () -> Unit,
     onNavigateToAbout: () -> Unit,
 ) {
     val context = LocalContext.current
     val cs = MaterialTheme.colorScheme
 
     SettingsPageContainer {
-        Text(
-            text = "Settings",
-            style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.SemiBold),
-            color = cs.onSurface,
-            modifier = Modifier
-                .padding(top = 16.dp, bottom = 4.dp)
-                .semantics { heading() },
-        )
+        SubpageTopBar(title = "Settings", onBack = onBack)
 
         SectionHeader(icon = Icons.Outlined.Palette, title = "Appearance")
         SettingsCard {

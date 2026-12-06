@@ -1,11 +1,9 @@
 package dev.neroices.zibzip.ui.components
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -19,37 +17,25 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.NoteAdd
 import androidx.compose.material.icons.automirrored.rounded.Sort
-import androidx.compose.material.icons.outlined.Folder
-import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.PushPin
-import androidx.compose.material.icons.outlined.Schedule
-import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Archive
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
@@ -61,19 +47,15 @@ import androidx.compose.material.icons.rounded.ContentPaste
 import androidx.compose.material.icons.rounded.CreateNewFolder
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.DriveFileRenameOutline
-import androidx.compose.material.icons.rounded.Folder
-import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.PushPin
-import androidx.compose.material.icons.rounded.Schedule
-import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Unarchive
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -101,15 +83,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.HazeState
@@ -121,31 +100,30 @@ import dev.neroices.zibzip.domain.SortField
 import dev.neroices.zibzip.domain.SortOption
 import dev.neroices.zibzip.domain.formatSize
 
-enum class Tab(
-    val label: String,
-    val icon: ImageVector,
-    val unselectedIcon: ImageVector,
-) {
-    Files("Files", Icons.Rounded.Folder, Icons.Outlined.Folder),
-    Categories("Categories", Icons.Rounded.GridView, Icons.Outlined.GridView),
-    Recents("Recents", Icons.Rounded.Schedule, Icons.Outlined.Schedule),
-    Settings("Settings", Icons.Rounded.Settings, Icons.Outlined.Settings),
+enum class AppScreen {
+    Files,
+    Library,
+    Settings,
 }
 
 internal enum class FloatingBottomBarMode {
-    MainNav,
+    FilesActions,
     FilesSelection,
     LibrarySelection,
+    Hidden,
 }
 
 internal fun resolveBottomBarMode(
-    tab: Tab,
+    screen: AppScreen,
+    filesAtFolder: Boolean,
+    filesSearchOpen: Boolean,
     filesHasSelection: Boolean,
     libraryHasSelection: Boolean,
 ): FloatingBottomBarMode = when {
-    tab == Tab.Files && filesHasSelection -> FloatingBottomBarMode.FilesSelection
-    (tab == Tab.Categories || tab == Tab.Recents) && libraryHasSelection -> FloatingBottomBarMode.LibrarySelection
-    else -> FloatingBottomBarMode.MainNav
+    screen == AppScreen.Files && filesHasSelection -> FloatingBottomBarMode.FilesSelection
+    screen == AppScreen.Files && filesAtFolder && !filesSearchOpen -> FloatingBottomBarMode.FilesActions
+    screen == AppScreen.Library && libraryHasSelection -> FloatingBottomBarMode.LibrarySelection
+    else -> FloatingBottomBarMode.Hidden
 }
 
 data class BlurConfig(
@@ -297,195 +275,35 @@ fun <T> FloatingPillTransition(
     }
 }
 
-/** Full-width floating capsule navigation with a sliding active pill indicator. */
+/** Floating action pill for folder creation and search on the Files workspace. */
 @Composable
-fun FloatingNavBar(selected: Tab, onSelect: (Tab) -> Unit, modifier: Modifier = Modifier) {
-    val blur = LocalBlur.current
-    val cs = MaterialTheme.colorScheme
-
-    PillShellIfNeeded(modifier.widthIn(max = 352.dp).fillMaxWidth()) {
-        BoxWithConstraints(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(6.dp),
-        ) {
-            val tabs = Tab.entries
-            val selectedIndex = tabs.indexOf(selected).coerceAtLeast(0)
-            val tabWidth = maxWidth / tabs.size
-            val indicatorOffset by animateDpAsState(
-                targetValue = tabWidth * selectedIndex,
-                animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioNoBouncy,
-                    stiffness = Spring.StiffnessMediumLow,
-                ),
-                label = "navIndicatorOffset",
-            )
-            val indicatorColor = cs.primaryContainer.copy(alpha = if (blur.enabled) 0.56f else 0.65f)
-
-            Box(
-                modifier = Modifier
-                    .offset { IntOffset(indicatorOffset.roundToPx(), 0) }
-                    .width(tabWidth)
-                    .height(48.dp)
-                    .clip(CircleShape)
-                    .background(indicatorColor),
-            )
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .selectableGroup(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                tabs.forEach { tab ->
-                    val isSelected = tab == selected
-                    val targetTint = if (isSelected) {
-                        cs.onPrimaryContainer
-                    } else {
-                        cs.primary.copy(alpha = 0.82f)
-                    }
-                    val iconTint by animateColorAsState(targetTint, label = "navIconTint")
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(48.dp)
-                            .clip(CircleShape)
-                            .selectable(
-                                selected = isSelected,
-                                role = Role.Tab,
-                                onClick = { onSelect(tab) },
-                            ),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = if (isSelected) tab.icon else tab.unselectedIcon,
-                            contentDescription = tab.label,
-                            tint = iconTint,
-                            modifier = Modifier.size(24.dp),
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-/** "+" speed-dial button with 3 icon-only actions scrolling upward cleanly above it. */
-@Composable
-fun NewItemFab(
-    expanded: Boolean,
-    onExpandedChange: (Boolean) -> Unit,
+fun FilesActionBar(
     onNewFolder: () -> Unit,
     onNewFile: () -> Unit,
     onNewArchive: () -> Unit,
+    onSearch: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val cs = MaterialTheme.colorScheme
-    val iconRotation by animateFloatAsState(
-        targetValue = if (expanded) 45f else 0f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioNoBouncy,
-            stiffness = Spring.StiffnessMediumLow,
-        ),
-        label = "newFabRotation",
-    )
-    val containerColor by animateColorAsState(
-        targetValue = if (expanded) cs.surfaceContainerHighest else cs.primary,
-        animationSpec = tween(durationMillis = 160),
-        label = "newFabContainer",
-    )
-    val contentColor by animateColorAsState(
-        targetValue = if (expanded) cs.onSurface else cs.onPrimary,
-        animationSpec = tween(durationMillis = 160),
-        label = "newFabContent",
-    )
-
-    Column(
-        modifier = modifier,
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        val actions = listOf(
-            Triple(Icons.Rounded.Archive, "Create archive", onNewArchive),
-            Triple(Icons.AutoMirrored.Rounded.NoteAdd, "Create file", onNewFile),
-            Triple(Icons.Rounded.CreateNewFolder, "Create folder", onNewFolder),
-        )
-        actions.forEachIndexed { index, (icon, description, action) ->
-            val indexFromBottom = actions.lastIndex - index
-            AnimatedVisibility(
-                visible = expanded,
-                enter = slideInVertically(
-                    animationSpec = spring(
-                        dampingRatio = Spring.DampingRatioNoBouncy,
-                        stiffness = Spring.StiffnessMediumLow,
-                    ),
-                ) { height -> height * (indexFromBottom + 1) } + scaleIn(
-                    initialScale = 0.78f,
-                    animationSpec = tween(durationMillis = 160, delayMillis = indexFromBottom * 35),
-                ) + fadeIn(
-                    animationSpec = tween(durationMillis = 150, delayMillis = indexFromBottom * 35),
-                ),
-                exit = slideOutVertically(
-                    animationSpec = tween(durationMillis = 140, easing = FastOutSlowInEasing),
-                ) { height -> (height * (indexFromBottom + 1)) / 2 } + scaleOut(
-                    targetScale = 0.78f,
-                    animationSpec = tween(durationMillis = 120),
-                ) + fadeOut(
-                    animationSpec = tween(durationMillis = 110),
-                ),
-            ) {
-                SpeedDialIconButton(
-                    icon = icon,
-                    contentDescription = description,
-                    onClick = {
-                        onExpandedChange(false)
-                        action()
-                    },
-                )
+    PillShellIfNeeded(modifier.widthIn(max = 352.dp).fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                BarAction(Icons.Rounded.CreateNewFolder, "New folder", tint = cs.primary, onClick = onNewFolder)
             }
-        }
-
-        FloatingActionButton(
-            onClick = { onExpandedChange(!expanded) },
-            shape = CircleShape,
-            containerColor = containerColor,
-            contentColor = contentColor,
-            modifier = Modifier.size(FloatingFabSize),
-        ) {
-            Icon(
-                imageVector = Icons.Rounded.Add,
-                contentDescription = if (expanded) "Close" else "New",
-                modifier = Modifier.graphicsLayer { rotationZ = iconRotation },
-            )
-        }
-    }
-}
-
-@Composable
-private fun SpeedDialIconButton(
-    icon: ImageVector,
-    contentDescription: String,
-    onClick: () -> Unit,
-) {
-    FloatingBlurSurface(
-        shape = CircleShape,
-        tonalElevation = 4.dp,
-        shadowElevation = 6.dp,
-        modifier = Modifier
-            .size(48.dp)
-            .clip(CircleShape)
-            .clickable(onClick = onClick),
-    ) {
-        Box(
-            modifier = Modifier.size(48.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = contentDescription,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(22.dp),
-            )
+            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                BarAction(Icons.AutoMirrored.Rounded.NoteAdd, "New file", tint = cs.primary, onClick = onNewFile)
+            }
+            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                BarAction(Icons.Rounded.Archive, "New archive", tint = cs.primary, onClick = onNewArchive)
+            }
+            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                BarAction(Icons.Rounded.Search, "Search", tint = cs.primary, onClick = onSearch)
+            }
         }
     }
 }
