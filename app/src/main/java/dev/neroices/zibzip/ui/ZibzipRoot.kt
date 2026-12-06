@@ -27,7 +27,10 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
@@ -37,8 +40,11 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -61,6 +67,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
@@ -367,48 +374,55 @@ fun ZibzipRoot() {
                         .background(MaterialTheme.colorScheme.surface)
                         .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
                 ) {
-                    when (screen) {
-                        AppScreen.Files -> FilesScreen(
-                            vm = filesVm,
-                            onOpenArchive = archivesVm::openArchive,
-                            onOpenImage = { imgs, idx -> imageViewerArgs = ImageViewerArgs(imgs, idx) },
-                            onOpenVideo = { path -> videoPlayerArgs = VideoPlayerArgs(path) },
-                            onOpenText = { path, isReadOnly -> textEditorArgs = TextEditorArgs(path, isReadOnly) },
-                            onOpenPdf = { path -> pdfViewerArgs = PdfViewerArgs(path) },
-                            onOpenLibrary = { openScreen(AppScreen.Library) },
-                            onOpenSettings = { openScreen(AppScreen.Settings) },
-                        )
+                    AnimatedContent(
+                        targetState = screen,
+                        transitionSpec = { rootScreenTransition() },
+                        label = "root_screen_navigation",
+                        modifier = Modifier.fillMaxSize(),
+                    ) { targetScreen ->
+                        when (targetScreen) {
+                            AppScreen.Files -> FilesScreen(
+                                vm = filesVm,
+                                onOpenArchive = archivesVm::openArchive,
+                                onOpenImage = { imgs, idx -> imageViewerArgs = ImageViewerArgs(imgs, idx) },
+                                onOpenVideo = { path -> videoPlayerArgs = VideoPlayerArgs(path) },
+                                onOpenText = { path, isReadOnly -> textEditorArgs = TextEditorArgs(path, isReadOnly) },
+                                onOpenPdf = { path -> pdfViewerArgs = PdfViewerArgs(path) },
+                                onOpenLibrary = { openScreen(AppScreen.Library) },
+                                onOpenSettings = { openScreen(AppScreen.Settings) },
+                            )
 
-                        AppScreen.Library -> LibraryScreen(
-                            vm = libraryVm,
-                            settings = settings,
-                            onOpenArchive = archivesVm::openArchive,
-                            onOpenImage = { imgs, idx -> imageViewerArgs = ImageViewerArgs(imgs, idx) },
-                            onOpenVideo = { path -> videoPlayerArgs = VideoPlayerArgs(path) },
-                            onOpenText = { path, isReadOnly -> textEditorArgs = TextEditorArgs(path, isReadOnly) },
-                            onOpenPdf = { path -> pdfViewerArgs = PdfViewerArgs(path) },
-                            volumes = filesUi.volumes,
-                            activeVolumePath = remember(filesUi.path, filesUi.volumes) {
-                                resolveActiveVolumePath(filesUi.path, filesUi.volumes)
-                            },
-                            onOpenFolder = { path ->
-                                filesVm.open(path)
-                                openScreen(AppScreen.Files)
-                            },
-                            onOpenTrash = {
-                                openScreen(AppScreen.Files)
-                                filesVm.showDialog(FileDialog.Trash)
-                            },
-                            onTogglePin = { path -> app.settings.update { it.withToggledPinnedShortcut(path) } },
-                            onRefreshStorage = filesVm::refreshVolumes,
-                            onBack = { openScreen(AppScreen.Files) },
-                        )
+                            AppScreen.Library -> LibraryScreen(
+                                vm = libraryVm,
+                                settings = settings,
+                                onOpenArchive = archivesVm::openArchive,
+                                onOpenImage = { imgs, idx -> imageViewerArgs = ImageViewerArgs(imgs, idx) },
+                                onOpenVideo = { path -> videoPlayerArgs = VideoPlayerArgs(path) },
+                                onOpenText = { path, isReadOnly -> textEditorArgs = TextEditorArgs(path, isReadOnly) },
+                                onOpenPdf = { path -> pdfViewerArgs = PdfViewerArgs(path) },
+                                volumes = filesUi.volumes,
+                                activeVolumePath = remember(filesUi.path, filesUi.volumes) {
+                                    resolveActiveVolumePath(filesUi.path, filesUi.volumes)
+                                },
+                                onOpenFolder = { path ->
+                                    filesVm.open(path)
+                                    openScreen(AppScreen.Files)
+                                },
+                                onOpenTrash = {
+                                    openScreen(AppScreen.Files)
+                                    filesVm.showDialog(FileDialog.Trash)
+                                },
+                                onTogglePin = { path -> app.settings.update { it.withToggledPinnedShortcut(path) } },
+                                onRefreshStorage = filesVm::refreshVolumes,
+                                onBack = { openScreen(AppScreen.Files) },
+                            )
 
-                        AppScreen.Settings -> SettingsScreen(
-                            settings = settings,
-                            onUpdate = { transform -> app.settings.update(transform) },
-                            onBack = { openScreen(AppScreen.Files) },
-                        )
+                            AppScreen.Settings -> SettingsScreen(
+                                settings = settings,
+                                onUpdate = { transform -> app.settings.update(transform) },
+                                onBack = { openScreen(AppScreen.Files) },
+                            )
+                        }
                     }
                     if (viewer != null) {
                         ArchiveViewerScreen(
@@ -635,4 +649,17 @@ fun ZibzipRoot() {
             )
         }
     }
+}
+
+private fun AnimatedContentTransitionScope<AppScreen>.rootScreenTransition(): ContentTransform {
+    val forward = targetState.ordinal > initialState.ordinal
+    val slideSpec = tween<IntOffset>(durationMillis = 200, easing = FastOutSlowInEasing)
+    val fadeSpec = tween<Float>(durationMillis = 180, easing = FastOutSlowInEasing)
+    val enter = slideInHorizontally(animationSpec = slideSpec) { width ->
+        if (forward) width / 6 else -width / 6
+    } + fadeIn(animationSpec = fadeSpec)
+    val exit = slideOutHorizontally(animationSpec = slideSpec) { width ->
+        if (forward) -width / 6 else width / 6
+    } + fadeOut(animationSpec = fadeSpec)
+    return enter togetherWith exit
 }
