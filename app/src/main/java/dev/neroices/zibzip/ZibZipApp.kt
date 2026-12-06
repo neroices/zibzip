@@ -30,7 +30,7 @@ import java.io.File
  * Application object doubling as a tiny service locator. Everything here is cheap to create and
  * either stateless or intentionally process-wide (the operation runner, settings, messages).
  */
-class ZibzipApp : Application() {
+class ZibZipApp : Application() {
 
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
@@ -64,7 +64,7 @@ class ZibzipApp : Application() {
         // Run a foreground service for as long as any operation is active.
         appScope.launch {
             runner.tasks.map { it.isNotEmpty() }.distinctUntilChanged().collect { running ->
-                if (running) OperationService.start(this@ZibzipApp)
+                if (running) OperationService.start(this@ZibZipApp)
             }
         }
     }
@@ -74,4 +74,4 @@ class ZibzipApp : Application() {
     }
 }
 
-val Context.zibzipApp: ZibzipApp get() = applicationContext as ZibzipApp
+val Context.zibZipApp: ZibZipApp get() = applicationContext as ZibZipApp

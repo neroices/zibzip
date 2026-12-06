@@ -51,7 +51,7 @@ fun PermissionScreen(onPermissionResult: () -> Unit, modifier: Modifier = Modifi
         ) {
             Image(
                 painter = painterResource(R.drawable.ic_app_logo),
-                contentDescription = "zibzip",
+                contentDescription = "ZibZip",
                 modifier = Modifier
                     .size(92.dp)
                     .clip(CircleShape),
@@ -65,7 +65,7 @@ fun PermissionScreen(onPermissionResult: () -> Unit, modifier: Modifier = Modifi
             )
             Spacer(Modifier.height(12.dp))
             Text(
-                text = "zibzip needs “All files access” to browse your storage, inspect folders, and manage archive files.",
+                text = "ZibZip needs “All files access” to browse your storage, inspect folders, and manage archive files.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = cs.onSurfaceVariant,
                 textAlign = TextAlign.Center,

@@ -105,7 +105,7 @@ import dev.neroices.zibzip.domain.formatSize
 import dev.neroices.zibzip.domain.itemsLabel
 import dev.neroices.zibzip.domain.userMessage
 import dev.neroices.zibzip.ui.components.mouseDragScroll
-import dev.neroices.zibzip.zibzipApp
+import dev.neroices.zibzip.zibZipApp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -178,7 +178,7 @@ fun FilesScreen(
                             onOpenTrash = onOpenTrash,
                             onUnpinShortcut = { path ->
                                 vm.updateSettings { it.withToggledPinnedShortcut(path) }
-                                context.zibzipApp.toast("Removed \"${File(path).name}\" from shortcuts")
+                                context.zibZipApp.toast("Removed \"${File(path).name}\" from shortcuts")
                             },
                             includeBottomClearance = true,
                             modifier = Modifier
@@ -195,7 +195,7 @@ fun FilesScreen(
                     val path = ui.path
                     if (path == null) {
                         LaunchedEffect(Unit) {
-                            vm.open(context.zibzipApp.storage.primaryRoot.path)
+                            vm.open(context.zibZipApp.storage.primaryRoot.path)
                         }
                     } else {
                         FileList(
@@ -213,7 +213,7 @@ fun FilesScreen(
                                     } else {
                                         scope.launch {
                                             try {
-                                                val staged = context.zibzipApp.shizuku.stageReadableFile(item.path)
+                                                val staged = context.zibZipApp.shizuku.stageReadableFile(item.path)
                                                 val textCandidate = withContext(Dispatchers.IO) { FileTypes.isTextFile(staged) }
                                                 if (textCandidate) {
                                                     onOpenText(item.path, false)
@@ -237,7 +237,7 @@ fun FilesScreen(
                                             } catch (e: CancellationException) {
                                                 throw e
                                             } catch (t: Throwable) {
-                                                context.zibzipApp.toast(t.userMessage())
+                                                context.zibZipApp.toast(t.userMessage())
                                             }
                                         }
                                     }
@@ -438,7 +438,7 @@ private fun Breadcrumbs(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
-    val primary = remember { context.zibzipApp.storage.primaryRoot.path }
+    val primary = remember { context.zibZipApp.storage.primaryRoot.path }
     val root by remember(path, volumes) {
         derivedStateOf {
             volumes.filter { path == it.path || path.startsWith(it.path + "/") }
@@ -503,7 +503,7 @@ private fun StorageMenuChip(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
-    val primary = remember { context.zibzipApp.storage.primaryRoot.path }
+    val primary = remember { context.zibZipApp.storage.primaryRoot.path }
     val cs = MaterialTheme.colorScheme
     val activeVolumePath = remember(currentPath, volumes) {
         resolveActiveVolumePath(currentPath, volumes)

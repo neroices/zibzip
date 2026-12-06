@@ -27,7 +27,7 @@ import androidx.core.view.WindowCompat
 import dev.neroices.zibzip.data.AppSettings
 import dev.neroices.zibzip.data.ThemeMode
 
-private val ZibzipLight: ColorScheme = lightColorScheme(
+private val ZibZipLight: ColorScheme = lightColorScheme(
     primary = Color(0xFF3A5BA9),
     onPrimary = Color.White,
     primaryContainer = Color(0xFFDAE2FF),
@@ -64,7 +64,7 @@ private val ZibzipLight: ColorScheme = lightColorScheme(
     surfaceContainerHighest = Color(0xFFE2E4EB),
 )
 
-private val ZibzipDark: ColorScheme = darkColorScheme(
+private val ZibZipDark: ColorScheme = darkColorScheme(
     primary = Color(0xFFB2C5FF),
     onPrimary = Color(0xFF001847),
     primaryContainer = Color(0xFF1E3F8A),
@@ -102,7 +102,7 @@ private val ZibzipDark: ColorScheme = darkColorScheme(
 )
 
 /** Compact type scale: rows stay dense while sizes keep Material 3's hierarchy. */
-private val ZibzipTypography = Typography(
+private val ZibZipTypography = Typography(
     titleLarge = TextStyle(fontSize = 22.sp, lineHeight = 28.sp, fontWeight = FontWeight.SemiBold),
     titleMedium = TextStyle(fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.1.sp),
     titleSmall = TextStyle(fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.1.sp),
@@ -114,7 +114,7 @@ private val ZibzipTypography = Typography(
     labelSmall = TextStyle(fontSize = 11.sp, lineHeight = 14.sp, letterSpacing = 0.2.sp, fontFeatureSettings = "tnum"),
 )
 
-private val ZibzipShapes = Shapes(
+private val ZibZipShapes = Shapes(
     extraSmall = RoundedCornerShape(6.dp),
     small = RoundedCornerShape(10.dp),
     medium = RoundedCornerShape(14.dp),
@@ -123,7 +123,7 @@ private val ZibzipShapes = Shapes(
 )
 
 @Composable
-fun ZibzipTheme(settings: AppSettings, content: @Composable () -> Unit) {
+fun ZibZipTheme(settings: AppSettings, content: @Composable () -> Unit) {
     val dark = when (settings.theme) {
         ThemeMode.System -> isSystemInDarkTheme()
         ThemeMode.Light -> false
@@ -133,8 +133,8 @@ fun ZibzipTheme(settings: AppSettings, content: @Composable () -> Unit) {
     val scheme = when {
         settings.dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
             if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        dark -> ZibzipDark
-        else -> ZibzipLight
+        dark -> ZibZipDark
+        else -> ZibZipLight
     }
 
     val view = LocalView.current
@@ -149,8 +149,8 @@ fun ZibzipTheme(settings: AppSettings, content: @Composable () -> Unit) {
 
     MaterialTheme(
         colorScheme = scheme,
-        typography = ZibzipTypography,
-        shapes = ZibzipShapes
+        typography = ZibZipTypography,
+        shapes = ZibZipShapes
     ) {
         CompositionLocalProvider(
             LocalContentColor provides scheme.onSurface,

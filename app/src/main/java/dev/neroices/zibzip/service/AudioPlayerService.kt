@@ -20,7 +20,7 @@ import androidx.core.app.ServiceCompat
 import dev.neroices.zibzip.MainActivity
 import dev.neroices.zibzip.R
 import dev.neroices.zibzip.audio.AudioPlaybackState
-import dev.neroices.zibzip.zibzipApp
+import dev.neroices.zibzip.zibZipApp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -40,30 +40,30 @@ class AudioPlayerService : Service() {
     override fun onCreate() {
         super.onCreate()
         createChannel()
-        mediaSession = MediaSession(this, "ZibzipMediaSession").apply {
+        mediaSession = MediaSession(this, "ZibZipMediaSession").apply {
             setCallback(object : MediaSession.Callback() {
                 override fun onPlay() {
-                    zibzipApp.audioPlayer.resume()
+                    zibZipApp.audioPlayer.resume()
                 }
 
                 override fun onPause() {
-                    zibzipApp.audioPlayer.pause()
+                    zibZipApp.audioPlayer.pause()
                 }
 
                 override fun onSkipToNext() {
-                    zibzipApp.audioPlayer.next()
+                    zibZipApp.audioPlayer.next()
                 }
 
                 override fun onSkipToPrevious() {
-                    zibzipApp.audioPlayer.previous()
+                    zibZipApp.audioPlayer.previous()
                 }
 
                 override fun onSeekTo(pos: Long) {
-                    zibzipApp.audioPlayer.seekTo(pos.toInt())
+                    zibZipApp.audioPlayer.seekTo(pos.toInt())
                 }
 
                 override fun onStop() {
-                    zibzipApp.audioPlayer.stopAndClose()
+                    zibZipApp.audioPlayer.stopAndClose()
                     stopForeground(STOP_FOREGROUND_REMOVE)
                     stopSelf()
                 }
@@ -74,18 +74,18 @@ class AudioPlayerService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
-            ACTION_PLAY_PAUSE -> zibzipApp.audioPlayer.togglePlayPause()
-            ACTION_PREV -> zibzipApp.audioPlayer.previous()
-            ACTION_NEXT -> zibzipApp.audioPlayer.next()
+            ACTION_PLAY_PAUSE -> zibZipApp.audioPlayer.togglePlayPause()
+            ACTION_PREV -> zibZipApp.audioPlayer.previous()
+            ACTION_NEXT -> zibZipApp.audioPlayer.next()
             ACTION_CLOSE -> {
-                zibzipApp.audioPlayer.stopAndClose()
+                zibZipApp.audioPlayer.stopAndClose()
                 stopForeground(STOP_FOREGROUND_REMOVE)
                 stopSelf()
                 return START_NOT_STICKY
             }
         }
 
-        val currentState = zibzipApp.audioPlayer.state.value
+        val currentState = zibZipApp.audioPlayer.state.value
         if (currentState == null) {
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf()
@@ -110,7 +110,7 @@ class AudioPlayerService : Service() {
             var lastReportedPos: Int = 0
             var lastReportedTime: Long = 0L
 
-            zibzipApp.audioPlayer.state.collect { state ->
+            zibZipApp.audioPlayer.state.collect { state ->
                 if (state == null) {
                     stopForeground(STOP_FOREGROUND_REMOVE)
                     stopSelf()

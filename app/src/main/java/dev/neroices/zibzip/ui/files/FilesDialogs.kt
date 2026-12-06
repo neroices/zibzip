@@ -2,7 +2,7 @@ package dev.neroices.zibzip.ui.files
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
-import dev.neroices.zibzip.ZibzipApp
+import dev.neroices.zibzip.ZibZipApp
 import dev.neroices.zibzip.data.AppSettings
 import dev.neroices.zibzip.domain.ArchiveFormat
 import dev.neroices.zibzip.domain.ConflictPolicy
@@ -13,12 +13,12 @@ import dev.neroices.zibzip.ui.archive.CompressDialog
 import dev.neroices.zibzip.ui.archive.ExtractDialog
 import dev.neroices.zibzip.ui.components.ConfirmDialog
 import dev.neroices.zibzip.ui.components.NameDialog
-import dev.neroices.zibzip.zibzipApp
+import dev.neroices.zibzip.zibZipApp
 import java.io.File
 
 @Composable
 internal fun FilesDialogs(vm: FilesViewModel, dialog: FileDialog?, settings: AppSettings) {
-    val app = LocalContext.current.zibzipApp
+    val app = LocalContext.current.zibZipApp
     FileDialogsHost(
         app = app,
         dialog = dialog,
@@ -36,7 +36,7 @@ internal fun FilesDialogs(vm: FilesViewModel, dialog: FileDialog?, settings: App
 
 @Composable
 internal fun FileDialogsHost(
-    app: ZibzipApp,
+    app: ZibZipApp,
     dialog: FileDialog?,
     settings: AppSettings,
     suggestedArchiveName: (List<FileItem>) -> String,

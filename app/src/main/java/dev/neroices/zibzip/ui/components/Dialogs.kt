@@ -609,7 +609,7 @@ fun CrashReportDialog(
         iconContainerColor = cs.errorContainer,
         iconContentColor = cs.error,
         title = "Crash Detected",
-        subtitle = "zibzip crashed in the previous session",
+        subtitle = "ZibZip crashed in the previous session",
         confirmLabel = "Copy Report",
         cancelLabel = "Dismiss",
         onConfirm = onCopy,

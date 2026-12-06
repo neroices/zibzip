@@ -4,7 +4,7 @@ import android.app.Application
 import android.provider.MediaStore
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import dev.neroices.zibzip.ZibzipApp
+import dev.neroices.zibzip.ZibZipApp
 import dev.neroices.zibzip.data.IoSupport
 import dev.neroices.zibzip.data.TrashManager
 import dev.neroices.zibzip.domain.ArchiveFormat
@@ -124,7 +124,7 @@ internal fun filterLibraryItems(items: List<FileItem>, query: String): List<File
 
 class LibraryViewModel(application: Application) : AndroidViewModel(application) {
 
-    private val app = application as ZibzipApp
+    private val app = application as ZibZipApp
     private val _ui = MutableStateFlow(LibraryUiState())
     val ui: StateFlow<LibraryUiState> = _ui.asStateFlow()
 

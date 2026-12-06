@@ -35,7 +35,7 @@ import dev.neroices.zibzip.domain.formatSize
 import dev.neroices.zibzip.domain.userMessage
 import dev.neroices.zibzip.ui.openFile
 import dev.neroices.zibzip.ui.shareFiles
-import dev.neroices.zibzip.zibzipApp
+import dev.neroices.zibzip.zibZipApp
 import io.github.rosemoe.sora.widget.CodeEditor
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -113,12 +113,12 @@ fun TextEditorScreen(
         }
         scope.launch {
             try {
-                val staged = context.zibzipApp.shizuku.stageReadableFile(path)
+                val staged = context.zibZipApp.shizuku.stageReadableFile(path)
                 if (share) context.shareFiles(listOf(staged.absolutePath)) else context.openFile(staged.absolutePath)
             } catch (e: CancellationException) {
                 throw e
             } catch (t: Throwable) {
-                context.zibzipApp.toast(t.userMessage())
+                context.zibZipApp.toast(t.userMessage())
             }
         }
     }
@@ -128,7 +128,7 @@ fun TextEditorScreen(
         loadError = null
         scope.launch(Dispatchers.IO) {
             try {
-                val shizuku = context.zibzipApp.shizuku
+                val shizuku = context.zibZipApp.shizuku
                 val exists = if (isRestricted) shizuku.exists(path) else file.exists()
                 if (!exists) {
                     withContext(Dispatchers.Main) {
@@ -184,7 +184,7 @@ fun TextEditorScreen(
         showMarkdownPreview = (SyntaxLanguage.detect(File(path).name) == SyntaxLanguage.Markdown)
         val size = try {
             withContext(Dispatchers.IO) {
-                if (isRestricted) context.zibzipApp.shizuku.length(path)
+                if (isRestricted) context.zibZipApp.shizuku.length(path)
                 else if (file.exists()) file.length() else 0L
             }
         } catch (e: CancellationException) {
@@ -213,7 +213,7 @@ fun TextEditorScreen(
 
     fun saveContent(onSuccess: () -> Unit = {}) {
         if (isReadOnly) {
-            context.zibzipApp.toast("File is opened in read-only mode")
+            context.zibZipApp.toast("File is opened in read-only mode")
             return
         }
         isSaving = true
@@ -221,7 +221,7 @@ fun TextEditorScreen(
         scope.launch(Dispatchers.IO) {
             try {
                 if (isRestricted) {
-                    context.zibzipApp.shizuku.writeText(path, textToSave)
+                    context.zibZipApp.shizuku.writeText(path, textToSave)
                 } else {
                     val parentDir = file.parentFile ?: file.absoluteFile.parentFile ?: File(".")
                     val tempFile = File.createTempFile(".${file.name}".padEnd(3, '_'), ".tmp", parentDir)
@@ -241,7 +241,7 @@ fun TextEditorScreen(
                     fileContent = textToSave
                     isDirty = false
                     isSaving = false
-                    context.zibzipApp.toast("Saved $fileName")
+                    context.zibZipApp.toast("Saved $fileName")
                     onSuccess()
                 }
             } catch (e: CancellationException) {
@@ -249,7 +249,7 @@ fun TextEditorScreen(
             } catch (t: Throwable) {
                 withContext(Dispatchers.Main) {
                     isSaving = false
-                    context.zibzipApp.toast("Error saving: ${t.userMessage()}")
+                    context.zibZipApp.toast("Error saving: ${t.userMessage()}")
                 }
             }
         }
@@ -335,7 +335,7 @@ fun TextEditorScreen(
                     val clipboard = context.getSystemService(ClipboardManager::class.java)
                     val currentText = editorInstance?.text?.toString() ?: fileContent
                     clipboard?.setPrimaryClip(ClipData.newPlainText(fileName, currentText))
-                    context.zibzipApp.toast("Copied all text to clipboard")
+                    context.zibZipApp.toast("Copied all text to clipboard")
                 },
                 onOpenExternal = { launchExternalAction(share = false) },
                 onShare = { launchExternalAction(share = true) },

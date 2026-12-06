@@ -61,8 +61,8 @@ class SettingsScreenTest {
     @Test
     fun `writeUtf8Text writes UTF-8 payload when stream is opened`() {
         val buffer = ByteArrayOutputStream()
-        writeUtf8Text({ buffer }, "zibzip diagnostics\nline 2")
-        assertEquals("zibzip diagnostics\nline 2", buffer.toString(Charsets.UTF_8.name()))
+        writeUtf8Text({ buffer }, "ZibZip diagnostics\nline 2")
+        assertEquals("ZibZip diagnostics\nline 2", buffer.toString(Charsets.UTF_8.name()))
     }
 
     @Test

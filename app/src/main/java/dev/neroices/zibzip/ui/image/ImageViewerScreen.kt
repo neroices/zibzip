@@ -45,7 +45,7 @@ import androidx.compose.material.icons.automirrored.outlined.RotateRight
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.outlined.Share
 import dev.neroices.zibzip.ui.components.MascotExpression
-import dev.neroices.zibzip.ui.components.ZibzipMascot
+import dev.neroices.zibzip.ui.components.ZibbyMascot
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalIconButton
@@ -588,7 +588,7 @@ private fun ImageViewerPage(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                     modifier = Modifier.padding(32.dp),
                 ) {
-                    ZibzipMascot(
+                    ZibbyMascot(
                         expression = MascotExpression.Dizzy,
                         onDarkCanvas = true,
                         modifier = Modifier.size(84.dp),

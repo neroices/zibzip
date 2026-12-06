@@ -4,7 +4,7 @@ import android.app.Application
 import android.provider.MediaStore
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import dev.neroices.zibzip.ZibzipApp
+import dev.neroices.zibzip.ZibZipApp
 import dev.neroices.zibzip.data.AppSettings
 import dev.neroices.zibzip.data.TrashManager
 import dev.neroices.zibzip.domain.ArchiveEntryItem
@@ -15,7 +15,7 @@ import dev.neroices.zibzip.domain.FileClipboard
 import dev.neroices.zibzip.domain.FileItem
 import dev.neroices.zibzip.domain.FileKind
 import dev.neroices.zibzip.domain.FileTypes
-import dev.neroices.zibzip.domain.ZibzipException
+import dev.neroices.zibzip.domain.ZibZipException
 import dev.neroices.zibzip.domain.ProgressListener
 import dev.neroices.zibzip.domain.itemsLabel
 import dev.neroices.zibzip.domain.userMessage
@@ -68,7 +68,7 @@ data class ViewerState(
 
 class ArchivesViewModel(application: Application) : AndroidViewModel(application) {
 
-    private val app: ZibzipApp get() = getApplication()
+    private val app: ZibZipApp get() = getApplication()
 
     private val _list = MutableStateFlow(ArchiveListState())
     val list: StateFlow<ArchiveListState> = _list.asStateFlow()
@@ -231,9 +231,9 @@ class ArchivesViewModel(application: Application) : AndroidViewModel(application
                 }
             } catch (e: CancellationException) {
                 throw e
-            } catch (e: ZibzipException.PasswordRequired) {
+            } catch (e: ZibZipException.PasswordRequired) {
                 _viewer.update { it?.copy(loading = false, dialog = ViewerDialog.Password(wrong = false)) }
-            } catch (e: ZibzipException.WrongPassword) {
+            } catch (e: ZibZipException.WrongPassword) {
                 _viewer.update { it?.copy(loading = false, dialog = ViewerDialog.Password(wrong = true)) }
             } catch (t: Throwable) {
                 _viewer.update { it?.copy(loading = false, error = t.userMessage()) }
@@ -340,7 +340,7 @@ class ArchivesViewModel(application: Application) : AndroidViewModel(application
             showDialog(ViewerDialog.Password(wrong = false))
             return
         }
-        val out = File(app.cacheDir, "${ZibzipApp.OPEN_CACHE_DIR}/${System.nanoTime()}")
+        val out = File(app.cacheDir, "${ZibZipApp.OPEN_CACHE_DIR}/${System.nanoTime()}")
         startOp("Opening ${entry.name}") { p ->
             app.archives.extract(
                 archive = File(v.path), destDir = out, selection = setOf(entry.path),

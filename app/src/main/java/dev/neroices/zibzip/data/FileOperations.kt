@@ -3,7 +3,7 @@ package dev.neroices.zibzip.data
 import dev.neroices.zibzip.data.shizuku.ShizukuFileBridge
 import dev.neroices.zibzip.domain.ProgressListener
 import dev.neroices.zibzip.domain.ProtectedStoragePaths
-import dev.neroices.zibzip.domain.ZibzipException
+import dev.neroices.zibzip.domain.ZibZipException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -24,7 +24,7 @@ data class FolderStats(val bytes: Long, val files: Int, val folders: Int)
 class FileOperations(private val shizuku: ShizukuFileBridge? = null) {
 
     private fun bridgeOrDenied(path: String): ShizukuFileBridge =
-        shizuku ?: throw ZibzipException.PermissionDenied(path)
+        shizuku ?: throw ZibZipException.PermissionDenied(path)
 
     suspend fun createFolder(parent: File, name: String): File {
         val clean = name.trim()
@@ -33,9 +33,9 @@ class FileOperations(private val shizuku: ShizukuFileBridge? = null) {
         if (ProtectedStoragePaths.isRestrictedAndroidPath(parent.absolutePath)) {
             return createFolderRestricted(parent, target, clean)
         }
-        if (target.exists()) throw ZibzipException.AlreadyExists(clean)
-        if (!parent.canWrite()) throw ZibzipException.PermissionDenied(parent.path)
-        if (!target.mkdir()) throw ZibzipException.Io("Could not create \"$clean\"")
+        if (target.exists()) throw ZibZipException.AlreadyExists(clean)
+        if (!parent.canWrite()) throw ZibZipException.PermissionDenied(parent.path)
+        if (!target.mkdir()) throw ZibZipException.Io("Could not create \"$clean\"")
         return target
     }
 
@@ -46,10 +46,10 @@ class FileOperations(private val shizuku: ShizukuFileBridge? = null) {
         if (ProtectedStoragePaths.isRestrictedAndroidPath(parent.absolutePath)) {
             return createFileRestricted(parent, target, clean)
         }
-        if (target.exists()) throw ZibzipException.AlreadyExists(clean)
-        if (!parent.canWrite()) throw ZibzipException.PermissionDenied(parent.path)
+        if (target.exists()) throw ZibZipException.AlreadyExists(clean)
+        if (!parent.canWrite()) throw ZibZipException.PermissionDenied(parent.path)
         try {
-            if (!target.createNewFile()) throw ZibzipException.AlreadyExists(clean)
+            if (!target.createNewFile()) throw ZibZipException.AlreadyExists(clean)
         } catch (e: IOException) {
             throw IoSupport.mapIo(e, target.path)
         }
@@ -60,42 +60,42 @@ class FileOperations(private val shizuku: ShizukuFileBridge? = null) {
         val clean = newName.trim()
         IoSupport.validateName(clean)
         if (clean == file.name) return file
-        val parent = file.parentFile ?: throw ZibzipException.Io("Cannot rename this item")
+        val parent = file.parentFile ?: throw ZibZipException.Io("Cannot rename this item")
         val target = File(parent, clean)
         if (ProtectedStoragePaths.isRestrictedAndroidPath(file.absolutePath)) {
             return renameRestricted(file, target, clean)
         }
         if (target.exists() && !clean.equals(file.name, ignoreCase = true)) {
-            throw ZibzipException.AlreadyExists(clean)
+            throw ZibZipException.AlreadyExists(clean)
         }
         if (!file.renameTo(target)) {
-            throw if (!parent.canWrite()) ZibzipException.PermissionDenied(file.path)
-            else ZibzipException.Io("Could not rename \"${file.name}\"")
+            throw if (!parent.canWrite()) ZibZipException.PermissionDenied(file.path)
+            else ZibZipException.Io("Could not rename \"${file.name}\"")
         }
         return target
     }
 
     private suspend fun createFolderRestricted(parent: File, target: File, clean: String): File {
         val bridge = bridgeOrDenied(parent.path)
-        if (bridge.exists(target.absolutePath)) throw ZibzipException.AlreadyExists(clean)
-        if (!bridge.mkdirs(target.absolutePath)) throw ZibzipException.Io("Could not create \"$clean\"")
+        if (bridge.exists(target.absolutePath)) throw ZibZipException.AlreadyExists(clean)
+        if (!bridge.mkdirs(target.absolutePath)) throw ZibZipException.Io("Could not create \"$clean\"")
         return target
     }
 
     private suspend fun createFileRestricted(parent: File, target: File, clean: String): File {
         val bridge = bridgeOrDenied(parent.path)
-        if (bridge.exists(target.absolutePath)) throw ZibzipException.AlreadyExists(clean)
-        if (!bridge.createFile(target.absolutePath)) throw ZibzipException.AlreadyExists(clean)
+        if (bridge.exists(target.absolutePath)) throw ZibZipException.AlreadyExists(clean)
+        if (!bridge.createFile(target.absolutePath)) throw ZibZipException.AlreadyExists(clean)
         return target
     }
 
     private suspend fun renameRestricted(file: File, target: File, clean: String): File {
         val bridge = bridgeOrDenied(file.path)
         if (bridge.exists(target.absolutePath) && !clean.equals(file.name, ignoreCase = true)) {
-            throw ZibzipException.AlreadyExists(clean)
+            throw ZibZipException.AlreadyExists(clean)
         }
         if (!bridge.renameTo(file.absolutePath, target.absolutePath)) {
-            throw ZibzipException.Io("Could not rename \"${file.name}\"")
+            throw ZibZipException.Io("Could not rename \"${file.name}\"")
         }
         return target
     }
@@ -150,7 +150,7 @@ class FileOperations(private val shizuku: ShizukuFileBridge? = null) {
                 if (job?.isCancelled == true) {
                     throw CancellationException("Operation cancelled")
                 }
-                throw ZibzipException.Io("Copy operation failed or was cancelled")
+                throw ZibZipException.Io("Copy operation failed or was cancelled")
             }
             created
         } catch (t: Throwable) {
@@ -257,7 +257,7 @@ class FileOperations(private val shizuku: ShizukuFileBridge? = null) {
                 if (job?.isCancelled == true) {
                     throw CancellationException("Operation cancelled")
                 }
-                throw ZibzipException.Io("Delete operation failed")
+                throw ZibZipException.Io("Delete operation failed")
             }
             deleted.toInt()
         } catch (t: Throwable) {
@@ -329,7 +329,7 @@ class FileOperations(private val shizuku: ShizukuFileBridge? = null) {
         progress: ProgressListener,
     ): List<File> {
         val bridge = bridgeOrDenied(destDir.path)
-        if (!bridge.isDirectory(destDir.absolutePath)) throw ZibzipException.NotFound(destDir.path)
+        if (!bridge.isDirectory(destDir.absolutePath)) throw ZibZipException.NotFound(destDir.path)
         sources.forEach { guardNotIntoSelf(it, destDir) }
 
         val allocated = HashSet<String>(sources.size)
@@ -349,7 +349,7 @@ class FileOperations(private val shizuku: ShizukuFileBridge? = null) {
             val src = sources[i]
             val target = created[i]
             if (!bridge.copyPath(src.absolutePath, target.absolutePath)) {
-                throw ZibzipException.Io("Could not copy \"${src.name}\"")
+                throw ZibZipException.Io("Could not copy \"${src.name}\"")
             }
             progress.onProgress((i + 1).toLong(), total, src.name)
         }
@@ -362,7 +362,7 @@ class FileOperations(private val shizuku: ShizukuFileBridge? = null) {
         progress: ProgressListener,
     ): Int {
         val bridge = bridgeOrDenied(destDir.path)
-        if (!bridge.isDirectory(destDir.absolutePath)) throw ZibzipException.NotFound(destDir.path)
+        if (!bridge.isDirectory(destDir.absolutePath)) throw ZibZipException.NotFound(destDir.path)
         sources.forEach { guardNotIntoSelf(it, destDir) }
 
         val destCanonical = destDir.canonicalPath
@@ -386,7 +386,7 @@ class FileOperations(private val shizuku: ShizukuFileBridge? = null) {
             } else {
                 val copied = bridge.copyPath(src.absolutePath, target.absolutePath)
                 if (!copied || !bridge.exists(target.absolutePath)) {
-                    throw ZibzipException.Io("Could not move \"${src.name}\"")
+                    throw ZibZipException.Io("Could not move \"${src.name}\"")
                 }
                 bridge.deletePaths(listOf(src.absolutePath))
                 moved++
@@ -397,8 +397,8 @@ class FileOperations(private val shizuku: ShizukuFileBridge? = null) {
     }
 
     private fun validateDestination(destDir: File) {
-        if (!destDir.isDirectory) throw ZibzipException.NotFound(destDir.path)
-        if (!destDir.canWrite()) throw ZibzipException.PermissionDenied(destDir.path)
+        if (!destDir.isDirectory) throw ZibZipException.NotFound(destDir.path)
+        if (!destDir.canWrite()) throw ZibZipException.PermissionDenied(destDir.path)
     }
 
     private fun guardNotIntoSelf(src: File, destDir: File) {
@@ -406,7 +406,7 @@ class FileOperations(private val shizuku: ShizukuFileBridge? = null) {
         val s = src.canonicalPath
         val d = destDir.canonicalPath
         if (d == s || d.startsWith(s + File.separator)) {
-            throw ZibzipException.Unsupported("A folder can't be copied or moved into itself")
+            throw ZibZipException.Unsupported("A folder can't be copied or moved into itself")
         }
     }
 }

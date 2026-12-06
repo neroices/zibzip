@@ -30,9 +30,9 @@ enum class MascotExpression {
     Dizzy,
 }
 
-/** Renders zibzip's original themed launcher mascot with an optional bordered status badge. */
+/** Renders ZibZip's mascot Zibby with an optional bordered status badge. */
 @Composable
-fun ZibzipMascot(
+fun ZibbyMascot(
     expression: MascotExpression,
     modifier: Modifier = Modifier,
     onDarkCanvas: Boolean = false,

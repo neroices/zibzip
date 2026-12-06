@@ -1,7 +1,7 @@
 package dev.neroices.zibzip.data
 
 import dev.neroices.zibzip.domain.ProgressListener
-import dev.neroices.zibzip.domain.ZibzipException
+import dev.neroices.zibzip.domain.ZibZipException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
@@ -352,7 +352,7 @@ class TrashManager(
             item.infoFile.delete()
             target
         } else {
-            throw ZibzipException.Io("Could not restore \"${item.originalName}\"")
+            throw ZibZipException.Io("Could not restore \"${item.originalName}\"")
         }
     }
 

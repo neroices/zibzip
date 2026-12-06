@@ -83,7 +83,7 @@ import dev.neroices.zibzip.data.CrashReportManager
 import dev.neroices.zibzip.data.OpResult
 import dev.neroices.zibzip.data.withToggledPinnedShortcut
 import dev.neroices.zibzip.domain.OpState
-import dev.neroices.zibzip.zibzipApp
+import dev.neroices.zibzip.zibZipApp
 import dev.neroices.zibzip.ui.archive.ArchiveViewerScreen
 import dev.neroices.zibzip.ui.archive.ArchivesViewModel
 import dev.neroices.zibzip.ui.audio.AudioMiniPlayer
@@ -125,9 +125,9 @@ import kotlinx.coroutines.launch
  * settings), the archive viewer overlay and the floating chrome.
  */
 @Composable
-fun ZibzipRoot() {
+fun ZibZipRoot() {
     val context = LocalContext.current
-    val app = context.zibzipApp
+    val app = context.zibZipApp
     val filesVm: FilesViewModel = viewModel()
     val archivesVm: ArchivesViewModel = viewModel()
     val libraryVm: LibraryViewModel = viewModel()
@@ -643,14 +643,14 @@ private fun PendingCrashReportDialog(
     onClear: () -> Unit,
 ) {
     val context = LocalContext.current
-    val app = context.zibzipApp
+    val app = context.zibZipApp
     val uriHandler = LocalUriHandler.current
     CrashReportDialog(
         report = report,
         onDismiss = onClear,
         onCopy = {
             val clipboard = context.getSystemService(ClipboardManager::class.java)
-            clipboard?.setPrimaryClip(ClipData.newPlainText("zibzip Crash Report", report))
+            clipboard?.setPrimaryClip(ClipData.newPlainText("ZibZip Crash Report", report))
             app.toast("Crash report copied to clipboard")
             onClear()
         },
@@ -658,7 +658,7 @@ private fun PendingCrashReportDialog(
         onShare = { context.shareTextFile(report, CrashReportManager.getLogFileName()) },
         onReportOnGithub = {
             val clipboard = context.getSystemService(ClipboardManager::class.java)
-            clipboard?.setPrimaryClip(ClipData.newPlainText("zibzip Crash Report", report))
+            clipboard?.setPrimaryClip(ClipData.newPlainText("ZibZip Crash Report", report))
             app.toast("Crash report copied to clipboard")
             runCatching { uriHandler.openUri("https://github.com/neroices/zibzip/issues/new") }
             onClear()

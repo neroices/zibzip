@@ -13,7 +13,7 @@ import dev.neroices.zibzip.domain.FileItem
 import dev.neroices.zibzip.domain.FileKind
 import dev.neroices.zibzip.ui.components.SelectionBar
 import dev.neroices.zibzip.ui.shareFiles
-import dev.neroices.zibzip.zibzipApp
+import dev.neroices.zibzip.zibZipApp
 
 /** The floating action pill that replaces the action bar while items are selected. */
 @Composable
@@ -51,7 +51,7 @@ internal fun ItemsSelectionBar(
     onOpenLocation: ((FileItem) -> Unit)? = null,
 ) {
     val context = LocalContext.current
-    val app = context.zibzipApp
+    val app = context.zibZipApp
     val appSettings by app.settings.settings.collectAsStateWithLifecycle()
     val single = selected.singleOrNull()
     val singleDir = single?.takeIf { it.isDirectory }

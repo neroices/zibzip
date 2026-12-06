@@ -3,7 +3,7 @@ package dev.neroices.zibzip.data
 import dev.neroices.zibzip.data.shizuku.ShizukuFileBridge
 import dev.neroices.zibzip.domain.FileItem
 import dev.neroices.zibzip.domain.ProtectedStoragePaths
-import dev.neroices.zibzip.domain.ZibzipException
+import dev.neroices.zibzip.domain.ZibZipException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
@@ -27,12 +27,12 @@ class FileLister(private val shizuku: ShizukuFileBridge? = null) {
         foldersFirst: Boolean = true,
     ): List<FileItem> = withContext(Dispatchers.IO) {
         if (ProtectedStoragePaths.isRestrictedAndroidPath(dir.absolutePath)) {
-            val bridge = shizuku ?: throw ZibzipException.PermissionDenied(dir.path)
+            val bridge = shizuku ?: throw ZibZipException.PermissionDenied(dir.path)
             return@withContext bridge.listDirectory(dir.absolutePath, showHidden)
         }
 
-        if (!dir.exists()) throw ZibzipException.NotFound(dir.path)
-        if (!dir.isDirectory) throw ZibzipException.Unsupported("${dir.name} is not a folder")
+        if (!dir.exists()) throw ZibZipException.NotFound(dir.path)
+        if (!dir.isDirectory) throw ZibZipException.Unsupported("${dir.name} is not a folder")
 
         try {
             val items = NativeArchiveBridge.nativeListDirectory(

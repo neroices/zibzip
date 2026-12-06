@@ -2,7 +2,7 @@ package dev.neroices.zibzip.data
 
 import dev.neroices.zibzip.domain.ArchiveFormat
 import dev.neroices.zibzip.domain.ConflictPolicy
-import dev.neroices.zibzip.domain.ZibzipException
+import dev.neroices.zibzip.domain.ZibZipException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -82,7 +82,7 @@ class ArchiveManagerTest {
             try {
                 mgr.create(listOf(src), File(tmp.root, "x.gz"), ArchiveFormat.GZ)
                 fail("expected Unsupported")
-            } catch (e: ZibzipException.Unsupported) {
+            } catch (e: ZibZipException.Unsupported) {
                 // expected
             }
         }
@@ -100,12 +100,12 @@ class ArchiveManagerTest {
             try {
                 mgr.extract(out, tmp.newFolder("no-pw"))
                 fail("expected PasswordRequired")
-            } catch (e: ZibzipException.PasswordRequired) {
+            } catch (e: ZibZipException.PasswordRequired) {
             }
             try {
                 mgr.extract(out, tmp.newFolder("bad-pw"), password = "nope")
                 fail("expected WrongPassword")
-            } catch (e: ZibzipException.WrongPassword) {
+            } catch (e: ZibZipException.WrongPassword) {
             }
             val dest = tmp.newFolder("good-pw")
             assertEquals(3, mgr.extract(out, dest, password = "s3cret"))
@@ -162,7 +162,7 @@ class ArchiveManagerTest {
             try {
                 mgr.extract(evil, dest)
                 fail("expected Unsupported")
-            } catch (e: ZibzipException.Unsupported) {
+            } catch (e: ZibZipException.Unsupported) {
             }
             assertFalse(File(tmp.root, "escaped.txt").exists())
         }
@@ -177,9 +177,9 @@ class ArchiveManagerTest {
                 try {
                     mgr.list(f)
                     fail("$name: expected failure")
-                } catch (e: ZibzipException.CorruptedArchive) {
+                } catch (e: ZibZipException.CorruptedArchive) {
                     // expected
-                } catch (e: ZibzipException.PasswordRequired) {
+                } catch (e: ZibZipException.PasswordRequired) {
                     fail("$name: unexpected PasswordRequired")
                 }
             }
@@ -192,7 +192,7 @@ class ArchiveManagerTest {
             try {
                 mgr.list(File(tmp.root, "ghost.zip"))
                 fail("expected NotFound")
-            } catch (e: ZibzipException.NotFound) {
+            } catch (e: ZibZipException.NotFound) {
             }
         }
     }

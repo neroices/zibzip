@@ -104,7 +104,7 @@ import dev.neroices.zibzip.ui.components.FloatingDropdownMenu
 import dev.neroices.zibzip.ui.components.FloatingMenuItem
 import dev.neroices.zibzip.ui.files.LocalFloatingBarClearance
 import dev.neroices.zibzip.ui.shareTextFile
-import dev.neroices.zibzip.zibzipApp
+import dev.neroices.zibzip.zibZipApp
 import java.io.OutputStream
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -298,7 +298,7 @@ private fun openExternalUri(context: Context, uriHandler: UriHandler, url: Strin
     try {
         uriHandler.openUri(url)
     } catch (_: Exception) {
-        context.zibzipApp.toast("No app found to open link")
+        context.zibZipApp.toast("No app found to open link")
     }
 }
 
@@ -444,7 +444,7 @@ private fun MainSettingsPage(
                 LaunchedEffect(settings.useTrash) {
                     trashState = TrashUiState.Loading
                     trashState = try {
-                        TrashUiState.Loaded(context.zibzipApp.trash.getTrashStats())
+                        TrashUiState.Loaded(context.zibZipApp.trash.getTrashStats())
                     } catch (e: CancellationException) {
                         throw e
                     } catch (_: Exception) {
@@ -473,7 +473,7 @@ private fun MainSettingsPage(
                         onDismiss = { showEmptyConfirm = false },
                         onConfirm = {
                             showEmptyConfirm = false
-                            val app = context.zibzipApp
+                            val app = context.zibZipApp
                             val started = app.runner.start("Emptying trash", trackSpeed = false) { p ->
                                 val count = app.trash.emptyTrash(p)
                                 trashState = try {
@@ -496,7 +496,7 @@ private fun MainSettingsPage(
         SectionHeader(title = "About")
         SettingsCard {
             SettingsActionRow(
-                title = "zibzip",
+                title = "ZibZip",
                 subtitle = "Version ${BuildConfig.VERSION_NAME} · Developer · Licenses",
                 tabularNumbers = true,
                 leading = {
@@ -620,7 +620,7 @@ private fun AboutDeveloperPage(
                     .clip(CircleShape),
             )
             Text(
-                text = "zibzip",
+                text = "ZibZip",
                 style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.SemiBold),
                 color = cs.onSurface,
                 modifier = Modifier.padding(top = 12.dp),
@@ -792,11 +792,11 @@ private fun DiagnosticsPage(
                         val report = CrashReportManager.buildFullDiagnosticReport()
                         writeUtf8Text({ context.contentResolver.openOutputStream(uri) }, report)
                     }
-                    context.zibzipApp.toast("Log saved successfully")
+                    context.zibZipApp.toast("Log saved successfully")
                 } catch (e: CancellationException) {
                     throw e
                 } catch (_: Exception) {
-                    context.zibzipApp.toast("Failed to save log file")
+                    context.zibZipApp.toast("Failed to save log file")
                 } finally {
                     isExporting = false
                 }
@@ -836,7 +836,7 @@ private fun DiagnosticsPage(
                         } catch (e: CancellationException) {
                             throw e
                         } catch (_: Exception) {
-                            context.zibzipApp.toast("Failed to share log file")
+                            context.zibZipApp.toast("Failed to share log file")
                         } finally {
                             isExporting = false
                         }

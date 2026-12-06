@@ -13,7 +13,7 @@ import dev.neroices.zibzip.BuildConfig
 import dev.neroices.zibzip.data.FolderStats
 import dev.neroices.zibzip.domain.FileItem
 import dev.neroices.zibzip.domain.ShizukuAccessReason
-import dev.neroices.zibzip.domain.ZibzipException
+import dev.neroices.zibzip.domain.ZibZipException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -105,22 +105,22 @@ class ShizukuFileBridge(private val context: Context) {
         }.getOrDefault(false)
     }
 
-    fun ensureReadyException(path: String): ZibzipException.ShizukuRequired =
+    fun ensureReadyException(path: String): ZibZipException.ShizukuRequired =
         when (refreshStatus()) {
-            ShizukuStatus.NotInstalled -> ZibzipException.ShizukuRequired(
+            ShizukuStatus.NotInstalled -> ZibZipException.ShizukuRequired(
                 path = path,
                 reason = ShizukuAccessReason.NotInstalled,
                 message = "Android restricts Android/data and Android/obb. Install and start Shizuku to view these folders.",
             )
-            ShizukuStatus.NotRunning -> ZibzipException.ShizukuRequired(
+            ShizukuStatus.NotRunning -> ZibZipException.ShizukuRequired(
                 path = path,
                 reason = ShizukuAccessReason.NotRunning,
                 message = "Start the Shizuku service via Wireless Debugging or ADB to open Android/data and Android/obb.",
             )
-            ShizukuStatus.PermissionRequired, ShizukuStatus.Ready -> ZibzipException.ShizukuRequired(
+            ShizukuStatus.PermissionRequired, ShizukuStatus.Ready -> ZibZipException.ShizukuRequired(
                 path = path,
                 reason = ShizukuAccessReason.PermissionRequired,
-                message = "Grant zibzip permission in Shizuku to view and manage Android/data and Android/obb.",
+                message = "Grant ZibZip permission in Shizuku to view and manage Android/data and Android/obb.",
             )
         }
 
@@ -162,7 +162,7 @@ class ShizukuFileBridge(private val context: Context) {
                     deferred.complete(iface)
                 } else {
                     deferred.completeExceptionally(
-                        ZibzipException.Io("Shizuku file service returned an invalid binder"),
+                        ZibZipException.Io("Shizuku file service returned an invalid binder"),
                     )
                 }
             }
@@ -170,7 +170,7 @@ class ShizukuFileBridge(private val context: Context) {
             override fun onServiceDisconnected(name: ComponentName?) {
                 service = null
                 if (!deferred.isCompleted) {
-                    deferred.completeExceptionally(ZibzipException.Io("Shizuku file service disconnected"))
+                    deferred.completeExceptionally(ZibZipException.Io("Shizuku file service disconnected"))
                 }
             }
         }
@@ -184,7 +184,7 @@ class ShizukuFileBridge(private val context: Context) {
         } catch (t: Throwable) {
             runCatching { Shizuku.unbindUserService(serviceArgs, connection, true) }
             if (!isReady()) throw ensureReadyException(path)
-            throw ZibzipException.Io("Failed to start Shizuku file service: ${t.message}", t)
+            throw ZibZipException.Io("Failed to start Shizuku file service: ${t.message}", t)
         }
     }
 
@@ -344,21 +344,21 @@ class ShizukuFileBridge(private val context: Context) {
                 block(reconnected)
             } catch (retryError: RemoteException) {
                 service = null
-                throw ZibzipException.Io("Shizuku IPC failed: ${retryError.message}", retryError)
+                throw ZibZipException.Io("Shizuku IPC failed: ${retryError.message}", retryError)
             }
         } catch (e: SecurityException) {
-            throw ZibzipException.PermissionDenied(path)
+            throw ZibZipException.PermissionDenied(path)
         } catch (e: IllegalStateException) {
             throw mapIllegalState(path, e)
         }
     }
 
-    private fun mapIllegalState(path: String, e: IllegalStateException): ZibzipException {
+    private fun mapIllegalState(path: String, e: IllegalStateException): ZibZipException {
         val msg = e.message.orEmpty()
         return when {
-            msg.startsWith("Not found:") -> ZibzipException.NotFound(path)
-            msg.startsWith("Not a folder:") -> ZibzipException.Unsupported(msg)
-            else -> ZibzipException.Io(msg.ifBlank { "Operation failed" }, e)
+            msg.startsWith("Not found:") -> ZibZipException.NotFound(path)
+            msg.startsWith("Not a folder:") -> ZibZipException.Unsupported(msg)
+            else -> ZibZipException.Io(msg.ifBlank { "Operation failed" }, e)
         }
     }
 

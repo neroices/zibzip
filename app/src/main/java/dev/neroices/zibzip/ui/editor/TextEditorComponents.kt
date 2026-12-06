@@ -39,7 +39,7 @@ import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Share
 import dev.neroices.zibzip.ui.components.MascotExpression
-import dev.neroices.zibzip.ui.components.ZibzipMascot
+import dev.neroices.zibzip.ui.components.ZibbyMascot
 import androidx.compose.material.icons.rounded.ZoomIn
 import androidx.compose.material.icons.rounded.ZoomOut
 import androidx.compose.material3.AlertDialog
@@ -79,7 +79,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.neroices.zibzip.domain.formatSize
-import dev.neroices.zibzip.zibzipApp
+import dev.neroices.zibzip.zibZipApp
 
 internal const val LARGE_FILE_EDIT_WARNING_THRESHOLD = 512L * 1024L
 internal const val LARGE_FILE_OPEN_WARNING_THRESHOLD = 2L * 1024L * 1024L
@@ -514,7 +514,7 @@ internal fun TextEditorErrorView(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        ZibzipMascot(
+        ZibbyMascot(
             expression = MascotExpression.Sad,
             modifier = Modifier.size(84.dp),
         )

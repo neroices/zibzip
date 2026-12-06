@@ -18,7 +18,7 @@ import dev.neroices.zibzip.MainActivity
 import dev.neroices.zibzip.R
 import dev.neroices.zibzip.domain.OpState
 import dev.neroices.zibzip.domain.formatSize
-import dev.neroices.zibzip.zibzipApp
+import dev.neroices.zibzip.zibZipApp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -43,18 +43,18 @@ class OperationService : Service() {
             ACTION_CANCEL -> {
                 val taskId = intent.getStringExtra(EXTRA_TASK_ID)
                 if (taskId != null) {
-                    zibzipApp.runner.cancel(taskId)
+                    zibZipApp.runner.cancel(taskId)
                 } else {
-                    zibzipApp.runner.cancelAll()
+                    zibZipApp.runner.cancelAll()
                 }
             }
             ACTION_CANCEL_ALL -> {
-                zibzipApp.runner.cancelAll()
+                zibZipApp.runner.cancelAll()
             }
         }
 
         createChannel()
-        val currentTasks = zibzipApp.runner.tasks.value
+        val currentTasks = zibZipApp.runner.tasks.value
         ServiceCompat.startForeground(
             this,
             NOTIFICATION_ID,
@@ -64,7 +64,7 @@ class OperationService : Service() {
 
         job?.cancel()
         job = scope.launch {
-            zibzipApp.runner.tasks.collect { tasks ->
+            zibZipApp.runner.tasks.collect { tasks ->
                 if (tasks.isEmpty()) {
                     stopSelf()
                 } else {
@@ -81,7 +81,7 @@ class OperationService : Service() {
     }
 
     override fun onTimeout(startId: Int, fgsType: Int) {
-        zibzipApp.runner.cancelAll()
+        zibZipApp.runner.cancelAll()
         stopSelf()
     }
 

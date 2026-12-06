@@ -1,6 +1,6 @@
 package dev.neroices.zibzip.data
 
-import dev.neroices.zibzip.domain.ZibzipException
+import dev.neroices.zibzip.domain.ZibZipException
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -75,7 +75,7 @@ class FileOperationsTest {
             try {
                 ops.copy(listOf(src), inner)
                 fail("expected Unsupported")
-            } catch (e: ZibzipException.Unsupported) {
+            } catch (e: ZibZipException.Unsupported) {
             }
         }
     }
@@ -117,13 +117,13 @@ class FileOperationsTest {
                 try {
                     ops.rename(f, bad)
                     fail("expected InvalidName for '$bad'")
-                } catch (e: ZibzipException.InvalidName) {
+                } catch (e: ZibZipException.InvalidName) {
                 }
             }
             try {
                 ops.rename(f, "taken.txt")
                 fail("expected AlreadyExists")
-            } catch (e: ZibzipException.AlreadyExists) {
+            } catch (e: ZibZipException.AlreadyExists) {
             }
             assertEquals("new.txt", ops.rename(f, "new.txt").name)
         }
@@ -136,7 +136,7 @@ class FileOperationsTest {
             try {
                 ops.createFolder(tmp.root, "docs")
                 fail("expected AlreadyExists")
-            } catch (e: ZibzipException.AlreadyExists) {
+            } catch (e: ZibZipException.AlreadyExists) {
             }
         }
     }

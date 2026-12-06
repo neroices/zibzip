@@ -1,7 +1,7 @@
 package dev.neroices.zibzip.data
 
 import dev.neroices.zibzip.domain.ArchiveFormat
-import dev.neroices.zibzip.domain.ZibzipException
+import dev.neroices.zibzip.domain.ZibZipException
 import kotlinx.coroutines.CancellationException
 import java.io.File
 import java.io.FileNotFoundException
@@ -61,28 +61,28 @@ internal object IoSupport {
     fun validateName(name: String) {
         val bad = name.isBlank() || name == "." || name == ".." || name.contains('/') ||
             name.contains('\u0000') || name.toByteArray().size > 255
-        if (bad) throw ZibzipException.InvalidName(name)
+        if (bad) throw ZibZipException.InvalidName(name)
     }
 
-    /** Maps low-level failures to typed [ZibzipException]s. Cancellation passes through untouched. */
+    /** Maps low-level failures to typed [ZibZipException]s. Cancellation passes through untouched. */
     fun mapIo(e: Throwable, path: String): Throwable {
-        if (e is CancellationException || e is ZibzipException) return e
+        if (e is CancellationException || e is ZibZipException) return e
         if (e.message?.contains("cancel", ignoreCase = true) == true) {
             return CancellationException("Operation cancelled", e)
         }
         return when (e) {
-            is SecurityException -> ZibzipException.PermissionDenied(path)
-            is java.nio.file.AccessDeniedException -> ZibzipException.PermissionDenied(path)
-            is java.nio.file.NoSuchFileException -> ZibzipException.NotFound(path)
+            is SecurityException -> ZibZipException.PermissionDenied(path)
+            is java.nio.file.AccessDeniedException -> ZibZipException.PermissionDenied(path)
+            is java.nio.file.NoSuchFileException -> ZibZipException.NotFound(path)
             is FileNotFoundException ->
-                if (isPermissionMessage(e.message)) ZibzipException.PermissionDenied(path) else ZibzipException.NotFound(path)
+                if (isPermissionMessage(e.message)) ZibZipException.PermissionDenied(path) else ZibZipException.NotFound(path)
             is IOException -> {
                 val m = e.message.orEmpty()
                 when {
-                    "ENOSPC" in m || "No space left" in m -> ZibzipException.InsufficientSpace(-1, 0)
-                    isPermissionMessage(m) -> ZibzipException.PermissionDenied(path)
-                    "EROFS" in m || "Read-only file system" in m -> ZibzipException.Io("The destination is read-only", e)
-                    else -> ZibzipException.Io(m.ifBlank { "I/O error" }, e)
+                    "ENOSPC" in m || "No space left" in m -> ZibZipException.InsufficientSpace(-1, 0)
+                    isPermissionMessage(m) -> ZibZipException.PermissionDenied(path)
+                    "EROFS" in m || "Read-only file system" in m -> ZibZipException.Io("The destination is read-only", e)
+                    else -> ZibZipException.Io(m.ifBlank { "I/O error" }, e)
                 }
             }
             else -> e

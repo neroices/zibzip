@@ -52,7 +52,7 @@ import androidx.compose.material.icons.rounded.FormatListNumbered
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.PictureAsPdf
 import dev.neroices.zibzip.ui.components.MascotExpression
-import dev.neroices.zibzip.ui.components.ZibzipMascot
+import dev.neroices.zibzip.ui.components.ZibbyMascot
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -103,7 +103,7 @@ import androidx.compose.ui.unit.dp
 import dev.neroices.zibzip.domain.formatSize
 import dev.neroices.zibzip.ui.openFile
 import dev.neroices.zibzip.ui.shareFiles
-import dev.neroices.zibzip.zibzipApp
+import dev.neroices.zibzip.zibZipApp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
@@ -212,7 +212,7 @@ fun PdfViewerScreen(
         onDispose {
             val renderer = pdfRenderer
             val descriptor = pfd
-            context.zibzipApp.appScope.launch(pdfDispatcher) {
+            context.zibZipApp.appScope.launch(pdfDispatcher) {
                 try {
                     renderer?.close()
                     descriptor?.close()
@@ -310,7 +310,7 @@ fun PdfViewerScreen(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
-                    ZibzipMascot(
+                    ZibbyMascot(
                         expression = MascotExpression.Locked,
                         onDarkCanvas = true,
                         modifier = Modifier.size(84.dp),
@@ -348,7 +348,7 @@ fun PdfViewerScreen(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
-                    ZibzipMascot(
+                    ZibbyMascot(
                         expression = MascotExpression.Sad,
                         onDarkCanvas = true,
                         modifier = Modifier.size(84.dp),

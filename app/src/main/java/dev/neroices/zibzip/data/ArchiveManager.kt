@@ -3,7 +3,7 @@ package dev.neroices.zibzip.data
 import dev.neroices.zibzip.domain.ArchiveEntryItem
 import dev.neroices.zibzip.domain.ArchiveFormat
 import dev.neroices.zibzip.domain.ConflictPolicy
-import dev.neroices.zibzip.domain.ZibzipException
+import dev.neroices.zibzip.domain.ZibZipException
 import dev.neroices.zibzip.domain.ProgressListener
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -44,7 +44,7 @@ class ArchiveManager {
         requireReadable(archive)
         destDir.mkdirs()
         if (!destDir.isDirectory || !destDir.canWrite()) {
-            throw ZibzipException.PermissionDenied(destDir.path)
+            throw ZibZipException.PermissionDenied(destDir.path)
         }
 
         val conflictInt = when (conflict) {
@@ -80,7 +80,7 @@ class ArchiveManager {
                 if (job?.isCancelled == true) {
                     throw CancellationException("Operation cancelled")
                 }
-                throw ZibzipException.Io("Extraction failed or was cancelled")
+                throw ZibZipException.Io("Extraction failed or was cancelled")
             }
             count
         } catch (t: Throwable) {
@@ -105,17 +105,17 @@ class ArchiveManager {
         progress: ProgressListener = ProgressListener.None,
     ): File = withContext(Dispatchers.IO) {
         if (!format.canCreate) {
-            throw ZibzipException.Unsupported("Creating ${format.label} archives is not supported")
+            throw ZibZipException.Unsupported("Creating ${format.label} archives is not supported")
         }
         if (!format.multiFile && !(sources.size == 1 && sources[0].isFile)) {
-            throw ZibzipException.Unsupported("${format.label} can only compress a single file")
+            throw ZibZipException.Unsupported("${format.label} can only compress a single file")
         }
         if (!password.isNullOrEmpty() && !format.passwordOnCreate) {
-            throw ZibzipException.Unsupported("${format.label} archives can't be password protected here")
+            throw ZibZipException.Unsupported("${format.label} archives can't be password protected here")
         }
-        val outDir = output.absoluteFile.parentFile ?: throw ZibzipException.Io("Invalid destination")
+        val outDir = output.absoluteFile.parentFile ?: throw ZibZipException.Io("Invalid destination")
         if (!outDir.isDirectory || !outDir.canWrite()) {
-            throw ZibzipException.PermissionDenied(outDir.path)
+            throw ZibZipException.PermissionDenied(outDir.path)
         }
 
         val sourcePaths = sources.map { it.absolutePath }.toTypedArray()
@@ -146,7 +146,7 @@ class ArchiveManager {
                 if (job?.isCancelled == true) {
                     throw CancellationException("Operation cancelled")
                 }
-                throw ZibzipException.Io("Archive creation failed or was cancelled")
+                throw ZibZipException.Io("Archive creation failed or was cancelled")
             }
             output
         } catch (t: Throwable) {
@@ -199,7 +199,7 @@ class ArchiveManager {
                 if (job?.isCancelled == true) {
                     throw CancellationException("Operation cancelled")
                 }
-                throw ZibzipException.Io("Removing entries failed or was cancelled")
+                throw ZibZipException.Io("Removing entries failed or was cancelled")
             }
             removed
         } catch (t: Throwable) {
@@ -251,7 +251,7 @@ class ArchiveManager {
                 if (job?.isCancelled == true) {
                     throw CancellationException("Operation cancelled")
                 }
-                throw ZibzipException.Io("Adding entries failed or was cancelled")
+                throw ZibZipException.Io("Adding entries failed or was cancelled")
             }
             added
         } catch (t: Throwable) {
@@ -268,17 +268,17 @@ class ArchiveManager {
     }
 
     private fun requireReadable(archive: File) {
-        if (!archive.exists()) throw ZibzipException.NotFound(archive.path)
-        if (!archive.canRead()) throw ZibzipException.PermissionDenied(archive.path)
+        if (!archive.exists()) throw ZibZipException.NotFound(archive.path)
+        if (!archive.canRead()) throw ZibZipException.PermissionDenied(archive.path)
     }
 
     private fun requireEditableZip(archive: File) {
         val format = ArchiveFormat.detect(archive.name)
         if (format != ArchiveFormat.ZIP) {
-            throw ZibzipException.Unsupported("Only ZIP archives can be edited")
+            throw ZibZipException.Unsupported("Only ZIP archives can be edited")
         }
         requireReadable(archive)
-        if (!archive.canWrite()) throw ZibzipException.PermissionDenied(archive.path)
+        if (!archive.canWrite()) throw ZibZipException.PermissionDenied(archive.path)
     }
 
     private fun mapArchiveError(archive: File, password: String?, t: Throwable): Throwable {
@@ -289,19 +289,19 @@ class ArchiveManager {
             msg.contains("cancel", ignoreCase = true) ->
                 kotlinx.coroutines.CancellationException("Operation cancelled", t)
             msg.contains("password", ignoreCase = true) || msg.contains("decrypt", ignoreCase = true) || msg.contains("encrypted", ignoreCase = true) ->
-                if (password == null) ZibzipException.PasswordRequired(name) else ZibzipException.WrongPassword(name)
+                if (password == null) ZibZipException.PasswordRequired(name) else ZibZipException.WrongPassword(name)
             msg.contains("zip-slip", ignoreCase = true) || msg.contains("traversal", ignoreCase = true) ->
-                ZibzipException.Unsupported("Zip-slip path traversal is unsupported")
+                ZibZipException.Unsupported("Zip-slip path traversal is unsupported")
             msg.contains("corrupt", ignoreCase = true) || msg.contains("invalid", ignoreCase = true) || msg.contains("bad", ignoreCase = true) ->
-                ZibzipException.CorruptedArchive(name, t)
+                ZibZipException.CorruptedArchive(name, t)
             msg.contains("unsupported", ignoreCase = true) ->
-                ZibzipException.Unsupported(msg.ifEmpty { "Unsupported archive format" })
+                ZibZipException.Unsupported(msg.ifEmpty { "Unsupported archive format" })
             msg.contains("permission", ignoreCase = true) || msg.contains("denied", ignoreCase = true) ->
-                ZibzipException.PermissionDenied(archive.path)
+                ZibZipException.PermissionDenied(archive.path)
             msg.contains("not found", ignoreCase = true) ->
-                ZibzipException.NotFound(archive.path)
-            t is ZibzipException -> t
-            else -> ZibzipException.CorruptedArchive(name, t)
+                ZibZipException.NotFound(archive.path)
+            t is ZibZipException -> t
+            else -> ZibZipException.CorruptedArchive(name, t)
         }
     }
 }

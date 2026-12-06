@@ -3,7 +3,7 @@ package dev.neroices.zibzip.ui.files
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import dev.neroices.zibzip.ZibzipApp
+import dev.neroices.zibzip.ZibZipApp
 import dev.neroices.zibzip.data.AppSettings
 import dev.neroices.zibzip.data.FolderStats
 import dev.neroices.zibzip.data.IoSupport
@@ -17,7 +17,7 @@ import dev.neroices.zibzip.domain.ProgressListener
 import dev.neroices.zibzip.domain.ProtectedStoragePaths
 import dev.neroices.zibzip.domain.ShizukuAccessReason
 import dev.neroices.zibzip.domain.StorageVolumeInfo
-import dev.neroices.zibzip.domain.ZibzipException
+import dev.neroices.zibzip.domain.ZibZipException
 import dev.neroices.zibzip.domain.itemsLabel
 import dev.neroices.zibzip.domain.userMessage
 import kotlinx.coroutines.CancellationException
@@ -80,7 +80,7 @@ data class FilesUiState(
 
 class FilesViewModel(application: Application) : AndroidViewModel(application) {
 
-    private val app: ZibzipApp get() = getApplication()
+    private val app: ZibZipApp get() = getApplication()
 
     private val _ui = MutableStateFlow(FilesUiState(hasAccess = app.storage.hasAccess()))
     val ui: StateFlow<FilesUiState> = _ui.asStateFlow()
@@ -235,7 +235,7 @@ class FilesViewModel(application: Application) : AndroidViewModel(application) {
             } catch (t: Throwable) {
                 dirItems = emptyList()
                 if (!_ui.value.isSearching) raw.value = emptyList()
-                val shizukuReason = (t as? ZibzipException.ShizukuRequired)?.reason
+                val shizukuReason = (t as? ZibZipException.ShizukuRequired)?.reason
                 _ui.update { it.copy(loading = false, error = t.userMessage(), shizukuReason = shizukuReason) }
             }
         }

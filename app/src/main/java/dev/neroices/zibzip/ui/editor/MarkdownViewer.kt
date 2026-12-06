@@ -51,7 +51,7 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import dev.neroices.zibzip.zibzipApp
+import dev.neroices.zibzip.zibZipApp
 
 @Composable
 fun MarkdownViewer(
@@ -137,7 +137,7 @@ fun MarkdownViewer(
                             onCopy = {
                                 val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                                 clipboard.setPrimaryClip(ClipData.newPlainText("Code snippet", block.code))
-                                context.zibzipApp.toast("Copied code to clipboard")
+                                context.zibZipApp.toast("Copied code to clipboard")
                             },
                         )
                     }

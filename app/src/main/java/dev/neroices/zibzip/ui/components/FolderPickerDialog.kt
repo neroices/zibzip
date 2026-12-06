@@ -71,7 +71,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.neroices.zibzip.domain.ProtectedStoragePaths
 import dev.neroices.zibzip.domain.StorageVolumeInfo
 import dev.neroices.zibzip.domain.userMessage
-import dev.neroices.zibzip.zibzipApp
+import dev.neroices.zibzip.zibZipApp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -89,7 +89,7 @@ fun FolderPickerDialog(
     onConfirm: (File) -> Unit,
 ) {
     val context = LocalContext.current
-    val storage = remember { context.zibzipApp.storage }
+    val storage = remember { context.zibZipApp.storage }
     val primaryRoot = remember { storage.primaryRoot }
     val cs = MaterialTheme.colorScheme
 
@@ -116,7 +116,7 @@ fun FolderPickerDialog(
     LaunchedEffect(currentDir, reloadKey) {
         loading = true
         subfolders = try {
-            context.zibzipApp.lister.list(currentDir, showHidden = false)
+            context.zibZipApp.lister.list(currentDir, showHidden = false)
                 .filter { it.isDirectory }
                 .map { File(it.path) }
                 .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name })
@@ -128,7 +128,7 @@ fun FolderPickerDialog(
         loading = false
     }
 
-    val settings by context.zibzipApp.settings.settings.collectAsStateWithLifecycle()
+    val settings by context.zibZipApp.settings.settings.collectAsStateWithLifecycle()
     val isAtVolumeRoot = remember(currentDir, volumes) {
         volumes.any { it.path == currentDir.path } || currentDir.parentFile == null
     }
@@ -623,13 +623,13 @@ private fun PickerNewFolderDialog(
                 scope.launch {
                     try {
                         val newDir = withContext(Dispatchers.IO) {
-                            context.zibzipApp.fileOps.createFolder(currentDir, clean)
+                            context.zibZipApp.fileOps.createFolder(currentDir, clean)
                         }
                         onCreated(newDir)
                     } catch (e: CancellationException) {
                         throw e
                     } catch (t: Throwable) {
-                        context.zibzipApp.toast(t.userMessage())
+                        context.zibZipApp.toast(t.userMessage())
                         onDismiss()
                     }
                 }

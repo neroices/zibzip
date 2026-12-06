@@ -88,7 +88,7 @@ import dev.neroices.zibzip.ui.files.StorageVolumeCard
 import dev.neroices.zibzip.ui.files.TrashLocationCard
 import dev.neroices.zibzip.ui.files.buildQuickShortcuts
 import dev.neroices.zibzip.ui.files.openFileItem
-import dev.neroices.zibzip.zibzipApp
+import dev.neroices.zibzip.zibZipApp
 import java.io.File
 
 private fun FileCategory.fileKind(): FileKind = when (this) {
@@ -263,7 +263,7 @@ private fun LibraryHub(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
-    val app = context.zibzipApp
+    val app = context.zibZipApp
     val cs = MaterialTheme.colorScheme
     val primary = remember { app.storage.primaryRoot.path }
     val shortcuts = remember(primary, settings.pinnedShortcuts) {
@@ -718,7 +718,7 @@ private fun LibraryFileListScreen(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
-    val app = context.zibzipApp
+    val app = context.zibZipApp
 
     Box(modifier = modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize()) {

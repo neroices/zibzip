@@ -42,7 +42,7 @@ fun EmptyState(
         verticalArrangement = Arrangement.Center,
     ) {
         if (mascot != null) {
-            ZibzipMascot(expression = mascot, modifier = Modifier.size(80.dp))
+            ZibbyMascot(expression = mascot, modifier = Modifier.size(80.dp))
         } else {
             Icon(
                 imageVector = icon,

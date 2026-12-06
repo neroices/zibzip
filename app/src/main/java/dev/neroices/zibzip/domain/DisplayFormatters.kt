@@ -18,10 +18,10 @@ fun formatSize(bytes: Long): String {
 
 /** Human readable message for any failure surfaced to the UI. */
 fun Throwable.userMessage(): String = when (this) {
-    is ZibzipException.InsufficientSpace ->
+    is ZibZipException.InsufficientSpace ->
         if (needed > 0) "Not enough free space (need ${formatSize(needed)}, ${formatSize(available)} available)"
         else "Not enough free space"
-    is ZibzipException -> message ?: "Operation failed"
+    is ZibZipException -> message ?: "Operation failed"
     is SecurityException -> "Permission denied"
     else -> message?.takeIf { it.isNotBlank() } ?: (javaClass.simpleName.ifBlank { "Unexpected error" })
 }

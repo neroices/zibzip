@@ -39,7 +39,7 @@ import androidx.compose.material.icons.rounded.AspectRatio
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.FitScreen
 import dev.neroices.zibzip.ui.components.MascotExpression
-import dev.neroices.zibzip.ui.components.ZibzipMascot
+import dev.neroices.zibzip.ui.components.ZibbyMascot
 import androidx.compose.material.icons.rounded.Forward10
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -97,7 +97,7 @@ import androidx.media3.ui.PlayerView
 import dev.neroices.zibzip.domain.formatSize
 import dev.neroices.zibzip.ui.openFile
 import dev.neroices.zibzip.ui.shareFiles
-import dev.neroices.zibzip.zibzipApp
+import dev.neroices.zibzip.zibZipApp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import java.io.File
@@ -117,7 +117,7 @@ fun VideoPlayerScreen(
 
     // Pause audio if background music is playing
     DisposableEffect(Unit) {
-        context.zibzipApp.audioPlayer.pause()
+        context.zibZipApp.audioPlayer.pause()
         onDispose {}
     }
 
@@ -329,7 +329,7 @@ fun VideoPlayerScreen(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
-                    ZibzipMascot(
+                    ZibbyMascot(
                         expression = MascotExpression.Dizzy,
                         onDarkCanvas = true,
                         modifier = Modifier.size(88.dp),

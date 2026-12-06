@@ -7,7 +7,7 @@ import dev.neroices.zibzip.domain.FileKind
 import dev.neroices.zibzip.domain.FileTypes
 import dev.neroices.zibzip.ui.installApk
 import dev.neroices.zibzip.ui.openFile
-import dev.neroices.zibzip.zibzipApp
+import dev.neroices.zibzip.zibZipApp
 import java.io.File
 
 internal fun openFileItem(
@@ -37,7 +37,7 @@ internal fun openFileItem(
             val audioPaths = items
                 .filter { !it.isDirectory && (it.kind == FileKind.Audio || FileTypes.isAudioFile(it.name)) }
                 .map { it.path }
-            context.zibzipApp.audioPlayer.playFile(item.path, audioPaths)
+            context.zibZipApp.audioPlayer.playFile(item.path, audioPaths)
         }
 
         item.kind == FileKind.Code ||

@@ -64,7 +64,7 @@ import dev.neroices.zibzip.ui.components.kindVisual
 import dev.neroices.zibzip.ui.components.mouseDragScroll
 import dev.neroices.zibzip.ui.components.rememberThumbnail
 import dev.neroices.zibzip.ui.components.specialFolderBadgeIcon
-import dev.neroices.zibzip.zibzipApp
+import dev.neroices.zibzip.zibZipApp
 import java.io.File
 
 private data class DefaultFolderSpec(
@@ -141,7 +141,7 @@ fun StorageNavigationContent(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
-    val primary = remember { context.zibzipApp.storage.primaryRoot.path }
+    val primary = remember { context.zibZipApp.storage.primaryRoot.path }
     val cs = MaterialTheme.colorScheme
     val scrollState = rememberScrollState()
     val activeVolumePath = remember(currentPath, volumes) {
@@ -199,7 +199,7 @@ internal fun TrashLocationCard(
     val cs = MaterialTheme.colorScheme
     var trashStats by remember { mutableStateOf<TrashStats?>(null) }
     LaunchedEffect(Unit) {
-        trashStats = context.zibzipApp.trash.getTrashStats()
+        trashStats = context.zibZipApp.trash.getTrashStats()
     }
 
     Surface(

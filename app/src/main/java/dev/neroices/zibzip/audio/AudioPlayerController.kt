@@ -13,7 +13,7 @@ import androidx.compose.runtime.Immutable
 import dev.neroices.zibzip.domain.FileTypes
 import dev.neroices.zibzip.domain.formatSize
 import dev.neroices.zibzip.service.AudioPlayerService
-import dev.neroices.zibzip.zibzipApp
+import dev.neroices.zibzip.zibZipApp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -157,7 +157,7 @@ class AudioPlayerController(private val context: Context) {
 
             player.setOnErrorListener { mp, _, _ ->
                 if (mp != mediaPlayer) return@setOnErrorListener true
-                context.zibzipApp.toast("Error playing ${track.name}")
+                context.zibZipApp.toast("Error playing ${track.name}")
                 stopAndClose()
                 true
             }
@@ -167,7 +167,7 @@ class AudioPlayerController(private val context: Context) {
             loadMetadataAsync(track)
             AudioPlayerService.start(context)
         } catch (e: Exception) {
-            context.zibzipApp.toast("Failed to play: ${e.message}")
+            context.zibZipApp.toast("Failed to play: ${e.message}")
             stopAndClose()
         }
     }
