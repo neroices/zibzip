@@ -25,6 +25,7 @@ data class AppSettings(
     val useTrash: Boolean = false,
     val showParentFolder: Boolean = true,
     val keepScreenOn: Boolean = false,
+    val autoCheckUpdates: Boolean = true,
     val pinnedShortcuts: List<String> = emptyList(),
 )
 
@@ -70,6 +71,7 @@ class SettingsStore(context: Context) {
             .putBoolean(KEY_USE_TRASH, next.useTrash)
             .putBoolean(KEY_SHOW_PARENT_FOLDER, next.showParentFolder)
             .putBoolean(KEY_KEEP_SCREEN_ON, next.keepScreenOn)
+            .putBoolean(KEY_AUTO_CHECK_UPDATES, next.autoCheckUpdates)
             .putString(KEY_PINNED_SHORTCUTS, Json.encodeToString(next.pinnedShortcuts))
             .apply()
     }
@@ -88,6 +90,7 @@ class SettingsStore(context: Context) {
         useTrash = prefs.getBoolean(KEY_USE_TRASH, false),
         showParentFolder = prefs.getBoolean(KEY_SHOW_PARENT_FOLDER, true),
         keepScreenOn = prefs.getBoolean(KEY_KEEP_SCREEN_ON, false),
+        autoCheckUpdates = prefs.getBoolean(KEY_AUTO_CHECK_UPDATES, true),
         pinnedShortcuts = prefs.getString(KEY_PINNED_SHORTCUTS, null)?.let { raw ->
             runCatching { Json.decodeFromString<List<String>>(raw) }.getOrNull()
         }.orEmpty().map(::normalizeShortcutPath).filter { it.isNotEmpty() }.distinct(),
@@ -108,6 +111,7 @@ class SettingsStore(context: Context) {
         const val KEY_USE_TRASH = "use_trash"
         const val KEY_SHOW_PARENT_FOLDER = "show_parent_folder"
         const val KEY_KEEP_SCREEN_ON = "keep_screen_on"
+        const val KEY_AUTO_CHECK_UPDATES = "auto_check_updates"
         const val KEY_PINNED_SHORTCUTS = "pinned_shortcuts"
     }
 }

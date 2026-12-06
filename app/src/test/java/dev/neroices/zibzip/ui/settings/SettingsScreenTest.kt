@@ -4,6 +4,8 @@ import dev.neroices.zibzip.data.AppSettings
 import dev.neroices.zibzip.data.FolderLayout
 import dev.neroices.zibzip.data.ItemSize
 import dev.neroices.zibzip.data.TrashStats
+import dev.neroices.zibzip.data.UpdateRelease
+import dev.neroices.zibzip.data.UpdateState
 import dev.neroices.zibzip.domain.SortField
 import dev.neroices.zibzip.domain.SortOption
 import java.io.ByteArrayOutputStream
@@ -76,5 +78,27 @@ class SettingsScreenTest {
             sort = SortOption(field = SortField.Date),
         )
         assertEquals("Grid · Large · Sort by date", filesSettingsSummary(custom))
+    }
+
+    @Test
+    fun `updateRowSubtitle summarizes every UpdateState`() {
+        assertEquals("Check GitHub for new releases", updateRowSubtitle(UpdateState.Idle))
+        assertEquals("Checking for updates", updateRowSubtitle(UpdateState.Checking))
+        assertEquals("Up to date", updateRowSubtitle(UpdateState.UpToDate))
+        val release = UpdateRelease(
+            versionName = "0.2.0-alpha.2",
+            tagName = "v0.2.0-alpha.2",
+            title = "v0.2.0-alpha.2",
+            notes = "",
+            releaseUrl = "",
+            apkName = "app-arm64-v8a-release.apk",
+            downloadUrl = "",
+            sizeBytes = 1024L,
+            preRelease = true,
+        )
+        assertEquals("Update available: 0.2.0-alpha.2", updateRowSubtitle(UpdateState.Available(release)))
+        assertEquals("Downloading 0.2.0-alpha.2", updateRowSubtitle(UpdateState.Downloading(release, 100L, 1024L)))
+        assertEquals("Ready to install 0.2.0-alpha.2", updateRowSubtitle(UpdateState.ReadyToInstall(release, "/tmp/a.apk")))
+        assertEquals("Update check failed", updateRowSubtitle(UpdateState.Error("HTTP 500")))
     }
 }

@@ -2,6 +2,7 @@ package dev.neroices.zibzip
 
 import android.app.Application
 import android.content.Context
+import dev.neroices.zibzip.data.AppUpdater
 import dev.neroices.zibzip.data.ArchiveManager
 import dev.neroices.zibzip.data.CrashReportManager
 import dev.neroices.zibzip.data.FileLister
@@ -42,6 +43,7 @@ class ZibZipApp : Application() {
     val trash: TrashManager by lazy { TrashManager(storage, fileOps) }
     val archives = ArchiveManager()
     val runner = OperationRunner(appScope)
+    val updater by lazy { AppUpdater(this, appScope) }
     val audioPlayer by lazy { dev.neroices.zibzip.audio.AudioPlayerController(this) }
 
     /** Copy / Move clipboard, shared by the Files tab and the archive viewer ("add to archive"). */
@@ -60,7 +62,13 @@ class ZibZipApp : Application() {
         super.onCreate()
         CrashReportManager.init(this)
         // Files extracted only to be opened externally live in the cache; drop leftovers from last run.
-        appScope.launch(Dispatchers.IO) { File(cacheDir, OPEN_CACHE_DIR).deleteRecursively() }
+        appScope.launch(Dispatchers.IO) {
+            File(cacheDir, OPEN_CACHE_DIR).deleteRecursively()
+            File(cacheDir, AppUpdater.UPDATES_DIR)
+                .listFiles()
+                ?.filter { it.name.endsWith(".part") }
+                ?.forEach { it.delete() }
+        }
         // Run a foreground service for as long as any operation is active.
         appScope.launch {
             runner.tasks.map { it.isNotEmpty() }.distinctUntilChanged().collect { running ->

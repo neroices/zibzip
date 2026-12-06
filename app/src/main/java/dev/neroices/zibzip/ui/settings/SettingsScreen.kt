@@ -47,11 +47,15 @@ import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.SettingsBrightness
 import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material.icons.outlined.Update
 import androidx.compose.material.icons.rounded.ArrowDropDown
+import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -60,6 +64,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -89,6 +94,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.neroices.zibzip.BuildConfig
 import dev.neroices.zibzip.R
 import dev.neroices.zibzip.data.AppSettings
@@ -97,6 +103,7 @@ import dev.neroices.zibzip.data.FolderLayout
 import dev.neroices.zibzip.data.ItemSize
 import dev.neroices.zibzip.data.ThemeMode
 import dev.neroices.zibzip.data.TrashStats
+import dev.neroices.zibzip.data.UpdateState
 import dev.neroices.zibzip.domain.SortField
 import dev.neroices.zibzip.domain.formatSize
 import dev.neroices.zibzip.ui.components.ConfirmDialog
@@ -246,9 +253,20 @@ val OpenSourceLibraries = listOf(
 enum class SettingsSubpage {
     Main,
     Files,
+    Updates,
     About,
     Libraries,
     Diagnostics,
+}
+
+internal fun updateRowSubtitle(state: UpdateState): String = when (state) {
+    UpdateState.Idle -> "Check GitHub for new releases"
+    UpdateState.Checking -> "Checking for updates"
+    UpdateState.UpToDate -> "Up to date"
+    is UpdateState.Available -> "Update available: ${state.release.versionName}"
+    is UpdateState.Downloading -> "Downloading ${state.release.versionName}"
+    is UpdateState.ReadyToInstall -> "Ready to install ${state.release.versionName}"
+    is UpdateState.Error -> "Update check failed"
 }
 
 internal fun filesSettingsSummary(settings: AppSettings): String =
@@ -318,6 +336,7 @@ fun SettingsScreen(
             SettingsSubpage.Libraries -> SettingsSubpage.About
             SettingsSubpage.Diagnostics -> SettingsSubpage.About
             SettingsSubpage.Files -> SettingsSubpage.Main
+            SettingsSubpage.Updates -> SettingsSubpage.Main
             SettingsSubpage.About -> SettingsSubpage.Main
             SettingsSubpage.Main -> SettingsSubpage.Main
         }
@@ -345,10 +364,17 @@ fun SettingsScreen(
                 onUpdate = onUpdate,
                 onBack = onBack,
                 onNavigateToFiles = { subpage = SettingsSubpage.Files },
+                onNavigateToUpdates = { subpage = SettingsSubpage.Updates },
                 onNavigateToAbout = { subpage = SettingsSubpage.About },
             )
 
             SettingsSubpage.Files -> FilesSettingsPage(
+                settings = settings,
+                onUpdate = onUpdate,
+                onBack = { subpage = SettingsSubpage.Main },
+            )
+
+            SettingsSubpage.Updates -> UpdatesPage(
                 settings = settings,
                 onUpdate = onUpdate,
                 onBack = { subpage = SettingsSubpage.Main },
@@ -377,14 +403,14 @@ private fun MainSettingsPage(
     onUpdate: ((AppSettings) -> AppSettings) -> Unit,
     onBack: () -> Unit,
     onNavigateToFiles: () -> Unit,
+    onNavigateToUpdates: () -> Unit,
     onNavigateToAbout: () -> Unit,
 ) {
     val context = LocalContext.current
     val cs = MaterialTheme.colorScheme
+    val updateState by context.zibZipApp.updater.state.collectAsStateWithLifecycle()
 
-    SettingsPageContainer {
-        SubpageTopBar(title = "Settings", onBack = onBack)
-
+    SettingsPageContainer(title = "Settings", onBack = onBack) {
         SectionHeader(title = "Appearance")
         SettingsCard {
             SettingsDropdownRow(
@@ -419,7 +445,7 @@ private fun MainSettingsPage(
         SectionHeader(title = "Files")
         SettingsCard {
             SettingsActionRow(
-                title = "Display & browsing",
+                title = "Files & display",
                 subtitle = filesSettingsSummary(settings),
                 icon = Icons.Outlined.Tune,
                 trailing = { ChevronTrailingIcon() },
@@ -496,8 +522,18 @@ private fun MainSettingsPage(
         SectionHeader(title = "About")
         SettingsCard {
             SettingsActionRow(
+                title = "Updates",
+                subtitle = updateRowSubtitle(updateState),
+                icon = Icons.Outlined.SystemUpdate,
+                tabularNumbers = true,
+                trailing = { ChevronTrailingIcon() },
+                onClick = onNavigateToUpdates,
+            )
+
+            CardDivider()
+            SettingsActionRow(
                 title = "ZibZip",
-                subtitle = "Version ${BuildConfig.VERSION_NAME} · Developer · Licenses",
+                subtitle = "Version ${BuildConfig.VERSION_NAME}",
                 tabularNumbers = true,
                 leading = {
                     Image(
@@ -505,7 +541,7 @@ private fun MainSettingsPage(
                         contentDescription = null,
                         modifier = Modifier
                             .size(28.dp)
-                            .clip(RoundedCornerShape(8.dp)),
+                            .clip(CircleShape),
                     )
                 },
                 trailing = { ChevronTrailingIcon() },
@@ -516,14 +552,176 @@ private fun MainSettingsPage(
 }
 
 @Composable
+private fun UpdatesPage(
+    settings: AppSettings,
+    onUpdate: ((AppSettings) -> AppSettings) -> Unit,
+    onBack: () -> Unit,
+) {
+    val context = LocalContext.current
+    val cs = MaterialTheme.colorScheme
+    val updater = context.zibZipApp.updater
+    val state by updater.state.collectAsStateWithLifecycle()
+
+    SettingsPageContainer(title = "Updates", onBack = onBack) {
+        SectionHeader(title = "Release")
+        SettingsCard {
+            SettingsActionRow(
+                title = "ZibZip ${BuildConfig.VERSION_NAME}",
+                subtitle = null,
+                icon = Icons.Outlined.Update,
+                tabularNumbers = true,
+                onClick = null,
+            )
+
+            CardDivider()
+            UpdateStatusSection(
+                state = state,
+                onCheck = { updater.checkForUpdates() },
+                onDownload = { updater.downloadUpdate(it) },
+                onCancel = { updater.cancelDownload() },
+                onInstall = { updater.installDownloadedApk(it) },
+                cs = cs,
+            )
+        }
+
+        SectionHeader(title = "Preferences")
+        SettingsCard {
+            SettingsSwitchRow(
+                title = "Check automatically",
+                subtitle = "Check GitHub Releases when opening ZibZip",
+                checked = settings.autoCheckUpdates,
+                onCheckedChange = { onUpdate { s -> s.copy(autoCheckUpdates = it) } },
+            )
+        }
+    }
+}
+
+@Composable
+private fun UpdateStatusSection(
+    state: UpdateState,
+    onCheck: () -> Unit,
+    onDownload: (dev.neroices.zibzip.data.UpdateRelease) -> Unit,
+    onCancel: () -> Unit,
+    onInstall: (String) -> Unit,
+    cs: androidx.compose.material3.ColorScheme,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        when (state) {
+            UpdateState.Idle -> {
+                Text(
+                    text = "Checks GitHub Releases for newer builds",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = cs.onSurfaceVariant,
+                )
+                Button(onClick = onCheck, shape = RoundedCornerShape(12.dp)) {
+                    Text("Check for updates")
+                }
+            }
+
+            UpdateState.Checking -> {
+                Text(
+                    text = "Checking GitHub Releases",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = cs.onSurfaceVariant,
+                )
+                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            }
+
+            UpdateState.UpToDate -> {
+                Text(
+                    text = "You have the latest build",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = cs.onSurfaceVariant,
+                )
+                TextButton(onClick = onCheck) {
+                    Text("Check again")
+                }
+            }
+
+            is UpdateState.Available -> {
+                val release = state.release
+                Text(
+                    text = "Available: ${release.title} (${formatSize(release.sizeBytes)})",
+                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium).tabular(),
+                    color = cs.onSurface,
+                )
+                if (release.notes.isNotBlank()) {
+                    Text(
+                        text = release.notes,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = cs.onSurfaceVariant,
+                        maxLines = 6,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Button(onClick = { onDownload(release) }, shape = RoundedCornerShape(12.dp)) {
+                    Text("Download & install")
+                }
+            }
+
+            is UpdateState.Downloading -> {
+                val progress = if (state.totalBytes > 0L) {
+                    (state.bytesDownloaded.toFloat() / state.totalBytes).coerceIn(0f, 1f)
+                } else {
+                    0f
+                }
+                val sizeProgress = if (state.totalBytes > 0L) {
+                    "${formatSize(state.bytesDownloaded)} / ${formatSize(state.totalBytes)}"
+                } else {
+                    formatSize(state.bytesDownloaded)
+                }
+                Text(
+                    text = "Downloading ${state.release.versionName} · $sizeProgress",
+                    style = MaterialTheme.typography.bodySmall.tabular(),
+                    color = cs.onSurface,
+                )
+                if (state.totalBytes > 0L) {
+                    LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
+                } else {
+                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                }
+                TextButton(onClick = onCancel) {
+                    Text("Cancel")
+                }
+            }
+
+            is UpdateState.ReadyToInstall -> {
+                Text(
+                    text = "Downloaded ${state.release.versionName}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = cs.onSurfaceVariant,
+                )
+                Button(onClick = { onInstall(state.apkPath) }, shape = RoundedCornerShape(12.dp)) {
+                    Text("Install update")
+                }
+            }
+
+            is UpdateState.Error -> {
+                Text(
+                    text = state.message,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = cs.error,
+                )
+                Button(onClick = onCheck, shape = RoundedCornerShape(12.dp)) {
+                    Text("Try again")
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun FilesSettingsPage(
     settings: AppSettings,
     onUpdate: ((AppSettings) -> AppSettings) -> Unit,
     onBack: () -> Unit,
 ) {
-    SettingsPageContainer {
-        SubpageTopBar(title = "Files & display", onBack = onBack)
-
+    SettingsPageContainer(title = "Files & display", onBack = onBack) {
         SectionHeader(title = "View")
         SettingsCard {
             SettingsSegmentedSelector(
@@ -535,14 +733,14 @@ private fun FilesSettingsPage(
             )
 
             CardDivider()
-            SettingsDropdownRow(
-                title = "Item size",
-                subtitle = "Row and grid tile density",
+            SettingsSegmentedSelector(
+                label = "Item size",
                 options = ItemSize.entries,
                 selected = settings.itemSize,
                 optionLabel = { it.name },
                 onSelect = { size -> onUpdate { it.copy(itemSize = size) } },
             )
+            Spacer(Modifier.height(8.dp))
         }
 
         SectionHeader(title = "Default sort")
@@ -603,9 +801,7 @@ private fun AboutDeveloperPage(
     val uriHandler = LocalUriHandler.current
     val cs = MaterialTheme.colorScheme
 
-    SettingsPageContainer {
-        SubpageTopBar(title = "About", onBack = onBack)
-
+    SettingsPageContainer(title = "About", onBack = onBack) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -741,14 +937,7 @@ private fun AboutDeveloperPage(
                 title = "Open source libraries",
                 subtitle = "Third-party components & licenses",
                 icon = Icons.Outlined.Description,
-                trailing = {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
-                        contentDescription = null,
-                        tint = cs.onSurfaceVariant,
-                        modifier = Modifier.size(20.dp),
-                    )
-                },
+                trailing = { ChevronTrailingIcon() },
                 onClick = onNavigateToLibraries,
             )
 
@@ -757,14 +946,7 @@ private fun AboutDeveloperPage(
                 title = "Diagnostics & logs",
                 subtitle = "Save logs, share diagnostics, or report issues",
                 icon = Icons.Outlined.BugReport,
-                trailing = {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
-                        contentDescription = null,
-                        tint = cs.onSurfaceVariant,
-                        modifier = Modifier.size(20.dp),
-                    )
-                },
+                trailing = { ChevronTrailingIcon() },
                 onClick = onNavigateToDiagnostics,
             )
         }
@@ -804,9 +986,7 @@ private fun DiagnosticsPage(
         }
     }
 
-    SettingsPageContainer {
-        SubpageTopBar(title = "Diagnostics", onBack = onBack)
-
+    SettingsPageContainer(title = "Diagnostics", onBack = onBack) {
         SectionHeader(title = "Logs")
         SettingsCard {
             SettingsActionRow(
@@ -875,9 +1055,7 @@ private fun OpenSourceLibrariesPage(
     val uriHandler = LocalUriHandler.current
     val cs = MaterialTheme.colorScheme
 
-    SettingsPageContainer(verticalSpacing = 12.dp) {
-        SubpageTopBar(title = "Open source libraries", onBack = onBack)
-
+    SettingsPageContainer(title = "Open source libraries", onBack = onBack, verticalSpacing = 12.dp) {
         OpenSourceLibraries.forEach { lib ->
             Surface(
                 shape = RoundedCornerShape(16.dp),
@@ -938,6 +1116,8 @@ private fun OpenSourceLibrariesPage(
 
 @Composable
 private fun SettingsPageContainer(
+    title: String,
+    onBack: () -> Unit,
     verticalSpacing: Dp = 16.dp,
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -950,13 +1130,21 @@ private fun SettingsPageContainer(
         Column(
             modifier = Modifier
                 .widthIn(max = 640.dp)
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
+                .fillMaxSize()
                 .padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(verticalSpacing),
         ) {
-            content()
-            Spacer(Modifier.height(LocalFloatingBarClearance.current))
+            SubpageTopBar(title = title, onBack = onBack)
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState())
+                    .padding(top = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(verticalSpacing),
+            ) {
+                content()
+                Spacer(Modifier.height(LocalFloatingBarClearance.current))
+            }
         }
     }
 }
@@ -1159,7 +1347,7 @@ private fun CardDivider() {
 private fun SettingsActionRow(
     title: String,
     subtitle: String?,
-    onClick: () -> Unit,
+    onClick: (() -> Unit)?,
     enabled: Boolean = true,
     tabularNumbers: Boolean = false,
     icon: ImageVector? = null,
@@ -1174,7 +1362,13 @@ private fun SettingsActionRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .then(
+                if (onClick != null) {
+                    Modifier.clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+                } else {
+                    Modifier
+                },
+            )
             .alpha(if (enabled) 1f else 0.38f)
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
