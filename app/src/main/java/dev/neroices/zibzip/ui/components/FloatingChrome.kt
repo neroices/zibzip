@@ -81,7 +81,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
@@ -127,6 +126,8 @@ internal fun resolveBottomBarMode(
     else -> FloatingBottomBarMode.Hidden
 }
 
+private const val BLUR_TINT_ALPHA = 0.10f
+
 data class BlurConfig(
     val enabled: Boolean = false,
     val hazeState: HazeState? = null,
@@ -150,12 +151,13 @@ fun FloatingBlurSurface(
     val hazeState = blur.hazeState
     if (blur.enabled && hazeState != null) {
         val isDark = cs.surface.luminance() < 0.5f
+        val effectiveAlpha = if (isDark) BLUR_TINT_ALPHA else (BLUR_TINT_ALPHA + 0.25f).coerceAtMost(0.90f)
         val blurTint = if (isDark) {
-            cs.surfaceContainerHigh.copy(alpha = 0.34f)
+            cs.surfaceBright.copy(alpha = effectiveAlpha)
         } else {
-            cs.surfaceContainerHigh.copy(alpha = 0.52f)
+            cs.surfaceContainerHigh.copy(alpha = effectiveAlpha)
         }
-        val fallbackTint = cs.surfaceContainerHigh.copy(alpha = if (isDark) 0.88f else 0.92f)
+        val fallbackTint = cs.surfaceContainerHigh.copy(alpha = if (isDark) 0.90f else 0.94f)
         val blurStyle = remember(cs.surface, blurTint, fallbackTint) {
             HazeBlurStyle {
                 blurEnabled(true)
@@ -166,24 +168,17 @@ fun FloatingBlurSurface(
                 fallbackColorEffect(HazeColorEffect.tint(fallbackTint))
             }
         }
-        val rimBrush = remember(isDark) {
+        val rimBrush = remember(isDark, cs.outlineVariant) {
             Brush.verticalGradient(
                 colors = if (isDark) {
-                    listOf(Color.White.copy(alpha = 0.09f), Color.White.copy(alpha = 0.03f))
+                    listOf(Color.White.copy(alpha = 0.14f), Color.White.copy(alpha = 0.04f))
                 } else {
-                    listOf(Color.White.copy(alpha = 0.28f), Color.White.copy(alpha = 0.08f))
+                    listOf(cs.outlineVariant.copy(alpha = 0.55f), cs.outlineVariant.copy(alpha = 0.35f))
                 },
             )
         }
         Box(
             modifier = modifier
-                .shadow(
-                    elevation = 4.dp,
-                    shape = shape,
-                    clip = false,
-                    ambientColor = Color.Black.copy(alpha = 0.22f),
-                    spotColor = Color.Black.copy(alpha = 0.26f),
-                )
                 .clip(shape)
                 .hazeBlur(
                     input = HazeInput.Sources(hazeState),

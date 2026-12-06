@@ -37,7 +37,6 @@ import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.automirrored.outlined.Sort
-import androidx.compose.material.icons.outlined.BlurOn
 import androidx.compose.material.icons.outlined.BugReport
 import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.ColorLens
@@ -392,15 +391,6 @@ private fun MainSettingsPage(
                     onCheckedChange = { onUpdate { s -> s.copy(dynamicColor = it) } },
                 )
             }
-
-            CardDivider()
-            SettingsSwitchRow(
-                icon = Icons.Outlined.BlurOn,
-                title = "Blur",
-                subtitle = "Translucent background on navigation and media controls",
-                checked = settings.blur,
-                onCheckedChange = { onUpdate { s -> s.copy(blur = it) } },
-            )
         }
 
         SectionHeader(icon = Icons.Outlined.Folder, title = "Files")

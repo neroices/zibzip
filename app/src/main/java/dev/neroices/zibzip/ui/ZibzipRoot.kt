@@ -362,7 +362,7 @@ fun ZibzipRoot() {
         CompositionLocalProvider(
             dev.neroices.zibzip.ui.files.LocalFloatingBarClearance provides bottomClearance,
             LocalBlur provides BlurConfig(
-                enabled = settings.blur,
+                enabled = true,
                 hazeState = hazeState,
             ),
         ) {
