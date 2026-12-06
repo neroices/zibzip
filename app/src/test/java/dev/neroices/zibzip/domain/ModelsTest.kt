@@ -103,17 +103,6 @@ class ModelsTest {
     }
 
     @Test
-    fun extractTarget_customFolder_properties() {
-        val targetDirect = dev.neroices.zibzip.ui.files.ExtractTarget.CustomFolder("/path/to/dir", createSubfolder = false)
-        assertEquals("/path/to/dir", targetDirect.path)
-        org.junit.Assert.assertFalse(targetDirect.createSubfolder)
-
-        val targetSubfolder = dev.neroices.zibzip.ui.files.ExtractTarget.CustomFolder("/path/to/dir", createSubfolder = true)
-        assertEquals("/path/to/dir", targetSubfolder.path)
-        org.junit.Assert.assertTrue(targetSubfolder.createSubfolder)
-    }
-
-    @Test
     fun fileTypes_audioDetection() {
         org.junit.Assert.assertTrue(FileTypes.isAudioFile("song.mp3"))
         org.junit.Assert.assertTrue(FileTypes.isAudioFile("track.FLAC"))

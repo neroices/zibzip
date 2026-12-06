@@ -8,11 +8,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -26,36 +24,31 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.OpenInNew
-import androidx.compose.material.icons.outlined.Description
-import androidx.compose.material.icons.outlined.FileDownload
-import androidx.compose.material.icons.outlined.Restore
-import androidx.compose.material.icons.outlined.Share
-import androidx.compose.material.icons.outlined.Warning
-import androidx.compose.material.icons.rounded.Archive
+import androidx.compose.material.icons.automirrored.rounded.NoteAdd
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.CreateNewFolder
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.DeleteForever
+import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.DriveFileRenameOutline
+import androidx.compose.material.icons.rounded.FileDownload
 import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.automirrored.rounded.NoteAdd
-import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.Unarchive
+import androidx.compose.material.icons.rounded.Restore
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -75,7 +68,6 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -83,19 +75,9 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import dev.neroices.zibzip.R
 import dev.neroices.zibzip.data.FolderStats
-import dev.neroices.zibzip.domain.ArchiveFormat
-import dev.neroices.zibzip.domain.ConflictPolicy
 import dev.neroices.zibzip.domain.FileItem
-import dev.neroices.zibzip.domain.formatSize
-import dev.neroices.zibzip.domain.itemsLabel
-import dev.neroices.zibzip.ui.files.ExtractTarget
-import java.io.File
 import java.util.Locale
 
-/**
- * Modern expressive popup dialog container matching the Material 3 squircle header
- * and dual pill button design language.
- */
 @Composable
 fun PopupDialogContainer(
     onDismiss: () -> Unit,
@@ -119,34 +101,34 @@ fun PopupDialogContainer(
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 20.dp),
+                .padding(horizontal = 24.dp, vertical = 20.dp),
             contentAlignment = Alignment.Center,
         ) {
             val maxDialogHeight = maxHeight
             Surface(
                 modifier = Modifier
-                    .widthIn(min = 280.dp, max = 380.dp)
+                    .widthIn(min = 280.dp, max = 360.dp)
                     .fillMaxWidth()
                     .heightIn(max = maxDialogHeight)
                     .wrapContentHeight(),
-                shape = RoundedCornerShape(24.dp),
+                shape = RoundedCornerShape(20.dp),
                 color = cs.surfaceContainerHigh,
                 tonalElevation = 6.dp,
             ) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(18.dp),
+                        .padding(20.dp),
                 ) {
-                    // Header: Squircle Icon + Title & Subtitle
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(46.dp)
-                                .clip(RoundedCornerShape(14.dp))
+                                .size(36.dp)
+                                .clip(RoundedCornerShape(10.dp))
                                 .background(iconContainerColor),
                             contentAlignment = Alignment.Center,
                         ) {
@@ -154,37 +136,31 @@ fun PopupDialogContainer(
                                 imageVector = icon,
                                 contentDescription = null,
                                 tint = iconContentColor,
-                                modifier = Modifier.size(24.dp),
+                                modifier = Modifier.size(20.dp),
                             )
                         }
-                        Spacer(Modifier.width(14.dp))
                         Column(Modifier.weight(1f)) {
                             Text(
                                 text = title,
-                                style = MaterialTheme.typography.titleLarge.copy(
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 18.sp,
-                                    lineHeight = 24.sp,
-                                ),
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
                                 color = cs.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
                             if (!subtitle.isNullOrBlank()) {
-                                Spacer(Modifier.height(2.dp))
                                 Text(
                                     text = subtitle,
                                     style = MaterialTheme.typography.bodySmall,
                                     color = cs.onSurfaceVariant,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
                                 )
                             }
                         }
                     }
 
-                    HorizontalDivider(
-                        modifier = Modifier.padding(top = 14.dp, bottom = 12.dp),
-                        color = cs.outlineVariant.copy(alpha = 0.35f),
-                    )
+                    Spacer(Modifier.height(14.dp))
 
-                    // Dialog Content Body (wrapped in weighted Column so long content scrolls and buttons never get pushed offscreen)
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -193,7 +169,6 @@ fun PopupDialogContainer(
                         content()
                     }
 
-                    // Bottom Action Buttons (Dual Pills or Stacked when space is tight or display size is enlarged)
                     BoxWithConstraints(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -201,114 +176,76 @@ fun PopupDialogContainer(
                     ) {
                         val fontScale = LocalDensity.current.fontScale
                         val longestLabel = maxOf(confirmLabel.length, cancelLabel.length)
-                        val shouldStack = maxWidth < 270.dp ||
-                            (longestLabel > 10 && (maxWidth < 320.dp || fontScale > 1.05f)) ||
-                            (longestLabel > 7 && maxWidth < 290.dp) ||
-                            fontScale > 1.2f
+                        val shouldStack = maxWidth < 250.dp ||
+                            (longestLabel > 10 && (maxWidth < 300.dp || fontScale > 1.05f)) ||
+                            fontScale > 1.25f
 
-                    if (shouldStack) {
-                        Column(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Button(
-                                onClick = onConfirm,
-                                enabled = confirmEnabled,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .heightIn(min = 44.dp),
-                                shape = RoundedCornerShape(22.dp),
-                                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 9.dp),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = if (destructive) cs.error else cs.primary,
-                                    contentColor = if (destructive) cs.onError else cs.onPrimary,
-                                    disabledContainerColor = cs.surfaceContainerHighest.copy(alpha = 0.5f),
-                                    disabledContentColor = cs.onSurface.copy(alpha = 0.38f),
-                                ),
-                            ) {
-                                Text(
-                                    text = confirmLabel,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 15.sp,
-                                    textAlign = TextAlign.Center,
-                                )
-                            }
+                        val confirmColors = ButtonDefaults.buttonColors(
+                            containerColor = if (destructive) cs.error else cs.primary,
+                            contentColor = if (destructive) cs.onError else cs.onPrimary,
+                            disabledContainerColor = cs.surfaceContainerHighest.copy(alpha = 0.5f),
+                            disabledContentColor = cs.onSurface.copy(alpha = 0.38f),
+                        )
 
-                            Button(
-                                onClick = onDismiss,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .heightIn(min = 44.dp),
-                                shape = RoundedCornerShape(22.dp),
-                                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 9.dp),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = cs.surfaceContainerHighest,
-                                    contentColor = cs.onSurface,
-                                ),
+                        if (shouldStack) {
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
-                                Text(
-                                    text = cancelLabel,
-                                    fontWeight = FontWeight.SemiBold,
-                                    fontSize = 15.sp,
-                                    textAlign = TextAlign.Center,
-                                )
+                                Button(
+                                    onClick = onConfirm,
+                                    enabled = confirmEnabled,
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(12.dp),
+                                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                                    colors = confirmColors,
+                                ) {
+                                    Text(
+                                        text = confirmLabel,
+                                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                                    )
+                                }
+                                TextButton(
+                                    onClick = onDismiss,
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(12.dp),
+                                ) {
+                                    Text(
+                                        text = cancelLabel,
+                                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
+                                    )
+                                }
                             }
-                        }
-                    } else {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(IntrinsicSize.Min),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Button(
-                                onClick = onDismiss,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxHeight()
-                                    .heightIn(min = 44.dp),
-                                shape = RoundedCornerShape(22.dp),
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = cs.surfaceContainerHighest,
-                                    contentColor = cs.onSurface,
-                                ),
+                        } else {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                                verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Text(
-                                    text = cancelLabel,
-                                    fontWeight = FontWeight.SemiBold,
-                                    fontSize = 15.sp,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    textAlign = TextAlign.Center,
-                                )
-                            }
-
-                            Button(
-                                onClick = onConfirm,
-                                enabled = confirmEnabled,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxHeight()
-                                    .heightIn(min = 44.dp),
-                                shape = RoundedCornerShape(22.dp),
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = if (destructive) cs.error else cs.primary,
-                                    contentColor = if (destructive) cs.onError else cs.onPrimary,
-                                    disabledContainerColor = cs.surfaceContainerHighest.copy(alpha = 0.5f),
-                                    disabledContentColor = cs.onSurface.copy(alpha = 0.38f),
-                                ),
-                            ) {
-                                Text(
-                                    text = confirmLabel,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 15.sp,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    textAlign = TextAlign.Center,
-                                )
+                                TextButton(
+                                    onClick = onDismiss,
+                                    shape = RoundedCornerShape(12.dp),
+                                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                                ) {
+                                    Text(
+                                        text = cancelLabel,
+                                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
+                                        maxLines = 1,
+                                    )
+                                }
+                                Button(
+                                    onClick = onConfirm,
+                                    enabled = confirmEnabled,
+                                    shape = RoundedCornerShape(12.dp),
+                                    contentPadding = PaddingValues(horizontal = 18.dp, vertical = 8.dp),
+                                    colors = confirmColors,
+                                ) {
+                                    Text(
+                                        text = confirmLabel,
+                                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                                        maxLines = 1,
+                                    )
+                                }
                             }
                         }
                     }
@@ -316,7 +253,6 @@ fun PopupDialogContainer(
             }
         }
     }
-}
 }
 
 /** Single text field dialog (new folder, new file, rename). */
@@ -417,7 +353,7 @@ fun ConfirmDialog(
                     verticalAlignment = Alignment.Top,
                 ) {
                     Icon(
-                        imageVector = Icons.Outlined.Description,
+                        imageVector = Icons.Rounded.Description,
                         contentDescription = null,
                         tint = cs.onSurfaceVariant,
                         modifier = Modifier
@@ -447,7 +383,7 @@ fun ConfirmDialog(
                             Text(
                                 text = "+${String.format(Locale.US, "%,d", moreCount)} more",
                                 style = MaterialTheme.typography.bodyMedium.copy(
-                                    fontWeight = FontWeight.Bold,
+                                    fontWeight = FontWeight.SemiBold,
                                     fontSize = 14.sp,
                                 ),
                                 color = cs.primary,
@@ -463,7 +399,7 @@ fun ConfirmDialog(
                     verticalAlignment = Alignment.Top,
                 ) {
                     Icon(
-                        imageVector = if (isTrash) Icons.Outlined.Restore else Icons.Outlined.Warning,
+                        imageVector = if (isTrash) Icons.Rounded.Restore else Icons.Rounded.Warning,
                         contentDescription = null,
                         tint = cs.onSurfaceVariant,
                         modifier = Modifier
@@ -665,7 +601,7 @@ fun CrashReportDialog(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Icon(
-                            imageVector = Icons.Outlined.FileDownload,
+                            imageVector = Icons.Rounded.FileDownload,
                             contentDescription = null,
                             tint = cs.onSurface,
                             modifier = Modifier.size(18.dp),
@@ -694,7 +630,7 @@ fun CrashReportDialog(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Icon(
-                            imageVector = Icons.Outlined.Share,
+                            imageVector = Icons.Rounded.Share,
                             contentDescription = null,
                             tint = cs.onSurface,
                             modifier = Modifier.size(18.dp),
@@ -740,7 +676,7 @@ fun CrashReportDialog(
                         )
                     }
                     Icon(
-                        imageVector = Icons.AutoMirrored.Outlined.OpenInNew,
+                        imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
                         contentDescription = null,
                         tint = cs.onSurfaceVariant,
                         modifier = Modifier.size(16.dp),

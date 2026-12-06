@@ -18,9 +18,7 @@ import dev.neroices.zibzip.domain.SortField
 import dev.neroices.zibzip.domain.SortOption
 import dev.neroices.zibzip.domain.itemsLabel
 import dev.neroices.zibzip.domain.userMessage
-import dev.neroices.zibzip.ui.files.ExtractTarget
 import dev.neroices.zibzip.ui.files.FileDialog
-import dev.neroices.zibzip.ui.files.extractDestination
 import dev.neroices.zibzip.ui.files.suggestedArchiveName
 import java.io.File
 import kotlinx.coroutines.CancellationException
@@ -411,7 +409,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
 
     fun extract(
         archive: FileItem,
-        target: ExtractTarget,
+        destPath: String,
         conflict: ConflictPolicy,
         password: String?,
         keepScreenOn: Boolean = false,

@@ -44,7 +44,7 @@ internal fun FileDialogsHost(
     onRename: (FileItem, String) -> Unit,
     onDelete: (List<FileItem>) -> Unit,
     onCompress: (List<FileItem>, String, ArchiveFormat, Int, String?, Boolean) -> Unit,
-    onExtract: (FileItem, ExtractTarget, ConflictPolicy, String?, Boolean) -> Unit,
+    onExtract: (FileItem, String, ConflictPolicy, String?, Boolean) -> Unit,
     onCreateFolder: (String) -> Unit = {},
     onCreateFile: (String) -> Unit = {},
 ) {
@@ -100,8 +100,8 @@ internal fun FileDialogsHost(
             initialPath = File(dialog.archive.path).parent,
             initialKeepScreenOn = settings.keepScreenOn,
             onDismiss = onDismiss,
-            onConfirm = { target, conflict, password, keepScreenOn ->
-                onExtract(dialog.archive, target, conflict, password, keepScreenOn)
+            onConfirm = { destPath, conflict, password, keepScreenOn ->
+                onExtract(dialog.archive, destPath, conflict, password, keepScreenOn)
             },
         )
     }

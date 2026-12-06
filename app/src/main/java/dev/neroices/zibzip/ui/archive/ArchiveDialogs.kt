@@ -1,44 +1,44 @@
 package dev.neroices.zibzip.ui.archive
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Archive
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Unarchive
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.neroices.zibzip.domain.ArchiveFormat
 import dev.neroices.zibzip.domain.ConflictPolicy
@@ -49,8 +49,41 @@ import dev.neroices.zibzip.ui.components.ChipRow
 import dev.neroices.zibzip.ui.components.FolderPickerDialog
 import dev.neroices.zibzip.ui.components.PopupDialogContainer
 import dev.neroices.zibzip.ui.components.SectionLabel
-import dev.neroices.zibzip.ui.files.ExtractTarget
+import dev.neroices.zibzip.zibZipApp
 import java.io.File
+
+private val CompressionPresets = listOf(
+    0 to "Store",
+    3 to "Fast",
+    5 to "Normal",
+    9 to "Max",
+)
+
+internal fun defaultExtractBasePath(initialPath: String?, fallbackRoot: String): String {
+    val candidate = initialPath?.trim()?.trimEnd('/')
+    if (!candidate.isNullOrEmpty()) return candidate
+    return fallbackRoot.trim().trimEnd('/').ifEmpty { "/" }
+}
+
+internal fun buildExtractPath(basePath: String, folderName: String, createSubfolder: Boolean): String {
+    val cleanBase = basePath.trim().trimEnd('/').ifEmpty { "/" }
+    val cleanFolder = folderName.trim().trim('/')
+    if (!createSubfolder || cleanFolder.isEmpty()) return cleanBase
+    return if (cleanBase == "/") "/$cleanFolder" else "$cleanBase/$cleanFolder"
+}
+
+internal fun stripOneExtractSubfolder(currentPath: String, folderName: String): String {
+    val cleanBase = currentPath.trim().trimEnd('/').ifEmpty { "/" }
+    val cleanFolder = folderName.trim().trim('/')
+    if (cleanFolder.isEmpty()) return cleanBase
+    val suffix = "/$cleanFolder"
+    return when {
+        cleanBase == suffix -> "/"
+        cleanBase.endsWith(suffix) -> cleanBase.removeSuffix(suffix)
+        else -> cleanBase
+    }
+}
+
 @Composable
 fun CompressDialog(
     items: List<FileItem>,
@@ -65,7 +98,7 @@ fun CompressDialog(
     val formats = remember(singleFile) { ArchiveFormat.creatable.filter { singleFile || it.multiFile } }
     var name by remember { mutableStateOf(suggestedName) }
     var format by remember { mutableStateOf(formats.first()) }
-    val levelState = rememberSliderState(value = 5f, steps = 8, trackRange = 0f..9f)
+    var level by remember { mutableIntStateOf(5) }
     val passwordState = rememberTextFieldState()
     var keepScreenOn by remember { mutableStateOf(initialKeepScreenOn) }
     val totalBytes = remember(items) { items.sumOf { it.size } }
@@ -76,14 +109,14 @@ fun CompressDialog(
         iconContainerColor = cs.primaryContainer,
         iconContentColor = cs.primary,
         title = if (isEmptyArchive) "Create archive" else "Compress ${itemsLabel(items.size)}",
-        subtitle = if (isEmptyArchive) "Empty archive in current folder" else "${formatSize(totalBytes)} in total",
+        subtitle = if (isEmptyArchive) "Empty archive in current folder" else "${formatSize(totalBytes)} total",
         confirmLabel = if (isEmptyArchive) "Create" else "Compress",
         confirmEnabled = name.isNotBlank(),
         onConfirm = {
             onConfirm(
                 name,
                 format,
-                levelState.value.toInt(),
+                level,
                 if (format.passwordOnCreate) passwordState.text.toString() else null,
                 keepScreenOn,
             )
@@ -100,105 +133,24 @@ fun CompressDialog(
                 singleLine = true,
                 label = { Text("Archive name") },
                 suffix = { Text(format.primarySuffix) },
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(14.dp),
                 modifier = Modifier.fillMaxWidth(),
             )
             SectionLabel("Format")
             ChipRow(formats.map { it to it.label }, format) { format = it }
             if (format.hasLevel) {
-                val levelInt = levelState.value.toInt()
-                SectionLabel("Compression: ${levelName(levelInt)}")
-                Slider(
-                    state = levelState,
-                    onValueChange = { levelState.value = it },
-                    colors = SliderDefaults.colors(
-                        thumbColor = cs.primary,
-                        activeTrackColor = cs.primary,
-                    ),
-                )
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 4.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Text(
-                        text = "Store",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = if (levelInt == 0) cs.primary else cs.onSurfaceVariant,
-                        fontWeight = if (levelInt == 0) FontWeight.Bold else FontWeight.Normal,
-                        modifier = Modifier.clickable { levelState.value = 0f },
-                    )
-                    Text(
-                        text = "Fast",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = if (levelInt in 1..4) cs.primary else cs.onSurfaceVariant,
-                        fontWeight = if (levelInt in 1..4) FontWeight.Bold else FontWeight.Normal,
-                        modifier = Modifier.clickable { levelState.value = 3f },
-                    )
-                    Text(
-                        text = "Normal",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = if (levelInt in 5..6) cs.primary else cs.onSurfaceVariant,
-                        fontWeight = if (levelInt in 5..6) FontWeight.Bold else FontWeight.Normal,
-                        modifier = Modifier.clickable { levelState.value = 5f },
-                    )
-                    Text(
-                        text = "Max",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = if (levelInt >= 7) cs.primary else cs.onSurfaceVariant,
-                        fontWeight = if (levelInt >= 7) FontWeight.Bold else FontWeight.Normal,
-                        modifier = Modifier.clickable { levelState.value = 9f },
-                    )
-                }
+                SectionLabel("Compression")
+                ChipRow(CompressionPresets, level) { level = it }
             }
-            if (format.passwordOnCreate) {
-                OutlinedSecureTextField(
-                    state = passwordState,
-                    label = { Text("Password (optional, AES-256)") },
-                    shape = RoundedCornerShape(16.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 8.dp),
-                )
-            }
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 8.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .clickable { keepScreenOn = !keepScreenOn }
-                    .padding(vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Checkbox(
-                    checked = keepScreenOn,
-                    onCheckedChange = { keepScreenOn = it },
-                )
-                Spacer(Modifier.width(4.dp))
-                Text(
-                    text = "Keep screen on",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = cs.onSurface,
-                )
-            }
+            DialogOptionsSection(
+                showPassword = format.passwordOnCreate,
+                passwordLabel = "Password (AES-256)",
+                passwordState = passwordState,
+                keepScreenOn = keepScreenOn,
+                onKeepScreenOnChange = { keepScreenOn = it },
+            )
         }
     }
-}
-
-private fun levelName(level: Int) = when (level) {
-    0 -> "store (no compression)"
-    in 1..2 -> "fastest"
-    in 3..4 -> "fast"
-    in 5..6 -> "normal"
-    in 7..8 -> "high"
-    else -> "maximum"
-}
-
-private enum class ExtractTargetMode {
-    NamedFolder,
-    SameFolder,
-    CustomFolder,
 }
 
 /**
@@ -212,31 +164,45 @@ fun ExtractDialog(
     initialPath: String? = null,
     initialKeepScreenOn: Boolean = false,
     onDismiss: () -> Unit,
-    onConfirm: (target: ExtractTarget, conflict: ConflictPolicy, password: String?, keepScreenOn: Boolean) -> Unit,
+    onConfirm: (destPath: String, conflict: ConflictPolicy, password: String?, keepScreenOn: Boolean) -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
-    var targetMode by remember {
-        mutableStateOf(if (selectionOnly) ExtractTargetMode.SameFolder else ExtractTargetMode.NamedFolder)
+    val context = LocalContext.current
+    val fallbackRoot = remember { context.zibZipApp.storage.primaryRoot.path }
+    val cleanFolder = remember(folderName) { folderName.trim().trim('/') }
+    var createSubfolder by remember { mutableStateOf(!selectionOnly) }
+    var subfolderAppended by remember { mutableStateOf(!selectionOnly && cleanFolder.isNotEmpty()) }
+    var extractPath by remember {
+        mutableStateOf(
+            buildExtractPath(
+                basePath = defaultExtractBasePath(initialPath, fallbackRoot),
+                folderName = cleanFolder,
+                createSubfolder = !selectionOnly,
+            ),
+        )
     }
-    var customPath by remember { mutableStateOf<String?>(null) }
-    var customCreateSubfolder by remember { mutableStateOf(!selectionOnly) }
     var showFolderPicker by remember { mutableStateOf(false) }
     var conflict by remember { mutableStateOf(ConflictPolicy.KeepBoth) }
     val passwordState = rememberTextFieldState()
     var keepScreenOn by remember { mutableStateOf(initialKeepScreenOn) }
 
     if (showFolderPicker) {
+        val current = File(extractPath.trim())
+        val pickerInitial = if (subfolderAppended && current.name == cleanFolder && current.parentFile != null) {
+            current.parentFile
+        } else {
+            current
+        }
         FolderPickerDialog(
-            initialDir = customPath?.let { File(it) } ?: initialPath?.let { File(it) },
-            onDismiss = {
-                showFolderPicker = false
-                if (customPath == null) {
-                    targetMode = if (selectionOnly) ExtractTargetMode.SameFolder else ExtractTargetMode.NamedFolder
-                }
-            },
+            initialDir = pickerInitial,
+            onDismiss = { showFolderPicker = false },
             onConfirm = { selectedDir ->
-                customPath = selectedDir.absolutePath
-                targetMode = ExtractTargetMode.CustomFolder
+                extractPath = buildExtractPath(
+                    basePath = selectedDir.absolutePath,
+                    folderName = cleanFolder,
+                    createSubfolder = createSubfolder,
+                )
+                subfolderAppended = createSubfolder && cleanFolder.isNotEmpty()
                 showFolderPicker = false
             },
         )
@@ -249,17 +215,14 @@ fun ExtractDialog(
             title = if (selectionOnly) "Extract selected" else "Extract archive",
             subtitle = archiveName,
             confirmLabel = "Extract",
-            confirmEnabled = targetMode != ExtractTargetMode.CustomFolder || customPath != null,
+            confirmEnabled = extractPath.isNotBlank(),
             onConfirm = {
-                val target = when (targetMode) {
-                    ExtractTargetMode.SameFolder -> ExtractTarget.SameFolder
-                    ExtractTargetMode.NamedFolder -> ExtractTarget.NamedFolder
-                    ExtractTargetMode.CustomFolder -> ExtractTarget.CustomFolder(
-                        path = customPath ?: initialPath ?: "",
-                        createSubfolder = customCreateSubfolder,
-                    )
-                }
-                onConfirm(target, conflict, passwordState.text.toString().ifEmpty { null }, keepScreenOn)
+                onConfirm(
+                    extractPath.trim(),
+                    conflict,
+                    passwordState.text.toString().ifEmpty { null },
+                    keepScreenOn,
+                )
             },
         ) {
             Column(
@@ -267,109 +230,62 @@ fun ExtractDialog(
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState()),
             ) {
-                SectionLabel("Extract to")
-                val customChipLabel = customPath?.let { path ->
-                    val dirName = File(path).name.ifBlank { "Root" }
-                    "Folder “$dirName”"
-                } ?: "Custom folder…"
-                ChipRow(
-                    listOf(
-                        ExtractTargetMode.NamedFolder to "Folder “$folderName”",
-                        ExtractTargetMode.SameFolder to "Next to archive",
-                        ExtractTargetMode.CustomFolder to customChipLabel,
-                    ),
-                    targetMode,
-                ) { selected ->
-                    targetMode = selected
-                    if (selected == ExtractTargetMode.CustomFolder && customPath == null) {
-                        showFolderPicker = true
+                OutlinedTextField(
+                    value = extractPath,
+                    onValueChange = {
+                        extractPath = it
+                        subfolderAppended = false
+                    },
+                    singleLine = true,
+                    label = { Text("Extract path") },
+                    trailingIcon = {
+                        IconButton(onClick = { showFolderPicker = true }) {
+                            Icon(
+                                imageVector = Icons.Rounded.FolderOpen,
+                                contentDescription = "Browse folder",
+                                tint = cs.primary,
+                            )
+                        }
+                    },
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                if (!selectionOnly) {
+                    val toggleSubfolder = { next: Boolean ->
+                        createSubfolder = next
+                        if (next) {
+                            if (!subfolderAppended) {
+                                extractPath = buildExtractPath(extractPath, cleanFolder, true)
+                                subfolderAppended = cleanFolder.isNotEmpty()
+                            }
+                        } else if (subfolderAppended) {
+                            extractPath = stripOneExtractSubfolder(extractPath, cleanFolder)
+                            subfolderAppended = false
+                        }
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 4.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable { toggleSubfolder(!createSubfolder) }
+                            .padding(vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Checkbox(
+                            checked = createSubfolder,
+                            onCheckedChange = toggleSubfolder,
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text(
+                            text = "Extract into subfolder “$folderName”",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = cs.onSurface,
+                        )
                     }
                 }
 
-                if (targetMode == ExtractTargetMode.CustomFolder) {
-                    Spacer(Modifier.height(8.dp))
-                    val path = customPath
-                    if (path != null) {
-                        Surface(
-                            shape = RoundedCornerShape(16.dp),
-                            color = cs.surfaceContainerHighest.copy(alpha = 0.5f),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(16.dp))
-                                .clickable { showFolderPicker = true },
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.FolderOpen,
-                                    contentDescription = null,
-                                    tint = cs.primary,
-                                    modifier = Modifier.size(24.dp),
-                                )
-                                Spacer(Modifier.width(12.dp))
-                                Column(Modifier.weight(1f)) {
-                                    Text(
-                                        text = File(path).name.ifBlank { "Root" },
-                                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                                        color = cs.onSurface,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                    Text(
-                                        text = path,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = cs.onSurfaceVariant,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
-                                Spacer(Modifier.width(8.dp))
-                                Text(
-                                    text = "Change",
-                                    style = MaterialTheme.typography.labelMedium.copy(
-                                        fontWeight = FontWeight.Bold,
-                                        color = cs.primary,
-                                    ),
-                                )
-                            }
-                        }
-                        if (!selectionOnly) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .clickable { customCreateSubfolder = !customCreateSubfolder }
-                                    .padding(vertical = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Checkbox(
-                                    checked = customCreateSubfolder,
-                                    onCheckedChange = { customCreateSubfolder = it },
-                                )
-                                Spacer(Modifier.width(4.dp))
-                                Text(
-                                    text = "Extract into subfolder “$folderName”",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = cs.onSurface,
-                                )
-                            }
-                        }
-                    } else {
-                        FilledTonalButton(
-                            onClick = { showFolderPicker = true },
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(14.dp),
-                        ) {
-                            Icon(Icons.Rounded.FolderOpen, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text("Choose destination folder")
-                        }
-                    }
-                }
-
-                SectionLabel("If a file already exists")
+                SectionLabel("If file exists")
                 ChipRow(
                     listOf(
                         ConflictPolicy.KeepBoth to "Keep both",
@@ -378,34 +294,84 @@ fun ExtractDialog(
                     ),
                     conflict,
                 ) { conflict = it }
+
+                DialogOptionsSection(
+                    showPassword = true,
+                    passwordLabel = "Password (if protected)",
+                    passwordState = passwordState,
+                    keepScreenOn = keepScreenOn,
+                    onKeepScreenOnChange = { keepScreenOn = it },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun DialogOptionsSection(
+    showPassword: Boolean,
+    passwordLabel: String,
+    passwordState: TextFieldState,
+    keepScreenOn: Boolean,
+    onKeepScreenOnChange: (Boolean) -> Unit,
+) {
+    val cs = MaterialTheme.colorScheme
+    var expanded by remember { mutableStateOf(false) }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 10.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .clickable { expanded = !expanded }
+            .padding(horizontal = 4.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = "Options",
+            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+            color = cs.onSurfaceVariant,
+        )
+        Icon(
+            imageVector = if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+            contentDescription = null,
+            tint = cs.onSurfaceVariant,
+            modifier = Modifier.size(18.dp),
+        )
+    }
+
+    AnimatedVisibility(visible = expanded) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            if (showPassword) {
                 OutlinedSecureTextField(
                     state = passwordState,
-                    label = { Text("Password (if protected)") },
-                    shape = RoundedCornerShape(16.dp),
+                    label = { Text(passwordLabel) },
+                    shape = RoundedCornerShape(14.dp),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 12.dp),
+                        .padding(top = 6.dp),
                 )
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 8.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .clickable { keepScreenOn = !keepScreenOn }
-                        .padding(vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Checkbox(
-                        checked = keepScreenOn,
-                        onCheckedChange = { keepScreenOn = it },
-                    )
-                    Spacer(Modifier.width(4.dp))
-                    Text(
-                        text = "Keep screen on",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = cs.onSurface,
-                    )
-                }
+            }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 4.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable { onKeepScreenOnChange(!keepScreenOn) }
+                    .padding(vertical = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Checkbox(
+                    checked = keepScreenOn,
+                    onCheckedChange = onKeepScreenOnChange,
+                )
+                Spacer(Modifier.width(4.dp))
+                Text(
+                    text = "Keep screen on",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = cs.onSurface,
+                )
             }
         }
     }

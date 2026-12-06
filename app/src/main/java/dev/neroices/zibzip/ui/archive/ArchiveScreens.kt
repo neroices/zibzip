@@ -412,8 +412,8 @@ private fun ViewerDialogs(vm: ArchivesViewModel, state: ViewerState) {
             initialPath = java.io.File(state.path).parent,
             initialKeepScreenOn = settings.keepScreenOn,
             onDismiss = vm::dismissDialog,
-            onConfirm = { target, conflict, password, keepScreenOn ->
-                vm.extract(dialog.selectionOnly, target, conflict, password, keepScreenOn)
+            onConfirm = { destPath, conflict, password, keepScreenOn ->
+                vm.extract(dialog.selectionOnly, destPath, conflict, password, keepScreenOn)
             },
         )
 

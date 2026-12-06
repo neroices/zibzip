@@ -1,7 +1,6 @@
 package dev.neroices.zibzip.ui.files
 
 import android.content.Context
-import dev.neroices.zibzip.domain.ArchiveFormat
 import dev.neroices.zibzip.domain.FileItem
 import dev.neroices.zibzip.domain.FileKind
 import dev.neroices.zibzip.domain.FileTypes
@@ -52,17 +51,4 @@ internal fun suggestedArchiveName(items: List<FileItem>, fallbackDirName: String
     items.size == 1 && items[0].isDirectory -> items[0].name
     items.size == 1 -> items[0].name.substringBeforeLast('.', items[0].name)
     else -> fallbackDirName?.ifBlank { null } ?: "Archive"
-}
-
-internal fun extractDestination(archive: File, parent: File, target: ExtractTarget): File {
-    val format = ArchiveFormat.detect(archive.name)
-    val defaultFolderName = (format?.stripSuffix(archive.name) ?: archive.nameWithoutExtension).ifBlank { "Extracted" }
-    return when (target) {
-        ExtractTarget.SameFolder -> parent
-        ExtractTarget.NamedFolder -> File(parent, defaultFolderName)
-        is ExtractTarget.CustomFolder -> {
-            val base = File(target.path)
-            if (target.createSubfolder) File(base, defaultFolderName) else base
-        }
-    }
 }

@@ -19,7 +19,6 @@ import dev.neroices.zibzip.domain.ZibZipException
 import dev.neroices.zibzip.domain.ProgressListener
 import dev.neroices.zibzip.domain.itemsLabel
 import dev.neroices.zibzip.domain.userMessage
-import dev.neroices.zibzip.ui.files.ExtractTarget
 import dev.neroices.zibzip.ui.openFile
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -299,21 +298,12 @@ class ArchivesViewModel(application: Application) : AndroidViewModel(application
     fun folderNameFor(name: String): String =
         (ArchiveFormat.detect(name)?.stripSuffix(name) ?: File(name).nameWithoutExtension).ifBlank { "Extracted" }
 
-    fun extract(selectionOnly: Boolean, target: ExtractTarget, conflict: ConflictPolicy, password: String?, keepScreenOn: Boolean = false) {
+    fun extract(selectionOnly: Boolean, destPath: String, conflict: ConflictPolicy, password: String?, keepScreenOn: Boolean = false) {
         val v = _viewer.value ?: return
         dismissDialog()
         app.settings.update { it.copy(keepScreenOn = keepScreenOn) }
         val file = File(v.path)
-        val parent = file.parentFile ?: return
-        val defaultFolderName = folderNameFor(file.name)
-        val dest = when (target) {
-            ExtractTarget.SameFolder -> parent
-            ExtractTarget.NamedFolder -> File(parent, defaultFolderName)
-            is ExtractTarget.CustomFolder -> {
-                val base = File(target.path)
-                if (target.createSubfolder) File(base, defaultFolderName) else base
-            }
-        }
+        val dest = File(destPath)
         val selection = if (selectionOnly) v.selection else null
         val base = if (selectionOnly) v.dir else ""
         val pw = (password ?: v.password)?.takeIf { it.isNotEmpty() }

@@ -50,13 +50,6 @@ sealed interface FileDialog {
     data class Extract(val archive: FileItem) : FileDialog
 }
 
-/** Where extracted files go. */
-sealed interface ExtractTarget {
-    data object SameFolder : ExtractTarget
-    data object NamedFolder : ExtractTarget
-    data class CustomFolder(val path: String, val createSubfolder: Boolean = false) : ExtractTarget
-}
-
 data class FilesUiState(
     val hasAccess: Boolean = true,
     val volumes: List<StorageVolumeInfo> = emptyList(),
@@ -479,12 +472,11 @@ class FilesViewModel(application: Application) : AndroidViewModel(application) {
         if (started) clearSelection()
     }
 
-    fun extract(archive: FileItem, target: ExtractTarget, conflict: ConflictPolicy, password: String?, keepScreenOn: Boolean = false) {
+    fun extract(archive: FileItem, destPath: String, conflict: ConflictPolicy, password: String?, keepScreenOn: Boolean = false) {
         dismissDialog()
         updateSettings { it.copy(keepScreenOn = keepScreenOn) }
         val file = File(archive.path)
-        val parent = file.parentFile ?: return
-        val dest = extractDestination(file, parent, target)
+        val dest = File(destPath)
         val started = startOp("Extracting ${file.name}", keepScreenOn = keepScreenOn) { p ->
             val n = app.archives.extract(
                 archive = file, destDir = dest, password = password?.takeIf { it.isNotEmpty() },
