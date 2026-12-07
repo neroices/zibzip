@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicReference
 
 class CancelTokenContext(val token: Long) : kotlin.coroutines.AbstractCoroutineContextElement(Key) {
     companion object Key : kotlin.coroutines.CoroutineContext.Key<CancelTokenContext>
@@ -78,8 +79,7 @@ class OperationRunner(private val scope: CoroutineScope) {
         val taskId = UUID.randomUUID().toString()
         val token = NativeArchiveBridge.nativeCreateCancelToken()
         val initialTask = OpState.Running(title = title, id = taskId, keepScreenOn = keepScreenOn)
-
-        _tasks.update { it + initialTask }
+        val resultRef = AtomicReference<OpResult>(OpResult.Cancelled)
 
         val job = scope.launch(Dispatchers.IO + CancelTokenContext(token), start = CoroutineStart.LAZY) {
             AppLogger.log("Task started: $title ($taskId)")
@@ -88,7 +88,6 @@ class OperationRunner(private val scope: CoroutineScope) {
             var currentSpeed = 0L
             var lastEmitTime = 0L
 
-            var result: OpResult = OpResult.Cancelled
             try {
                 val listener = ProgressListener { done, total, current ->
                     val now = System.currentTimeMillis()
@@ -128,32 +127,39 @@ class OperationRunner(private val scope: CoroutineScope) {
                 }
                 val message = block(listener)
                 AppLogger.log("Task completed: $title")
-                result = OpResult.Success(message)
+                resultRef.set(OpResult.Success(message))
             } catch (e: CancellationException) {
                 AppLogger.log("Task cancelled: $title")
-                result = OpResult.Cancelled
+                resultRef.set(OpResult.Cancelled)
+                throw e
             } catch (t: Throwable) {
                 val currentJob = coroutineContext[Job]
                 val isCancelled = currentJob?.isCancelled == true ||
                     activeTasks[taskId]?.job?.isCancelled == true ||
-                    t is CancellationException ||
                     t.message?.contains("cancelled", ignoreCase = true) == true
-                result = if (isCancelled) {
+                if (isCancelled) {
                     AppLogger.log("Task cancelled: $title")
-                    OpResult.Cancelled
+                    resultRef.set(OpResult.Cancelled)
                 } else {
                     AppLogger.log("Task failed: $title - ${t.message}", t)
-                    OpResult.Failure(t.userMessage())
+                    resultRef.set(OpResult.Failure(t.userMessage()))
                 }
-            } finally {
-                activeTasks.remove(taskId)
-                NativeArchiveBridge.nativeFreeCancelToken(token)
-                _tasks.update { list -> list.filterNot { it.id == taskId } }
-                _results.tryEmit(result)
             }
         }
 
         activeTasks[taskId] = RunningTask(taskId, title, token, job)
+        job.invokeOnCompletion { cause ->
+            activeTasks.remove(taskId)
+            NativeArchiveBridge.nativeFreeCancelToken(token)
+            _tasks.update { list -> list.filterNot { it.id == taskId } }
+            val emitted = if (cause is CancellationException && resultRef.get() !is OpResult.Failure) {
+                OpResult.Cancelled
+            } else {
+                resultRef.get()
+            }
+            _results.tryEmit(emitted)
+        }
+        _tasks.update { it + initialTask }
         job.start()
         return true
     }

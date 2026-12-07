@@ -150,6 +150,37 @@ class OperationRunnerTest {
     }
 
     @Test
+    fun immediateCancelBeforeDispatch_emitsCancelledResult() = runBlocking {
+        val testScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val runner = OperationRunner(testScope)
+
+        repeat(20) {
+            val subscribed = CompletableDeferred<Unit>()
+            val resultDeferred = CompletableDeferred<OpResult>()
+            val collectJob = testScope.launch {
+                runner.results
+                    .onSubscription { subscribed.complete(Unit) }
+                    .collect { resultDeferred.complete(it) }
+            }
+            subscribed.await()
+
+            assertTrue(
+                runner.start("Immediate Cancel") {
+                    delay(10_000)
+                    "Done"
+                },
+            )
+            val task = runner.tasks.value.first()
+            runner.cancel(task.id)
+
+            val result = withTimeout(3000) { resultDeferred.await() }
+            assertEquals(OpResult.Cancelled, result)
+            assertTrue(runner.tasks.value.isEmpty())
+            collectJob.cancel()
+        }
+    }
+
+    @Test
     fun tracksKeepScreenOnFlag(): Unit = runBlocking {
         val testScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         val runner = OperationRunner(testScope)
