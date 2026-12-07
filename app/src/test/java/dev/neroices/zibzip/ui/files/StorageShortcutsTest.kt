@@ -5,6 +5,7 @@ import androidx.compose.material.icons.rounded.Folder
 import dev.neroices.zibzip.data.AppSettings
 import dev.neroices.zibzip.data.isShortcutPinned
 import dev.neroices.zibzip.data.withToggledPinnedShortcut
+import dev.neroices.zibzip.domain.FileItem
 import dev.neroices.zibzip.domain.StorageVolumeInfo
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -84,5 +85,17 @@ class StorageShortcutsTest {
             Icons.Rounded.Folder,
             shortcuts.first().icon,
         )
+    }
+
+    @Test
+    fun `formatFolderStatusSummary distinguishes folders and direct files`() {
+        val dir = FileItem("/storage/emulated/0/Docs", "Docs", isDirectory = true, size = 0L, lastModified = 0L, isHidden = false)
+        val fileA = FileItem("/storage/emulated/0/a.zip", "a.zip", isDirectory = false, size = 1024L, lastModified = 0L, isHidden = false)
+        val fileB = FileItem("/storage/emulated/0/b.pdf", "b.pdf", isDirectory = false, size = 1024L, lastModified = 0L, isHidden = false)
+
+        assertEquals("Empty folder", formatFolderStatusSummary(emptyList()))
+        assertEquals("1 folder", formatFolderStatusSummary(listOf(dir)))
+        assertEquals("2 files · 2.0 KB", formatFolderStatusSummary(listOf(fileA, fileB)))
+        assertEquals("1 folder, 1 file · 1.0 KB", formatFolderStatusSummary(listOf(dir, fileA)))
     }
 }

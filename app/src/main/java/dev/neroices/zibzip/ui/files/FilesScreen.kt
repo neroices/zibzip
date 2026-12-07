@@ -676,6 +676,20 @@ private fun SortMenu(settings: AppSettings, onChange: ((AppSettings) -> AppSetti
     )
 }
 
+internal fun formatFolderStatusSummary(items: List<FileItem>): String {
+    if (items.isEmpty()) return "Empty folder"
+    val folderCount = items.count { it.isDirectory }
+    val fileCount = items.size - folderCount
+    val directFilesBytes = items.filterNot { it.isDirectory }.sumOf { it.size }
+    val foldersLabel = if (folderCount == 1) "1 folder" else "$folderCount folders"
+    val filesLabel = if (fileCount == 1) "1 file" else "$fileCount files"
+    return when {
+        fileCount == 0 -> foldersLabel
+        folderCount == 0 -> "$filesLabel · ${formatSize(directFilesBytes)}"
+        else -> "$foldersLabel, $filesLabel · ${formatSize(directFilesBytes)}"
+    }
+}
+
 @Composable
 private fun FolderStatusCard(
     path: String,
@@ -694,7 +708,7 @@ private fun FolderStatusCard(
         val f = java.io.File(path)
         if (f.name.isEmpty()) currentVolume?.label ?: "Storage" else f.name
     }
-    val totalFilesSize = remember(items) { items.filter { !it.isDirectory }.sumOf { it.size } }
+    val summary = remember(items) { formatFolderStatusSummary(items) }
     val freeBytes = currentVolume?.freeBytes ?: 0L
 
     val headline = when {
@@ -765,7 +779,7 @@ private fun FolderStatusCard(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    text = "${itemsLabel(items.size)} · ${formatSize(totalFilesSize)}",
+                    text = summary,
                     style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
                     color = cs.onSurfaceVariant,
                     maxLines = 1,
