@@ -86,10 +86,13 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.neroices.zibzip.R
 import dev.neroices.zibzip.data.AppSettings
 import dev.neroices.zibzip.data.FolderLayout
 import dev.neroices.zibzip.data.ItemSize
@@ -103,8 +106,11 @@ import dev.neroices.zibzip.domain.ShizukuAccessReason
 import dev.neroices.zibzip.domain.SortField
 import dev.neroices.zibzip.domain.StorageVolumeInfo
 import dev.neroices.zibzip.domain.formatSize
+import dev.neroices.zibzip.ui.UiText
+import dev.neroices.zibzip.ui.asString
 import dev.neroices.zibzip.ui.components.mouseDragScroll
 import dev.neroices.zibzip.ui.itemsLabel
+import dev.neroices.zibzip.ui.labelRes
 import dev.neroices.zibzip.ui.userMessage
 import dev.neroices.zibzip.zibZipApp
 import kotlinx.coroutines.CancellationException
@@ -180,7 +186,7 @@ fun FilesScreen(
                             onOpenTrash = onOpenTrash,
                             onUnpinShortcut = { path ->
                                 vm.updateSettings { it.withToggledPinnedShortcut(path) }
-                                context.zibZipApp.toast("Removed \"${File(path).name}\" from shortcuts")
+                                context.zibZipApp.toast(resources.getString(R.string.files_removed_shortcut_toast, File(path).name))
                             },
                             includeBottomClearance = true,
                             modifier = Modifier
@@ -303,10 +309,10 @@ private fun FilesTopBar(
             when {
                 ui.selection.isNotEmpty() -> {
                     IconButton(onClick = vm::clearSelection) {
-                        Icon(Icons.Rounded.Close, "Clear selection", tint = cs.primary)
+                        Icon(Icons.Rounded.Close, stringResource(R.string.action_clear_selection), tint = cs.primary)
                     }
                     Text(
-                        "${ui.selection.size} selected",
+                        stringResource(R.string.selection_count, ui.selection.size),
                         style = MaterialTheme.typography.titleMedium.copy(
                             fontWeight = FontWeight.SemiBold,
                             fontFeatureSettings = "tnum",
@@ -315,13 +321,13 @@ private fun FilesTopBar(
                         modifier = Modifier.weight(1f),
                     )
                     IconButton(onClick = vm::selectAll) {
-                        Icon(Icons.Rounded.SelectAll, "Select all", tint = cs.primary)
+                        Icon(Icons.Rounded.SelectAll, stringResource(R.string.action_select_all), tint = cs.primary)
                     }
                 }
 
                 ui.searchOpen -> {
                     IconButton(onClick = vm::closeSearch) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Close search", tint = cs.primary)
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.action_close_search), tint = cs.primary)
                     }
                     val focus = remember { FocusRequester() }
                     LaunchedEffect(Unit) { focus.requestFocus() }
@@ -329,7 +335,7 @@ private fun FilesTopBar(
                         value = ui.query,
                         onValueChange = vm::setQuery,
                         singleLine = true,
-                        placeholder = { Text("Search in this folder") },
+                        placeholder = { Text(stringResource(R.string.files_search_placeholder)) },
                         colors = TextFieldDefaults.colors(
                             focusedContainerColor = Color.Transparent,
                             unfocusedContainerColor = Color.Transparent,
@@ -340,7 +346,7 @@ private fun FilesTopBar(
                         trailingIcon = {
                             if (ui.query.isNotEmpty()) {
                                 IconButton(onClick = { vm.setQuery("") }) {
-                                    Icon(Icons.Rounded.Close, "Clear", tint = cs.onSurfaceVariant)
+                                    Icon(Icons.Rounded.Close, stringResource(R.string.action_clear), tint = cs.onSurfaceVariant)
                                 }
                             }
                         },
@@ -352,7 +358,7 @@ private fun FilesTopBar(
 
                 ui.path == null -> {
                     StorageMenuChip(
-                        text = "Storage",
+                        text = stringResource(R.string.nav_storage),
                         showDropdown = !isWide,
                         expanded = storageMenuExpanded,
                         onToggle = { onStorageMenuChange(true) },
@@ -368,12 +374,12 @@ private fun FilesTopBar(
                     Spacer(Modifier.weight(1f))
                     ToolbarIconButton(
                         icon = Icons.Rounded.GridView,
-                        description = "Library",
+                        description = stringResource(R.string.nav_library),
                         onClick = onOpenLibrary,
                     )
                     ToolbarIconButton(
                         icon = Icons.Outlined.Settings,
-                        description = "Settings",
+                        description = stringResource(R.string.nav_settings),
                         onClick = onOpenSettings,
                     )
                 }
@@ -396,13 +402,13 @@ private fun FilesTopBar(
                     )
                     ToolbarIconButton(
                         icon = Icons.Rounded.GridView,
-                        description = "Library",
+                        description = stringResource(R.string.nav_library),
                         onClick = onOpenLibrary,
                     )
                     SortMenu(settings, vm::updateSettings)
                     ToolbarIconButton(
                         icon = Icons.Outlined.Settings,
-                        description = "Settings",
+                        description = stringResource(R.string.nav_settings),
                         onClick = onOpenSettings,
                     )
                 }
@@ -411,9 +417,19 @@ private fun FilesTopBar(
         if (ui.path != null && ui.selection.isEmpty()) {
             val sort = settings.sort
             val caption = if (ui.isSearching) {
-                "$count ${if (count == 1) "result" else "results"}" + if (ui.searchRunning) " · searching…" else ""
+                val resultsLabel = pluralStringResource(R.plurals.search_result_count, count, count)
+                if (ui.searchRunning) {
+                    stringResource(R.string.files_search_results_active, resultsLabel)
+                } else {
+                    resultsLabel
+                }
             } else {
-                "${itemsLabel(count)} · ${sort.field.name.lowercase()} ${if (sort.ascending) "↑" else "↓"}"
+                stringResource(
+                    R.string.files_caption_sort,
+                    itemsLabel(count),
+                    stringResource(sort.field.labelRes).lowercase(),
+                    if (sort.ascending) "↑" else "↓",
+                )
             }
             Text(
                 caption,
@@ -447,8 +463,9 @@ private fun Breadcrumbs(
                 .maxByOrNull { it.path.length }?.path ?: primary
         }
     }
-    val rootLabel = remember(volumes, root) {
-        volumes.firstOrNull { it.path == root }?.label ?: "Internal storage"
+    val defaultInternalLabel = stringResource(R.string.storage_internal)
+    val rootLabel = remember(volumes, root, defaultInternalLabel) {
+        volumes.firstOrNull { it.path == root }?.label ?: defaultInternalLabel
     }
     val segments = remember(path, root) {
         path.removePrefix(root).split('/').filter { it.isNotEmpty() }
@@ -543,7 +560,7 @@ private fun StorageMenuChip(
                 if (showDropdown) {
                     Icon(
                         imageVector = Icons.Rounded.ArrowDropDown,
-                        contentDescription = "Switch storage",
+                        contentDescription = stringResource(R.string.storage_switch),
                         tint = cs.primary,
                         modifier = Modifier.size(20.dp),
                     )
@@ -560,7 +577,11 @@ private fun StorageMenuChip(
             ) {
                 volumes.forEach { volume ->
                     val subtitle = if (volume.totalBytes > 0L) {
-                        "${formatSize(volume.freeBytes)} free of ${formatSize(volume.totalBytes)}"
+                        stringResource(
+                            R.string.storage_free_of,
+                            formatSize(volume.freeBytes),
+                            formatSize(volume.totalBytes),
+                        )
                     } else {
                         null
                     }
@@ -581,7 +602,7 @@ private fun StorageMenuChip(
                         StorageMenuDivider()
                     }
                     FloatingMenuItem(
-                        text = "Trash",
+                        text = stringResource(R.string.nav_trash),
                         icon = Icons.Rounded.Delete,
                         onClick = {
                             onDismiss()
@@ -597,7 +618,7 @@ private fun StorageMenuChip(
                         if (index > 0) StorageMenuDivider()
                         group.forEach { shortcut ->
                             FloatingMenuItem(
-                                text = shortcut.title,
+                                text = shortcut.titleRes?.let { stringResource(it) } ?: shortcut.title,
                                 leadingContent = {
                                     QuickAccessFolderIcon(shortcut = shortcut, size = 22.dp)
                                 },
@@ -641,7 +662,7 @@ private fun Crumb(text: String, last: Boolean, onClick: () -> Unit) {
 private fun SortMenu(settings: AppSettings, onChange: ((AppSettings) -> AppSettings) -> Unit) {
     SortMenuButton(
         sort = settings.sort,
-        contentDescription = "Sort and view",
+        contentDescription = stringResource(R.string.files_sort_and_view),
         onSelectField = { field ->
             onChange { s ->
                 if (s.sort.field == field) s.copy(sort = s.sort.copy(ascending = !s.sort.ascending))
@@ -650,7 +671,7 @@ private fun SortMenu(settings: AppSettings, onChange: ((AppSettings) -> AppSetti
         },
         extraItems = {
             SortToggleMenuItem(
-                label = "Grid view",
+                label = stringResource(R.string.files_menu_grid_view),
                 checked = settings.folderLayout == FolderLayout.Grid,
                 onClick = {
                     onChange { s ->
@@ -660,17 +681,17 @@ private fun SortMenu(settings: AppSettings, onChange: ((AppSettings) -> AppSetti
                 },
             )
             SortToggleMenuItem(
-                label = "Folders first",
+                label = stringResource(R.string.files_menu_folders_first),
                 checked = settings.sort.foldersFirst,
                 onClick = { onChange { s -> s.copy(sort = s.sort.copy(foldersFirst = !s.sort.foldersFirst)) } },
             )
             SortToggleMenuItem(
-                label = "Show hidden files",
+                label = stringResource(R.string.files_menu_show_hidden),
                 checked = settings.showHidden,
                 onClick = { onChange { s -> s.copy(showHidden = !s.showHidden) } },
             )
             SortToggleMenuItem(
-                label = "Show \"..\" folder",
+                label = stringResource(R.string.files_menu_show_parent),
                 checked = settings.showParentFolder,
                 onClick = { onChange { s -> s.copy(showParentFolder = !s.showParentFolder) } },
             )
@@ -678,17 +699,22 @@ private fun SortMenu(settings: AppSettings, onChange: ((AppSettings) -> AppSetti
     )
 }
 
-internal fun formatFolderStatusSummary(items: List<FileItem>): String {
-    if (items.isEmpty()) return "Empty folder"
+internal fun formatFolderStatusSummary(items: List<FileItem>): UiText {
+    if (items.isEmpty()) return UiText.res(R.string.files_empty_folder_summary)
     val folderCount = items.count { it.isDirectory }
     val fileCount = items.size - folderCount
     val directFilesBytes = items.filterNot { it.isDirectory }.sumOf { it.size }
-    val foldersLabel = if (folderCount == 1) "1 folder" else "$folderCount folders"
-    val filesLabel = if (fileCount == 1) "1 file" else "$fileCount files"
+    val foldersLabel = UiText.plural(R.plurals.folder_count, folderCount, folderCount)
+    val filesLabel = UiText.plural(R.plurals.file_count, fileCount, fileCount)
     return when {
         fileCount == 0 -> foldersLabel
-        folderCount == 0 -> "$filesLabel · ${formatSize(directFilesBytes)}"
-        else -> "$foldersLabel, $filesLabel · ${formatSize(directFilesBytes)}"
+        folderCount == 0 -> UiText.res(R.string.files_summary_files_only, filesLabel, formatSize(directFilesBytes))
+        else -> UiText.res(
+            R.string.files_summary_folders_and_files,
+            foldersLabel,
+            filesLabel,
+            formatSize(directFilesBytes),
+        )
     }
 }
 
@@ -706,16 +732,17 @@ private fun FolderStatusCard(
     val currentVolume = remember(volumes, path) {
         volumes.firstOrNull { path.startsWith(it.path) } ?: volumes.firstOrNull()
     }
-    val folderName = remember(path, currentVolume) {
+    val defaultStorageLabel = stringResource(R.string.nav_storage)
+    val folderName = remember(path, currentVolume, defaultStorageLabel) {
         val f = java.io.File(path)
-        if (f.name.isEmpty()) currentVolume?.label ?: "Storage" else f.name
+        if (f.name.isEmpty()) currentVolume?.label ?: defaultStorageLabel else f.name
     }
-    val summary = remember(items) { formatFolderStatusSummary(items) }
+    val summary = remember(items) { formatFolderStatusSummary(items) }.asString()
     val freeBytes = currentVolume?.freeBytes ?: 0L
 
     val headline = when {
-        isRefreshing -> "Refreshing…"
-        isReadyToRefresh -> "Release to refresh"
+        isRefreshing -> stringResource(R.string.files_refreshing)
+        isReadyToRefresh -> stringResource(R.string.files_release_to_refresh)
         else -> folderName
     }
     val headlineColor = if (isRefreshing || isReadyToRefresh) cs.primary else cs.onSurface
@@ -791,7 +818,7 @@ private fun FolderStatusCard(
 
             if (freeBytes > 0L) {
                 Text(
-                    text = "${formatSize(freeBytes)} free",
+                    text = stringResource(R.string.storage_free_short, formatSize(freeBytes)),
                     style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
                     color = cs.onSurfaceVariant,
                     maxLines = 1,
@@ -927,17 +954,21 @@ private fun FileList(
             when {
                 ui.error != null && items.isEmpty() -> {
                     val denied = ui.shizukuReason != null || ui.errorDenied
-                    val title = when (ui.shizukuReason) {
-                        ShizukuAccessReason.NotInstalled -> "Shizuku required"
-                        ShizukuAccessReason.NotRunning -> "Shizuku isn't running"
-                        ShizukuAccessReason.PermissionRequired -> "Shizuku permission required"
-                        null -> if (denied) "Can't open this folder" else "Something went wrong"
-                    }
-                    val actionLabel = when (ui.shizukuReason) {
-                        ShizukuAccessReason.PermissionRequired -> "Grant Shizuku"
-                        ShizukuAccessReason.NotRunning -> "Open Shizuku"
-                        ShizukuAccessReason.NotInstalled, null -> "Try again"
-                    }
+                    val title = stringResource(
+                        when (ui.shizukuReason) {
+                            ShizukuAccessReason.NotInstalled -> R.string.files_shizuku_not_installed_title
+                            ShizukuAccessReason.NotRunning -> R.string.files_shizuku_not_running_title
+                            ShizukuAccessReason.PermissionRequired -> R.string.files_shizuku_permission_title
+                            null -> if (denied) R.string.files_error_denied_title else R.string.files_error_generic_title
+                        },
+                    )
+                    val actionLabel = stringResource(
+                        when (ui.shizukuReason) {
+                            ShizukuAccessReason.PermissionRequired -> R.string.files_action_grant_shizuku
+                            ShizukuAccessReason.NotRunning -> R.string.files_action_open_shizuku
+                            ShizukuAccessReason.NotInstalled, null -> R.string.action_try_again
+                        },
+                    )
                     val actionHandler = when (ui.shizukuReason) {
                         ShizukuAccessReason.PermissionRequired -> onGrantShizuku
                         ShizukuAccessReason.NotRunning -> onOpenShizuku
@@ -956,10 +987,13 @@ private fun FileList(
                 items.isEmpty() && (ui.loading || ui.searchRunning) -> LoadingState()
                 items.isEmpty() && ui.isSearching -> EmptyState(
                     Icons.Rounded.SearchOff,
-                    "No matches",
-                    "Nothing named “${ui.query.trim()}” in this folder.",
+                    stringResource(R.string.files_no_matches_title),
+                    stringResource(R.string.files_no_matches_message, ui.query.trim()),
                 )
-                items.isEmpty() && !showNavigateUp -> EmptyState(Icons.Rounded.FolderOpen, "This folder is empty")
+                items.isEmpty() && !showNavigateUp -> EmptyState(
+                    Icons.Rounded.FolderOpen,
+                    stringResource(R.string.files_folder_empty_title),
+                )
                 else -> {
                     val base = ui.path.orEmpty()
                     val isGrid = settings.folderLayout == FolderLayout.Grid
@@ -999,7 +1033,7 @@ private fun FileList(
                                 item(key = "..", span = { GridItemSpan(maxLineSpan) }, contentType = "parent_dir") {
                                     FileRow(
                                         title = "..",
-                                        subtitle = "Parent folder",
+                                        subtitle = stringResource(R.string.folder_picker_parent),
                                         kind = FileKind.Folder,
                                         badge = "",
                                         selected = false,
@@ -1019,7 +1053,7 @@ private fun FileList(
                                     ) {
                                         EmptyState(
                                             icon = Icons.Rounded.FolderOpen,
-                                            title = "This folder is empty",
+                                            title = stringResource(R.string.files_folder_empty_title),
                                         )
                                     }
                                 }
@@ -1029,13 +1063,22 @@ private fun FileList(
                                     key = { it.path },
                                     contentType = { it.isDirectory },
                                 ) { item ->
+                                    val thisFolderLabel = stringResource(R.string.files_this_folder)
                                     // Cache format string computations to avoid recalculating during scrolling
-                                    val subtitle = remember(item.path, item.lastModified, item.size, item.isDirectory, ui.isSearching, ui.query) {
+                                    val subtitle = remember(
+                                        item.path,
+                                        item.lastModified,
+                                        item.size,
+                                        item.isDirectory,
+                                        ui.isSearching,
+                                        ui.query,
+                                        thisFolderLabel,
+                                    ) {
                                         val details = if (item.isDirectory) formatDate(item.lastModified)
                                         else "${formatSize(item.size)} · ${formatDate(item.lastModified)}"
                                         if (ui.isSearching) {
                                             val where = item.parentPath.removePrefix(base).trim('/')
-                                            "$details · ${if (where.isEmpty()) "this folder" else where}"
+                                            "$details · ${if (where.isEmpty()) thisFolderLabel else where}"
                                         } else details
                                     }
 

@@ -58,11 +58,15 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.neroices.zibzip.R
 import dev.neroices.zibzip.data.FolderStats
 import dev.neroices.zibzip.domain.FileItem
 import dev.neroices.zibzip.domain.FileKind
@@ -81,7 +85,6 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.security.MessageDigest
-import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -284,7 +287,11 @@ fun DetailsBottomSheet(
                         )
                         Spacer(Modifier.height(2.dp))
                         Text(
-                            text = if (single.isDirectory) "Folder" else single.typeLabel.ifEmpty { "File" },
+                            text = if (single.isDirectory) {
+                                stringResource(R.string.details_kind_folder)
+                            } else {
+                                single.typeLabel.ifEmpty { stringResource(R.string.details_kind_file) }
+                            },
                             style = MaterialTheme.typography.bodySmall,
                             color = cs.onSurfaceVariant,
                         )
@@ -313,7 +320,7 @@ fun DetailsBottomSheet(
                         )
                         Spacer(Modifier.height(2.dp))
                         Text(
-                            text = bytes?.let { formatSize(it) } ?: "Calculating…",
+                            text = bytes?.let { formatSize(it) } ?: stringResource(R.string.details_calculating),
                             style = MaterialTheme.typography.bodySmall,
                             color = cs.onSurfaceVariant,
                         )
@@ -331,19 +338,25 @@ fun DetailsBottomSheet(
                 verticalArrangement = Arrangement.spacedBy(14.dp),
                 modifier = Modifier.fillMaxWidth(),
             ) {
+                val resources = LocalResources.current
+                val intFormat = remember { java.text.NumberFormat.getIntegerInstance() }
                 val curBytes = bytes
                 val sizeText = when {
-                    single != null && !single.isDirectory -> {
-                        "${formatSize(single.size)}  (${String.format(Locale.US, "%,d", single.size)} bytes)"
-                    }
-                    curBytes != null -> {
-                        "${formatSize(curBytes)}  (${String.format(Locale.US, "%,d", curBytes)} bytes)"
-                    }
-                    else -> "Calculating…"
+                    single != null && !single.isDirectory -> stringResource(
+                        R.string.details_size_with_bytes,
+                        formatSize(single.size),
+                        intFormat.format(single.size),
+                    )
+                    curBytes != null -> stringResource(
+                        R.string.details_size_with_bytes,
+                        formatSize(curBytes),
+                        intFormat.format(curBytes),
+                    )
+                    else -> stringResource(R.string.details_calculating)
                 }
                 PropertyItem(
                     icon = Icons.Rounded.Storage,
-                    label = "Size",
+                    label = stringResource(R.string.details_label_size),
                     value = sizeText,
                 )
 
@@ -351,8 +364,12 @@ fun DetailsBottomSheet(
                 if (single == null || single.isDirectory) {
                     PropertyItem(
                         icon = Icons.Rounded.Folder,
-                        label = "Contains",
-                        value = "$files files, $folders folders",
+                        label = stringResource(R.string.details_label_contains),
+                        value = stringResource(
+                            R.string.details_contains_value,
+                            pluralStringResource(R.plurals.file_count, files, files),
+                            pluralStringResource(R.plurals.folder_count, folders, folders),
+                        ),
                     )
                 }
 
@@ -360,7 +377,7 @@ fun DetailsBottomSheet(
                 if (single != null) {
                     PropertyItem(
                         icon = Icons.Rounded.CalendarToday,
-                        label = "Modified",
+                        label = stringResource(R.string.details_label_modified),
                         value = formatDate(single.lastModified),
                     )
                 }
@@ -369,7 +386,7 @@ fun DetailsBottomSheet(
                 if (single != null) {
                     PropertyItem(
                         icon = Icons.Rounded.FolderOpen,
-                        label = "Location",
+                        label = stringResource(R.string.details_label_location),
                         value = single.parentPath.ifEmpty { "/" },
                     )
                 }
@@ -377,13 +394,13 @@ fun DetailsBottomSheet(
                 // Full Path with Copy
                 if (single != null) {
                     val copyPathAction: () -> Unit = {
-                        clipboard?.setPrimaryClip(ClipData.newPlainText("File Path", single.path))
-                        Toast.makeText(context, "Path copied to clipboard", Toast.LENGTH_SHORT).show()
+                        clipboard?.setPrimaryClip(ClipData.newPlainText(resources.getString(R.string.details_path_clip_label), single.path))
+                        Toast.makeText(context, resources.getString(R.string.details_path_copied), Toast.LENGTH_SHORT).show()
                         copiedPath = true
                     }
                     PropertyItem(
                         icon = Icons.Rounded.Description,
-                        label = "Path",
+                        label = stringResource(R.string.details_label_path),
                         value = single.path,
                         trailingContent = {
                             IconButton(
@@ -392,7 +409,7 @@ fun DetailsBottomSheet(
                             ) {
                                 Icon(
                                     imageVector = if (copiedPath) Icons.Rounded.Check else Icons.Rounded.ContentCopy,
-                                    contentDescription = "Copy Path",
+                                    contentDescription = stringResource(R.string.details_copy_path),
                                     tint = if (copiedPath) cs.primary else cs.onSurfaceVariant,
                                     modifier = Modifier.size(16.dp),
                                 )
@@ -406,15 +423,15 @@ fun DetailsBottomSheet(
                 if (isSingleFile) {
                     val copySha256Action: () -> Unit = {
                         sha256?.let { hash ->
-                            clipboard?.setPrimaryClip(ClipData.newPlainText("SHA-256", hash))
-                            Toast.makeText(context, "SHA-256 copied to clipboard", Toast.LENGTH_SHORT).show()
+                            clipboard?.setPrimaryClip(ClipData.newPlainText(resources.getString(R.string.details_label_sha256), hash))
+                            Toast.makeText(context, resources.getString(R.string.details_sha256_copied), Toast.LENGTH_SHORT).show()
                             copiedSha256 = true
                         }
                     }
 
                     PropertyItem(
                         icon = Icons.Rounded.Fingerprint,
-                        label = "SHA-256",
+                        label = stringResource(R.string.details_label_sha256),
                         content = {
                             val hash = sha256
                             when {
@@ -441,7 +458,7 @@ fun DetailsBottomSheet(
                                         ) {
                                             Icon(
                                                 imageVector = if (copiedSha256) Icons.Rounded.Check else Icons.Rounded.ContentCopy,
-                                                contentDescription = "Copy SHA-256",
+                                                contentDescription = stringResource(R.string.details_copy_sha256),
                                                 tint = if (copiedSha256) cs.primary else cs.onSurfaceVariant,
                                                 modifier = Modifier.size(16.dp),
                                             )
@@ -450,21 +467,21 @@ fun DetailsBottomSheet(
                                 }
                                 sha256Loading -> {
                                     Text(
-                                        text = "Calculating…",
+                                        text = stringResource(R.string.details_calculating),
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = cs.primary,
                                     )
                                 }
                                 sha256Error -> {
                                     Text(
-                                        text = "Unavailable",
+                                        text = stringResource(R.string.details_unavailable),
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = cs.error,
                                     )
                                 }
                                 else -> {
                                     Text(
-                                        text = "Calculate",
+                                        text = stringResource(R.string.action_calculate),
                                         style = MaterialTheme.typography.bodyMedium.copy(
                                             color = cs.primary,
                                             fontWeight = FontWeight.SemiBold,
@@ -484,7 +501,7 @@ fun DetailsBottomSheet(
                 onClick = onDismiss,
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Text("Close", fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.action_close), fontWeight = FontWeight.SemiBold)
             }
         }
     }

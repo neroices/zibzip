@@ -3,6 +3,7 @@ package dev.neroices.zibzip.ui.files
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import dev.neroices.zibzip.R
 import dev.neroices.zibzip.ZibZipApp
 import dev.neroices.zibzip.data.AppSettings
 import dev.neroices.zibzip.data.FolderStats
@@ -18,7 +19,6 @@ import dev.neroices.zibzip.domain.ProtectedStoragePaths
 import dev.neroices.zibzip.domain.ShizukuAccessReason
 import dev.neroices.zibzip.domain.StorageVolumeInfo
 import dev.neroices.zibzip.domain.ZibZipException
-import dev.neroices.zibzip.ui.itemsLabel
 import dev.neroices.zibzip.ui.userMessage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -142,7 +142,7 @@ class FilesViewModel(application: Application) : AndroidViewModel(application) {
 
     fun openShizukuApp() {
         if (!app.shizuku.openShizukuApp()) {
-            app.toast("Install Shizuku to view Android/data and Android/obb")
+            app.toast(app.getString(R.string.files_install_shizuku_toast))
         }
     }
 
@@ -355,7 +355,7 @@ class FilesViewModel(application: Application) : AndroidViewModel(application) {
         block: suspend (ProgressListener) -> String,
     ): Boolean {
         val started = app.runner.start(title, keepScreenOn, trackSpeed, block)
-        if (!started) app.toast("Too many operations running")
+        if (!started) app.toast(app.getString(R.string.op_too_many_running))
         return started
     }
 
@@ -367,13 +367,19 @@ class FilesViewModel(application: Application) : AndroidViewModel(application) {
         val useTrash = settings.value.useTrash && !files.any {
             app.trash.isInsideTrash(it) || ProtectedStoragePaths.isRestrictedAndroidPath(it.path)
         }
-        val actionTitle = if (useTrash) "Moving to trash" else "Deleting ${app.itemsLabel(files.size)}"
+        val res = app.resources
+        val actionTitle = if (useTrash) {
+            res.getString(R.string.op_moving_to_trash)
+        } else {
+            res.getQuantityString(R.plurals.op_deleting_items, files.size, files.size)
+        }
         if (startOp(actionTitle, trackSpeed = false) { p ->
                 if (useTrash) {
                     val count = app.trash.moveToTrash(files, p)
-                    "Moved ${app.itemsLabel(count)} to trash"
+                    res.getQuantityString(R.plurals.op_moved_to_trash, count, count)
                 } else {
-                    "Deleted ${app.itemsLabel(app.fileOps.delete(files, p))}"
+                    val count = app.fileOps.delete(files, p)
+                    res.getQuantityString(R.plurals.op_deleted_items, count, count)
                 }
             }
         ) clearSelection()
@@ -389,7 +395,7 @@ class FilesViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             try {
                 val restored = app.trash.restore(item)
-                app.toast("Restored \"${restored.name}\"")
+                app.toast(app.getString(R.string.op_restored_named, restored.name))
                 refreshTrash()
                 refresh()
             } catch (t: Throwable) {
@@ -406,7 +412,7 @@ class FilesViewModel(application: Application) : AndroidViewModel(application) {
                 for (item in items) {
                     runCatching { app.trash.restore(item) }.onSuccess { count++ }
                 }
-                app.toast("Restored ${app.itemsLabel(count)}")
+                app.toast(app.resources.getQuantityString(R.plurals.op_restored_items, count, count))
                 refreshTrash()
                 refresh()
             } catch (t: Throwable) {
@@ -416,22 +422,27 @@ class FilesViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun deletePermanentlyFromTrash(item: TrashedItem) {
-        startOp("Deleting permanently", trackSpeed = false) { p ->
+        startOp(app.getString(R.string.op_deleting_permanently), trackSpeed = false) { p ->
             val deleted = app.trash.deletePermanently(item, p)
             refreshTrash()
             if (deleted) {
-                "Permanently deleted \"${item.originalName}\""
+                app.getString(R.string.op_permanently_deleted_named, item.originalName)
             } else {
-                "Failed to delete \"${item.originalName}\""
+                app.getString(R.string.op_delete_failed_named, item.originalName)
             }
         }
     }
 
     fun emptyTrash() {
-        startOp("Emptying trash", trackSpeed = false) { p ->
+        val res = app.resources
+        startOp(res.getString(R.string.op_emptying_trash), trackSpeed = false) { p ->
             val count = app.trash.emptyTrash(p)
             refreshTrash()
-            if (count > 0) "Emptied ${app.itemsLabel(count)} from trash" else "Trash is empty"
+            if (count > 0) {
+                res.getQuantityString(R.plurals.op_emptied_trash, count, count)
+            } else {
+                res.getString(R.string.trash_is_empty)
+            }
         }
     }
 
@@ -454,14 +465,19 @@ class FilesViewModel(application: Application) : AndroidViewModel(application) {
         }
         if (files.isEmpty()) {
             app.clipboard.value = null
-            app.toast("The copied items no longer exist")
+            app.toast(app.getString(R.string.op_copied_items_missing))
             return
         }
+        val res = app.resources
         val started = if (clip.cut) {
-            startOp("Moving ${app.itemsLabel(files.size)}") { p -> "Moved ${app.itemsLabel(app.fileOps.move(files, dest, p))}" }
+            startOp(res.getQuantityString(R.plurals.op_moving_items, files.size, files.size)) { p ->
+                val count = app.fileOps.move(files, dest, p)
+                res.getQuantityString(R.plurals.op_moved_items, count, count)
+            }
         } else {
-            startOp("Copying ${app.itemsLabel(files.size)}") { p ->
-                "Copied ${app.itemsLabel(app.fileOps.copy(files, dest, p).size)}"
+            startOp(res.getQuantityString(R.plurals.op_copying_items, files.size, files.size)) { p ->
+                val count = app.fileOps.copy(files, dest, p).size
+                res.getQuantityString(R.plurals.op_copied_items, count, count)
             }
         }
         if (started && clip.cut) app.clipboard.value = null
@@ -471,14 +487,17 @@ class FilesViewModel(application: Application) : AndroidViewModel(application) {
         dismissDialog()
         updateSettings { it.copy(keepScreenOn = keepScreenOn) }
         val dir = currentDir() ?: return
-        val clean = baseName.trim().ifEmpty { "Archive" }
+        val clean = baseName.trim().ifEmpty { app.getString(R.string.default_archive_name) }
         val fileName = if (clean.lowercase().endsWith(format.primarySuffix)) clean else clean + format.primarySuffix
         val files = items.map { File(it.path) }
-        val opTitle = if (files.isEmpty()) "Creating $fileName" else "Compressing to $fileName"
+        val opTitle = app.getString(
+            if (files.isEmpty()) R.string.op_creating_archive else R.string.op_compressing_to,
+            fileName,
+        )
         val started = startOp(opTitle, keepScreenOn = keepScreenOn) { p ->
             val out = IoSupport.uniqueChild(dir, fileName)
             app.archives.create(files, out, format, level, password?.takeIf { it.isNotEmpty() }, p)
-            "Created ${out.name}"
+            app.getString(R.string.op_created_named, out.name)
         }
         if (started) clearSelection()
     }
@@ -488,12 +507,13 @@ class FilesViewModel(application: Application) : AndroidViewModel(application) {
         updateSettings { it.copy(keepScreenOn = keepScreenOn) }
         val file = File(archive.path)
         val dest = File(destPath)
-        val started = startOp("Extracting ${file.name}", keepScreenOn = keepScreenOn) { p ->
+        val res = app.resources
+        val started = startOp(res.getString(R.string.op_extracting_named, file.name), keepScreenOn = keepScreenOn) { p ->
             val n = app.archives.extract(
                 archive = file, destDir = dest, password = password?.takeIf { it.isNotEmpty() },
                 conflict = conflict, progress = p,
             )
-            "Extracted $n ${if (n == 1) "file" else "files"} to ${dest.name}"
+            res.getQuantityString(R.plurals.op_extracted_files_to, n, n, dest.name)
         }
         if (started) clearSelection()
     }

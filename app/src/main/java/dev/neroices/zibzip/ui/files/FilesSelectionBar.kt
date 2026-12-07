@@ -6,7 +6,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.neroices.zibzip.R
 import dev.neroices.zibzip.data.isShortcutPinned
 import dev.neroices.zibzip.data.withToggledPinnedShortcut
 import dev.neroices.zibzip.domain.FileItem
@@ -20,6 +22,7 @@ import java.io.File
 @Composable
 internal fun FilesWorkspaceActionBar(vm: FilesViewModel, modifier: Modifier = Modifier) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val app = context.zibZipApp
     val ui by vm.ui.collectAsStateWithLifecycle()
     val appSettings by app.settings.settings.collectAsStateWithLifecycle()
@@ -36,9 +39,14 @@ internal fun FilesWorkspaceActionBar(vm: FilesViewModel, modifier: Modifier = Mo
         onSelectAll = vm::selectAll,
         onTogglePin = currentPath?.let { path ->
             {
-                val label = File(path).name.ifEmpty { "Storage" }
+                val label = File(path).name.ifEmpty { resources.getString(R.string.nav_storage) }
                 app.settings.update { it.withToggledPinnedShortcut(path) }
-                app.toast(if (isPinned) "Unpinned \"$label\"" else "Pinned \"$label\" to shortcuts")
+                app.toast(
+                    resources.getString(
+                        if (isPinned) R.string.files_unpinned_toast else R.string.files_pinned_toast,
+                        label,
+                    ),
+                )
             }
         },
         onRefresh = { vm.refresh(silent = false) },
@@ -46,7 +54,7 @@ internal fun FilesWorkspaceActionBar(vm: FilesViewModel, modifier: Modifier = Mo
             {
                 val dir = File(path)
                 val label = dir.name.ifEmpty {
-                    ui.volumes.firstOrNull { it.path == path }?.label ?: "Storage"
+                    ui.volumes.firstOrNull { it.path == path }?.label ?: resources.getString(R.string.nav_storage)
                 }
                 vm.showDialog(
                     FileDialog.Details(
@@ -103,6 +111,7 @@ internal fun ItemsSelectionBar(
     onOpenLocation: ((FileItem) -> Unit)? = null,
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val app = context.zibZipApp
     val appSettings by app.settings.settings.collectAsStateWithLifecycle()
     val single = selected.singleOrNull()
@@ -120,7 +129,7 @@ internal fun ItemsSelectionBar(
         onCompress = { onShowDialog(FileDialog.Compress(selected)) },
         onShare = {
             val files = selected.filter { !it.isDirectory }
-            if (files.isEmpty()) app.toast("Folders can't be shared. Compress them first.")
+            if (files.isEmpty()) app.toast(resources.getString(R.string.files_folders_cannot_share))
             else context.shareFiles(files.map { it.path })
         },
         onOpenLocation = single?.let { item -> onOpenLocation?.let { cb -> { cb(item) } } },
@@ -128,7 +137,12 @@ internal fun ItemsSelectionBar(
         onTogglePin = singleDir?.let { dir ->
             {
                 app.settings.update { it.withToggledPinnedShortcut(dir.path) }
-                app.toast(if (singlePinned) "Unpinned \"${dir.name}\"" else "Pinned \"${dir.name}\" to shortcuts")
+                app.toast(
+                    resources.getString(
+                        if (singlePinned) R.string.files_unpinned_toast else R.string.files_pinned_toast,
+                        dir.name,
+                    ),
+                )
             }
         },
         onDetails = { onShowDialog(FileDialog.Details(selected)) },

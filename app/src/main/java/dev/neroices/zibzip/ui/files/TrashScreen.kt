@@ -41,10 +41,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.neroices.zibzip.R
 import dev.neroices.zibzip.data.TrashedItem
 import dev.neroices.zibzip.domain.FileTypes
 import dev.neroices.zibzip.domain.formatSize
@@ -73,7 +75,7 @@ fun TrashScreen(
 
     val totalBytes = remember(trashItems) { trashItems.sumOf { it.size } }
     val subtitle = if (trashItems.isEmpty()) {
-        "Empty"
+        stringResource(R.string.trash_subtitle_empty)
     } else {
         "${itemsLabel(trashItems.size)} · ${formatSize(totalBytes)}"
     }
@@ -93,7 +95,7 @@ fun TrashScreen(
             IconButton(onClick = onBack) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                    contentDescription = "Back",
+                    contentDescription = stringResource(R.string.action_back),
                     tint = cs.primary,
                 )
             }
@@ -103,7 +105,7 @@ fun TrashScreen(
                     .padding(end = 4.dp),
             ) {
                 Text(
-                    text = "Trash",
+                    text = stringResource(R.string.nav_trash),
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
                     color = cs.onSurface,
                     maxLines = 1,
@@ -124,7 +126,7 @@ fun TrashScreen(
                     modifier = Modifier.heightIn(min = 44.dp),
                 ) {
                     Text(
-                        text = "Restore all",
+                        text = stringResource(R.string.action_restore_all),
                         style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
                     )
                 }
@@ -135,7 +137,7 @@ fun TrashScreen(
                     modifier = Modifier.heightIn(min = 44.dp),
                 ) {
                     Text(
-                        text = "Empty",
+                        text = stringResource(R.string.action_empty),
                         style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
                     )
                 }
@@ -147,8 +149,8 @@ fun TrashScreen(
         if (trashItems.isEmpty()) {
             EmptyState(
                 icon = Icons.Rounded.DeleteOutline,
-                title = "Trash is empty",
-                message = "Deleted files and folders appear here when Trash is enabled in Settings",
+                title = stringResource(R.string.trash_is_empty),
+                message = stringResource(R.string.trash_empty_description),
             )
         } else {
             val trashListState = rememberLazyListState()
@@ -182,15 +184,15 @@ fun TrashScreen(
     if (showEmptyConfirm) {
         val sizeLabel = if (totalBytes > 0L) " (${formatSize(totalBytes)})" else ""
         ConfirmDialog(
-            title = "Empty Trash?",
-            message = "All ${itemsLabel(trashItems.size)}$sizeLabel in Trash will be permanently deleted." +
-                "\n\nThis cannot be undone.",
-            confirmLabel = "Empty",
+            title = stringResource(R.string.trash_empty_confirm_title),
+            message = stringResource(R.string.trash_empty_confirm_message, itemsLabel(trashItems.size), sizeLabel),
+            confirmLabel = stringResource(R.string.action_empty),
             onDismiss = { showEmptyConfirm = false },
             onConfirm = {
                 showEmptyConfirm = false
                 vm.emptyTrash()
             },
+            destructive = true,
             isTrash = true,
         )
     }
@@ -198,14 +200,15 @@ fun TrashScreen(
     itemToDeletePermanently?.let { item ->
         val sizeLabel = if (item.size > 0L) " (${formatSize(item.size)})" else ""
         ConfirmDialog(
-            title = "Delete permanently?",
-            message = "\"${item.originalName}\"$sizeLabel will be permanently deleted.\n\nThis cannot be undone.",
-            confirmLabel = "Delete",
+            title = stringResource(R.string.trash_delete_permanently_title),
+            message = stringResource(R.string.trash_delete_permanently_message, item.originalName, sizeLabel),
+            confirmLabel = stringResource(R.string.action_delete),
             onDismiss = { itemToDeletePermanently = null },
             onConfirm = {
                 itemToDeletePermanently = null
                 vm.deletePermanentlyFromTrash(item)
             },
+            destructive = true,
         )
     }
 }
@@ -265,7 +268,7 @@ private fun TrashedItemCard(
                 val originalParent = item.originalPath.substringBeforeLast('/', "")
                 if (originalParent.isNotEmpty()) {
                     Text(
-                        text = "From: $originalParent",
+                        text = stringResource(R.string.trash_from_parent, originalParent),
                         style = MaterialTheme.typography.labelSmall,
                         color = cs.onSurfaceVariant.copy(alpha = 0.75f),
                         maxLines = 1,
@@ -280,7 +283,7 @@ private fun TrashedItemCard(
                 IconButton(onClick = onRestore) {
                     Icon(
                         imageVector = Icons.Rounded.Restore,
-                        contentDescription = "Restore",
+                        contentDescription = stringResource(R.string.action_restore),
                         tint = cs.primary,
                         modifier = Modifier.size(20.dp),
                     )
@@ -288,7 +291,7 @@ private fun TrashedItemCard(
                 IconButton(onClick = onDeletePermanently) {
                     Icon(
                         imageVector = Icons.Rounded.DeleteForever,
-                        contentDescription = "Delete permanently",
+                        contentDescription = stringResource(R.string.action_delete_permanently),
                         tint = cs.error,
                         modifier = Modifier.size(20.dp),
                     )

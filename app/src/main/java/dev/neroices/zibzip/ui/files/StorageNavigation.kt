@@ -49,11 +49,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.annotation.StringRes
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import dev.neroices.zibzip.R
 import dev.neroices.zibzip.data.TrashStats
 import dev.neroices.zibzip.data.normalizeShortcutPath
 import dev.neroices.zibzip.domain.FileKind
@@ -64,19 +67,21 @@ import dev.neroices.zibzip.ui.components.kindVisual
 import dev.neroices.zibzip.ui.components.mouseDragScroll
 import dev.neroices.zibzip.ui.components.rememberThumbnail
 import dev.neroices.zibzip.ui.components.specialFolderBadgeIcon
+import dev.neroices.zibzip.ui.itemsLabel
 import dev.neroices.zibzip.zibZipApp
 import java.io.File
 
 private data class DefaultFolderSpec(
     val title: String,
+    @param:StringRes @get:StringRes val titleRes: Int,
     val folderName: String,
     val icon: ImageVector,
 )
 
 private val DefaultShortcutSpecs = listOf(
-    DefaultFolderSpec("Download", "Download", Icons.Rounded.Download),
-    DefaultFolderSpec("Camera", "DCIM", Icons.Rounded.PhotoCamera),
-    DefaultFolderSpec("Documents", "Documents", Icons.Rounded.Description),
+    DefaultFolderSpec("Download", R.string.shortcut_download, "Download", Icons.Rounded.Download),
+    DefaultFolderSpec("Camera", R.string.shortcut_camera, "DCIM", Icons.Rounded.PhotoCamera),
+    DefaultFolderSpec("Documents", R.string.shortcut_documents, "Documents", Icons.Rounded.Description),
 )
 
 internal data class QuickAccessShortcut(
@@ -84,6 +89,7 @@ internal data class QuickAccessShortcut(
     val path: String,
     val icon: ImageVector,
     val pinned: Boolean = false,
+    @param:StringRes @get:StringRes val titleRes: Int? = null,
 )
 
 internal fun resolveActiveVolumePath(
@@ -122,7 +128,15 @@ internal fun buildQuickShortcuts(
         val path = normalizeShortcutPath(File(primaryRootPath, spec.folderName).path)
         if (!seen.add(path)) continue
         if (existingOnly && !isDir(path)) continue
-        result.add(QuickAccessShortcut(title = spec.title, path = path, icon = spec.icon, pinned = false))
+        result.add(
+            QuickAccessShortcut(
+                title = spec.title,
+                path = path,
+                icon = spec.icon,
+                pinned = false,
+                titleRes = spec.titleRes,
+            ),
+        )
     }
 
     return result
@@ -239,7 +253,7 @@ internal fun TrashLocationCard(
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(
-                        text = "Trash",
+                        text = stringResource(R.string.nav_trash),
                         style = (
                             if (compact) MaterialTheme.typography.titleSmall
                             else MaterialTheme.typography.titleMedium
@@ -249,12 +263,9 @@ internal fun TrashLocationCard(
                     val stats = trashStats
                     Text(
                         text = when {
-                            stats == null -> "Restore or permanently delete items"
-                            stats.count == 0 -> "Empty"
-                            else -> {
-                                val unit = if (stats.count == 1) "item" else "items"
-                                "${countLabel(stats.count, unit)} · ${formatSize(stats.totalBytes)}"
-                            }
+                            stats == null -> stringResource(R.string.trash_card_hint)
+                            stats.count == 0 -> stringResource(R.string.trash_subtitle_empty)
+                            else -> "${itemsLabel(stats.count)} · ${formatSize(stats.totalBytes)}"
                         },
                         style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
                         color = cs.onSurfaceVariant,
@@ -305,7 +316,7 @@ internal fun QuickAccessSection(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = "Quick access",
+                text = stringResource(R.string.quick_access_title),
                 style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
                 color = cs.primary,
             )
@@ -316,7 +327,7 @@ internal fun QuickAccessSection(
                     modifier = Modifier.heightIn(min = 44.dp),
                 ) {
                     Text(
-                        text = if (editing) "Done" else "Edit",
+                        text = stringResource(if (editing) R.string.action_done else R.string.action_edit),
                         style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
                         color = cs.primary,
                     )
@@ -343,8 +354,6 @@ internal fun QuickAccessSection(
         }
     }
 }
-
-private fun countLabel(count: Int, unit: String): String = "$count $unit"
 
 @Composable
 internal fun StorageVolumeCard(
@@ -404,11 +413,11 @@ internal fun StorageVolumeCard(
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
-                        text = if (compact) {
-                            "${formatSize(volume.freeBytes)} free / ${formatSize(volume.totalBytes)}"
-                        } else {
-                            "${formatSize(volume.freeBytes)} free of ${formatSize(volume.totalBytes)}"
-                        },
+                        text = stringResource(
+                            if (compact) R.string.storage_free_compact else R.string.storage_free_of,
+                            formatSize(volume.freeBytes),
+                            formatSize(volume.totalBytes),
+                        ),
                         style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
                         color = cs.onSurfaceVariant,
                         maxLines = 1,
@@ -516,9 +525,10 @@ internal fun ShortcutChipPill(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            val label = shortcut.titleRes?.let { stringResource(it) } ?: shortcut.title
             QuickAccessFolderIcon(shortcut = shortcut, size = 22.dp)
             Text(
-                text = shortcut.title,
+                text = label,
                 style = MaterialTheme.typography.labelLarge,
                 color = cs.onSurface,
                 maxLines = 1,
@@ -534,7 +544,7 @@ internal fun ShortcutChipPill(
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Close,
-                        contentDescription = "Remove ${shortcut.title}",
+                        contentDescription = stringResource(R.string.shortcut_remove_cd, label),
                         tint = cs.onSurfaceVariant,
                         modifier = Modifier.size(16.dp),
                     )

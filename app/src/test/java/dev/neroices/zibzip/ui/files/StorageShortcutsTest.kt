@@ -2,11 +2,13 @@ package dev.neroices.zibzip.ui.files
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Folder
+import dev.neroices.zibzip.R
 import dev.neroices.zibzip.data.AppSettings
 import dev.neroices.zibzip.data.isShortcutPinned
 import dev.neroices.zibzip.data.withToggledPinnedShortcut
 import dev.neroices.zibzip.domain.FileItem
 import dev.neroices.zibzip.domain.StorageVolumeInfo
+import dev.neroices.zibzip.ui.UiText
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -93,9 +95,24 @@ class StorageShortcutsTest {
         val fileA = FileItem("/storage/emulated/0/a.zip", "a.zip", isDirectory = false, size = 1024L, lastModified = 0L, isHidden = false)
         val fileB = FileItem("/storage/emulated/0/b.pdf", "b.pdf", isDirectory = false, size = 1024L, lastModified = 0L, isHidden = false)
 
-        assertEquals("Empty folder", formatFolderStatusSummary(emptyList()))
-        assertEquals("1 folder", formatFolderStatusSummary(listOf(dir)))
-        assertEquals("2 files · 2.0 KB", formatFolderStatusSummary(listOf(fileA, fileB)))
-        assertEquals("1 folder, 1 file · 1.0 KB", formatFolderStatusSummary(listOf(dir, fileA)))
+        assertEquals(UiText.res(R.string.files_empty_folder_summary), formatFolderStatusSummary(emptyList()))
+        assertEquals(UiText.plural(R.plurals.folder_count, 1, 1), formatFolderStatusSummary(listOf(dir)))
+        assertEquals(
+            UiText.res(
+                R.string.files_summary_files_only,
+                UiText.plural(R.plurals.file_count, 2, 2),
+                "2.0 KB",
+            ),
+            formatFolderStatusSummary(listOf(fileA, fileB)),
+        )
+        assertEquals(
+            UiText.res(
+                R.string.files_summary_folders_and_files,
+                UiText.plural(R.plurals.folder_count, 1, 1),
+                UiText.plural(R.plurals.file_count, 1, 1),
+                "1.0 KB",
+            ),
+            formatFolderStatusSummary(listOf(dir, fileA)),
+        )
     }
 }

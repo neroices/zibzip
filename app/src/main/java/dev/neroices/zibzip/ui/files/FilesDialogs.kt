@@ -1,7 +1,14 @@
 package dev.neroices.zibzip.ui.files
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.NoteAdd
+import androidx.compose.material.icons.rounded.CreateNewFolder
+import androidx.compose.material.icons.rounded.DriveFileRenameOutline
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import dev.neroices.zibzip.R
 import dev.neroices.zibzip.ZibZipApp
 import dev.neroices.zibzip.data.AppSettings
 import dev.neroices.zibzip.domain.ArchiveFormat
@@ -12,7 +19,6 @@ import dev.neroices.zibzip.ui.archive.CompressDialog
 import dev.neroices.zibzip.ui.archive.ExtractDialog
 import dev.neroices.zibzip.ui.components.ConfirmDialog
 import dev.neroices.zibzip.ui.components.NameDialog
-import dev.neroices.zibzip.ui.itemsLabel
 import dev.neroices.zibzip.zibZipApp
 import java.io.File
 
@@ -50,27 +56,50 @@ internal fun FileDialogsHost(
 ) {
     when (dialog) {
         null -> Unit
-        FileDialog.NewFolder -> NameDialog("New folder", "", "Create", onDismiss, onCreateFolder)
-        FileDialog.NewFile -> NameDialog("New file", "", "Create", onDismiss, onCreateFile)
+        FileDialog.NewFolder -> NameDialog(
+            title = stringResource(R.string.action_new_folder),
+            initial = "",
+            confirmLabel = stringResource(R.string.action_create),
+            onDismiss = onDismiss,
+            onConfirm = onCreateFolder,
+            subtitle = stringResource(R.string.dialog_new_folder_hint),
+            icon = Icons.Rounded.CreateNewFolder,
+        )
+        FileDialog.NewFile -> NameDialog(
+            title = stringResource(R.string.action_new_file),
+            initial = "",
+            confirmLabel = stringResource(R.string.action_create),
+            onDismiss = onDismiss,
+            onConfirm = onCreateFile,
+            subtitle = stringResource(R.string.dialog_new_file_hint),
+            icon = Icons.AutoMirrored.Rounded.NoteAdd,
+        )
         is FileDialog.Rename -> NameDialog(
-            title = "Rename",
+            title = stringResource(R.string.action_rename),
             initial = dialog.item.name,
-            confirmLabel = "Rename",
+            confirmLabel = stringResource(R.string.action_rename),
             onDismiss = onDismiss,
             onConfirm = { onRename(dialog.item, it) },
             selectStem = !dialog.item.isDirectory,
+            subtitle = stringResource(R.string.dialog_rename_hint),
+            icon = Icons.Rounded.DriveFileRenameOutline,
         )
 
         is FileDialog.Delete -> {
             val useTrash = settings.useTrash && !dialog.items.any { app.trash.isInsideTrash(File(it.path)) }
             val totalBytes = dialog.items.sumOf { it.size }
             ConfirmDialog(
-                title = if (useTrash) "Move ${itemsLabel(dialog.items.size)} to Trash?" else "Delete ${itemsLabel(dialog.items.size)}?",
-                subtitle = "${formatSize(totalBytes)} in total",
-                message = if (useTrash) "You can restore them from Trash." else "This can't be undone.",
-                confirmLabel = if (useTrash) "Move to Trash" else "Delete",
+                title = pluralStringResource(
+                    if (useTrash) R.plurals.dialog_move_trash_title else R.plurals.dialog_delete_items_title,
+                    dialog.items.size,
+                    dialog.items.size,
+                ),
+                subtitle = stringResource(R.string.dialog_total_size, formatSize(totalBytes)),
+                message = stringResource(if (useTrash) R.string.dialog_restore_message else R.string.dialog_delete_irreversible),
+                confirmLabel = stringResource(if (useTrash) R.string.action_move_to_trash else R.string.action_delete),
                 onDismiss = onDismiss,
                 onConfirm = { onDelete(dialog.items) },
+                destructive = !useTrash,
                 items = dialog.items,
                 isTrash = useTrash,
             )
