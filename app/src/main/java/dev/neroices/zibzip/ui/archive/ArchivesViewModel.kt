@@ -4,6 +4,7 @@ import android.app.Application
 import android.provider.MediaStore
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import dev.neroices.zibzip.R
 import dev.neroices.zibzip.ZibZipApp
 import dev.neroices.zibzip.data.AppSettings
 import dev.neroices.zibzip.data.TrashManager
@@ -17,7 +18,6 @@ import dev.neroices.zibzip.domain.FileKind
 import dev.neroices.zibzip.domain.FileTypes
 import dev.neroices.zibzip.domain.ZibZipException
 import dev.neroices.zibzip.domain.ProgressListener
-import dev.neroices.zibzip.ui.itemsLabel
 import dev.neroices.zibzip.ui.openFile
 import dev.neroices.zibzip.ui.userMessage
 import kotlinx.coroutines.CancellationException
@@ -51,6 +51,7 @@ data class ViewerState(
     val format: ArchiveFormat?,
     val loading: Boolean = true,
     val error: String? = null,
+    val errorLocked: Boolean = false,
     /** Folder inside the archive being shown ("" = root). */
     val dir: String = "",
     val visible: List<ArchiveEntryItem> = emptyList(),
@@ -214,7 +215,7 @@ class ArchivesViewModel(application: Application) : AndroidViewModel(application
     private fun load(password: String?, keepDir: Boolean) {
         val v = _viewer.value ?: return
         loadJob?.cancel()
-        _viewer.update { it?.copy(loading = true, error = null) }
+        _viewer.update { it?.copy(loading = true, error = null, errorLocked = false) }
         loadJob = viewModelScope.launch {
             try {
                 val entries = app.archives.list(File(v.path), password)
@@ -223,7 +224,7 @@ class ArchivesViewModel(application: Application) : AndroidViewModel(application
                 val dir = if (keepDir && t.hasFolder(v.dir)) v.dir else ""
                 _viewer.update { s ->
                     s?.copy(
-                        loading = false, error = null, password = password, dir = dir,
+                        loading = false, error = null, errorLocked = false, password = password, dir = dir,
                         visible = t.childrenOf(dir), fileCount = t.fileCount, totalSize = t.totalSize,
                         hasEncrypted = entries.any { it.isEncrypted }, selection = emptySet(), dialog = null,
                     )
@@ -235,7 +236,11 @@ class ArchivesViewModel(application: Application) : AndroidViewModel(application
             } catch (e: ZibZipException.WrongPassword) {
                 _viewer.update { it?.copy(loading = false, dialog = ViewerDialog.Password(wrong = true)) }
             } catch (t: Throwable) {
-                _viewer.update { it?.copy(loading = false, error = t.userMessage(app)) }
+                val locked = t is ZibZipException.PermissionDenied ||
+                    t is ZibZipException.PasswordRequired ||
+                    t is ZibZipException.WrongPassword ||
+                    t is SecurityException
+                _viewer.update { it?.copy(loading = false, error = t.userMessage(app), errorLocked = locked) }
             }
         }
     }
@@ -291,12 +296,13 @@ class ArchivesViewModel(application: Application) : AndroidViewModel(application
         block: suspend (ProgressListener) -> String,
     ): Boolean {
         val started = app.runner.start(title, keepScreenOn, trackSpeed, block)
-        if (!started) app.toast("Too many operations running")
+        if (!started) app.toast(app.getString(R.string.op_too_many_running))
         return started
     }
 
     fun folderNameFor(name: String): String =
-        (ArchiveFormat.detect(name)?.stripSuffix(name) ?: File(name).nameWithoutExtension).ifBlank { "Extracted" }
+        (ArchiveFormat.detect(name)?.stripSuffix(name) ?: File(name).nameWithoutExtension)
+            .ifBlank { app.getString(R.string.archive_default_extract_folder) }
 
     fun extract(selectionOnly: Boolean, destPath: String, conflict: ConflictPolicy, password: String?, keepScreenOn: Boolean = false) {
         val v = _viewer.value ?: return
@@ -307,12 +313,12 @@ class ArchivesViewModel(application: Application) : AndroidViewModel(application
         val selection = if (selectionOnly) v.selection else null
         val base = if (selectionOnly) v.dir else ""
         val pw = (password ?: v.password)?.takeIf { it.isNotEmpty() }
-        val started = startOp("Extracting ${file.name}", keepScreenOn = keepScreenOn) { p ->
+        val started = startOp(app.getString(R.string.op_extracting_named, file.name), keepScreenOn = keepScreenOn) { p ->
             val n = app.archives.extract(
                 archive = file, destDir = dest, selection = selection, basePath = base,
                 password = pw, conflict = conflict, progress = p,
             )
-            "Extracted $n ${if (n == 1) "file" else "files"} to ${dest.name}"
+            app.resources.getQuantityString(R.plurals.op_extracted_files_to, n, n, dest.name)
         }
         if (started) clearSelection()
     }
@@ -331,7 +337,7 @@ class ArchivesViewModel(application: Application) : AndroidViewModel(application
             return
         }
         val out = File(app.cacheDir, "${ZibZipApp.OPEN_CACHE_DIR}/${System.nanoTime()}")
-        startOp("Opening ${entry.name}") { p ->
+        startOp(app.getString(R.string.op_opening_named, entry.name)) { p ->
             app.archives.extract(
                 archive = File(v.path), destDir = out, selection = setOf(entry.path),
                 basePath = ArchiveTree.parentOf(entry.path), password = v.password,
@@ -369,7 +375,11 @@ class ArchivesViewModel(application: Application) : AndroidViewModel(application
         val file = File(v.path)
         val paths = v.selection
         reloadAfterOp = true
-        if (!startOp("Removing from ${file.name}", trackSpeed = false) { p -> "Removed ${app.itemsLabel(app.archives.removeEntries(file, paths, p))}" }) {
+        if (!startOp(app.getString(R.string.op_removing_from_named, file.name), trackSpeed = false) { p ->
+                val count = app.archives.removeEntries(file, paths, p)
+                app.resources.getQuantityString(R.plurals.op_removed_items, count, count)
+            }
+        ) {
             reloadAfterOp = false
         }
     }
@@ -380,13 +390,14 @@ class ArchivesViewModel(application: Application) : AndroidViewModel(application
         val clip = app.clipboard.value ?: return
         val files = clip.paths.map(::File).filter { it.exists() }
         if (files.isEmpty()) {
-            app.toast("The copied items no longer exist")
+            app.toast(app.getString(R.string.op_copied_items_missing))
             return
         }
         val file = File(v.path)
         reloadAfterOp = true
-        if (!startOp("Adding to ${file.name}", trackSpeed = false) { p ->
-                "Added ${app.itemsLabel(app.archives.addEntries(file, v.dir, files, 5, v.password, p))}"
+        if (!startOp(app.getString(R.string.op_adding_to_named, file.name), trackSpeed = false) { p ->
+                val count = app.archives.addEntries(file, v.dir, files, 5, v.password, p)
+                app.resources.getQuantityString(R.plurals.op_added_items, count, count)
             }
         ) reloadAfterOp = false
     }

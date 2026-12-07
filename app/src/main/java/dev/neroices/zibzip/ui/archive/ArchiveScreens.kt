@@ -44,10 +44,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.neroices.zibzip.R
 import dev.neroices.zibzip.domain.ArchiveEntryItem
 import dev.neroices.zibzip.domain.ArchiveTree
 import dev.neroices.zibzip.domain.FileKind
@@ -86,17 +89,20 @@ fun ArchivesScreen(vm: ArchivesViewModel, modifier: Modifier = Modifier) {
         ) {
             Column(Modifier.weight(1f)) {
                 Text(
-                    "Archives",
+                    stringResource(R.string.category_archives),
                     style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                     color = cs.onSurface,
                 )
             }
             IconButton(onClick = { vm.scan(force = true) }, enabled = !state.scanning) {
-                Icon(Icons.Rounded.Refresh, "Rescan", tint = cs.primary)
+                Icon(Icons.Rounded.Refresh, stringResource(R.string.action_rescan), tint = cs.primary)
             }
         }
         Text(
-            text = if (state.scanning) "${state.items.size} found · scanning…" else "${state.items.size} found",
+            text = stringResource(
+                if (state.scanning) R.string.archives_found_scanning else R.string.archives_found_count,
+                state.items.size,
+            ),
             modifier = Modifier.padding(start = 18.dp, bottom = 4.dp),
             style = MaterialTheme.typography.labelSmall,
             color = cs.onSurfaceVariant,
@@ -106,8 +112,8 @@ fun ArchivesScreen(vm: ArchivesViewModel, modifier: Modifier = Modifier) {
                 state.items.isEmpty() && state.scanning -> LoadingState()
                 state.items.isEmpty() -> EmptyState(
                     icon = Icons.Rounded.FolderZip,
-                    title = "No archives found",
-                    message = "ZIP, 7z, TAR, GZ, RAR and more show up here.",
+                    title = stringResource(R.string.category_archives_empty_title),
+                    message = stringResource(R.string.archives_empty_message),
                 )
 
                 else -> LazyVerticalGrid(
@@ -124,12 +130,12 @@ fun ArchivesScreen(vm: ArchivesViewModel, modifier: Modifier = Modifier) {
                         key = { it.path },
                         contentType = { false },
                     ) { item ->
-                        val subtitle = remember(item.path, item.lastModified, item.size, item.parentPath) {
-                            "${formatSize(item.size)} · ${formatDate(item.lastModified)} · ${item.parentPath.substringAfterLast('/')}"
-                        }
+                        val sizeText = remember(item.size) { formatSize(item.size) }
+                        val dateText = remember(item.lastModified) { formatDate(item.lastModified) }
+                        val folderName = remember(item.parentPath) { item.parentPath.substringAfterLast('/') }
                         FileRow(
                             title = item.name,
-                            subtitle = subtitle,
+                            subtitle = stringResource(R.string.archive_item_meta, sizeText, dateText, folderName),
                             kind = item.kind,
                             badge = item.typeLabel,
                             selected = false,
@@ -170,15 +176,12 @@ fun ArchiveViewerScreen(
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 when {
                     state.error != null -> {
-                        val locked = state.error.contains("password", ignoreCase = true) ||
-                            state.error.contains("encrypt", ignoreCase = true) ||
-                            state.error.contains("denied", ignoreCase = true)
                         EmptyState(
                             icon = Icons.Rounded.ErrorOutline,
-                            mascot = if (locked) MascotExpression.Locked else MascotExpression.Sad,
-                            title = "Can't open this archive",
+                            mascot = if (state.errorLocked) MascotExpression.Locked else MascotExpression.Sad,
+                            title = stringResource(R.string.archive_open_failed_title),
                             message = state.error,
-                            actionLabel = "Close",
+                            actionLabel = stringResource(R.string.action_close),
                             onAction = vm::closeViewer,
                         )
                     }
@@ -190,7 +193,7 @@ fun ArchiveViewerScreen(
                         }
                         val showNavigateUp = settings.showParentFolder && state.dir.isNotEmpty()
                         if (state.visible.isEmpty() && !showNavigateUp) {
-                            EmptyState(Icons.Rounded.FolderZip, "This folder is empty")
+                            EmptyState(Icons.Rounded.FolderZip, stringResource(R.string.files_folder_empty_title))
                         } else {
                             LazyVerticalGrid(
                                 columns = GridCells.Adaptive(minSize = 340.dp),
@@ -205,7 +208,7 @@ fun ArchiveViewerScreen(
                                     item(key = "..", span = { GridItemSpan(maxLineSpan) }, contentType = "parent_dir") {
                                         FileRow(
                                             title = "..",
-                                            subtitle = "Parent folder",
+                                            subtitle = stringResource(R.string.folder_picker_parent),
                                             kind = FileKind.Folder,
                                             badge = "",
                                             selected = false,
@@ -224,7 +227,7 @@ fun ArchiveViewerScreen(
                                         ) {
                                             EmptyState(
                                                 icon = Icons.Rounded.FolderZip,
-                                                title = "This folder is empty",
+                                                title = stringResource(R.string.files_folder_empty_title),
                                             )
                                         }
                                     }
@@ -266,18 +269,18 @@ fun ArchiveViewerScreen(
 
 @Composable
 private fun EntryRow(entry: ArchiveEntryItem, selected: Boolean, onClick: () -> Unit, onLongClick: () -> Unit) {
-    val subtitle = remember(entry.path, entry.lastModified, entry.size, entry.isDirectory) {
-        when {
-            entry.isDirectory -> if (entry.lastModified > 0) formatDate(entry.lastModified) else "Folder"
-            else -> "${formatSize(entry.size)} · ${formatDate(entry.lastModified)}"
-        }
+    val sizeText = remember(entry.size) { formatSize(entry.size) }
+    val dateText = remember(entry.lastModified) { formatDate(entry.lastModified) }
+    val subtitle = when {
+        entry.isDirectory -> if (entry.lastModified > 0) dateText else stringResource(R.string.details_kind_folder)
+        else -> stringResource(R.string.archive_entry_meta, sizeText, dateText)
     }
     FileRow(
         title = entry.name,
         subtitle = subtitle,
         kind = FileTypes.kindOf(entry.name, entry.isDirectory),
         badge = when {
-            entry.isEncrypted -> "LOCKED"
+            entry.isEncrypted -> stringResource(R.string.archive_entry_locked_badge)
             entry.isDirectory -> ""
             else -> entry.name.substringAfterLast('.', "").uppercase().take(7)
         },
@@ -300,7 +303,7 @@ private fun LockedBanner(onUnlock: () -> Unit) {
         Row(Modifier.padding(start = 14.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Rounded.Lock, null, tint = cs.onTertiaryContainer, modifier = Modifier.size(18.dp))
             Text(
-                "Some files are password protected",
+                stringResource(R.string.archive_locked_banner),
                 modifier = Modifier
                     .weight(1f)
                     .padding(horizontal = 10.dp),
@@ -308,7 +311,7 @@ private fun LockedBanner(onUnlock: () -> Unit) {
                 color = cs.onTertiaryContainer,
             )
             TextButton(onClick = onUnlock) {
-                Text("Unlock", color = cs.primary, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.dialog_unlock), color = cs.primary, fontWeight = FontWeight.Bold)
             }
         }
     }
@@ -327,25 +330,25 @@ private fun ViewerTopBar(vm: ArchivesViewModel, state: ViewerState, canAdd: Bool
     ) {
         if (state.selection.isNotEmpty()) {
             IconButton(onClick = vm::clearSelection) {
-                Icon(Icons.Rounded.Close, "Clear selection", tint = cs.primary)
+                Icon(Icons.Rounded.Close, stringResource(R.string.action_clear_selection), tint = cs.primary)
             }
             Text(
-                "${state.selection.size} selected",
+                stringResource(R.string.selection_count, state.selection.size),
                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
                 color = cs.onSurface,
                 modifier = Modifier.weight(1f),
             )
             if (state.canEdit) {
                 IconButton(onClick = { vm.showDialog(ViewerDialog.DeleteEntries) }) {
-                    Icon(Icons.Rounded.Delete, "Remove from archive", tint = cs.error)
+                    Icon(Icons.Rounded.Delete, stringResource(R.string.archive_remove_from_archive_cd), tint = cs.error)
                 }
             }
             IconButton(onClick = vm::selectAll) {
-                Icon(Icons.Rounded.SelectAll, "Select all", tint = cs.primary)
+                Icon(Icons.Rounded.SelectAll, stringResource(R.string.action_select_all), tint = cs.primary)
             }
         } else {
             IconButton(onClick = vm::back) {
-                Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back", tint = cs.primary)
+                Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.action_back), tint = cs.primary)
             }
             Column(Modifier.weight(1f)) {
                 Text(
@@ -357,7 +360,12 @@ private fun ViewerTopBar(vm: ArchivesViewModel, state: ViewerState, canAdd: Bool
                 )
                 Text(
                     if (state.dir.isEmpty()) {
-                        "${state.format?.label ?: "Archive"} · ${itemsLabel(state.fileCount)} · ${formatSize(state.totalSize)}"
+                        stringResource(
+                            R.string.archive_viewer_meta,
+                            state.format?.label ?: stringResource(R.string.default_archive_name),
+                            itemsLabel(state.fileCount),
+                            formatSize(state.totalSize),
+                        )
                     } else "/${state.dir}",
                     style = MaterialTheme.typography.labelSmall,
                     color = cs.onSurfaceVariant,
@@ -369,20 +377,20 @@ private fun ViewerTopBar(vm: ArchivesViewModel, state: ViewerState, canAdd: Bool
                 onClick = { vm.showDialog(ViewerDialog.Extract(selectionOnly = false)) },
                 enabled = state.error == null && !state.loading,
             ) {
-                Icon(Icons.Rounded.Unarchive, "Extract all", tint = cs.primary)
+                Icon(Icons.Rounded.Unarchive, stringResource(R.string.archive_extract_all_cd), tint = cs.primary)
             }
             if (canAdd) {
                 Box {
                     ToolbarIconButton(
                         icon = Icons.Rounded.MoreVert,
-                        description = "More",
+                        description = stringResource(R.string.action_more),
                         active = menu,
                         tint = cs.primary,
                         onClick = { menu = true },
                     )
                     FloatingDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                         FloatingMenuItem(
-                            text = "Add copied items here",
+                            text = stringResource(R.string.archive_add_copied_items),
                             icon = Icons.AutoMirrored.Rounded.NoteAdd,
                             onClick = { menu = false; vm.addClipboardItems() },
                         )
@@ -418,9 +426,9 @@ private fun ViewerDialogs(vm: ArchivesViewModel, state: ViewerState) {
         )
 
         ViewerDialog.DeleteEntries -> ConfirmDialog(
-            title = "Remove ${itemsLabel(state.selection.size)} from archive?",
-            message = "The archive file is rewritten without them. This can't be undone.",
-            confirmLabel = "Remove",
+            title = pluralStringResource(R.plurals.archive_remove_entries_title, state.selection.size, state.selection.size),
+            message = stringResource(R.string.archive_remove_entries_message),
+            confirmLabel = stringResource(R.string.action_remove),
             onDismiss = vm::dismissDialog,
             onConfirm = vm::deleteSelectedEntries,
         )

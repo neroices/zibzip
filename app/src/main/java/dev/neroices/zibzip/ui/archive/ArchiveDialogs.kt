@@ -38,8 +38,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import dev.neroices.zibzip.R
 import dev.neroices.zibzip.domain.ArchiveFormat
 import dev.neroices.zibzip.domain.ConflictPolicy
 import dev.neroices.zibzip.domain.FileItem
@@ -48,15 +51,14 @@ import dev.neroices.zibzip.ui.components.ChipRow
 import dev.neroices.zibzip.ui.components.FolderPickerDialog
 import dev.neroices.zibzip.ui.components.PopupDialogContainer
 import dev.neroices.zibzip.ui.components.SectionLabel
-import dev.neroices.zibzip.ui.itemsLabel
 import dev.neroices.zibzip.zibZipApp
 import java.io.File
 
-private val CompressionPresets = listOf(
-    0 to "Store",
-    3 to "Fast",
-    5 to "Normal",
-    9 to "Max",
+private val CompressionPresetRes = listOf(
+    0 to R.string.compression_store,
+    3 to R.string.compression_fast,
+    5 to R.string.compression_normal,
+    9 to R.string.compression_max,
 )
 
 internal fun defaultExtractBasePath(initialPath: String?, fallbackRoot: String): String {
@@ -108,9 +110,17 @@ fun CompressDialog(
         icon = Icons.Rounded.Archive,
         iconContainerColor = cs.primaryContainer,
         iconContentColor = cs.primary,
-        title = if (isEmptyArchive) "Create archive" else "Compress ${itemsLabel(items.size)}",
-        subtitle = if (isEmptyArchive) "Empty archive in current folder" else "${formatSize(totalBytes)} total",
-        confirmLabel = if (isEmptyArchive) "Create" else "Compress",
+        title = if (isEmptyArchive) {
+            stringResource(R.string.archive_create_title)
+        } else {
+            pluralStringResource(R.plurals.archive_compress_title, items.size, items.size)
+        },
+        subtitle = if (isEmptyArchive) {
+            stringResource(R.string.archive_create_empty_subtitle)
+        } else {
+            stringResource(R.string.archive_total_size, formatSize(totalBytes))
+        },
+        confirmLabel = stringResource(if (isEmptyArchive) R.string.action_create else R.string.action_compress),
         confirmEnabled = name.isNotBlank(),
         onConfirm = {
             onConfirm(
@@ -131,20 +141,22 @@ fun CompressDialog(
                 value = name,
                 onValueChange = { name = it },
                 singleLine = true,
-                label = { Text("Archive name") },
+                label = { Text(stringResource(R.string.archive_name_label)) },
                 suffix = { Text(format.primarySuffix) },
                 shape = RoundedCornerShape(14.dp),
                 modifier = Modifier.fillMaxWidth(),
             )
-            SectionLabel("Format")
+            SectionLabel(stringResource(R.string.archive_format_section))
             ChipRow(formats.map { it to it.label }, format) { format = it }
             if (format.hasLevel) {
-                SectionLabel("Compression")
-                ChipRow(CompressionPresets, level) { level = it }
+                SectionLabel(stringResource(R.string.archive_compression_section))
+                ChipRow(CompressionPresetRes.map { (preset, labelRes) -> preset to stringResource(labelRes) }, level) {
+                    level = it
+                }
             }
             DialogOptionsSection(
                 showPassword = format.passwordOnCreate,
-                passwordLabel = "Password (AES-256)",
+                passwordLabel = stringResource(R.string.archive_password_aes256),
                 passwordState = passwordState,
                 keepScreenOn = keepScreenOn,
                 onKeepScreenOnChange = { keepScreenOn = it },
@@ -212,9 +224,9 @@ fun ExtractDialog(
             icon = Icons.Rounded.Unarchive,
             iconContainerColor = cs.primaryContainer,
             iconContentColor = cs.primary,
-            title = if (selectionOnly) "Extract selected" else "Extract archive",
+            title = stringResource(if (selectionOnly) R.string.action_extract_selected else R.string.archive_extract_title),
             subtitle = archiveName,
-            confirmLabel = "Extract",
+            confirmLabel = stringResource(R.string.action_extract),
             confirmEnabled = extractPath.isNotBlank(),
             onConfirm = {
                 onConfirm(
@@ -237,12 +249,12 @@ fun ExtractDialog(
                         subfolderAppended = false
                     },
                     singleLine = true,
-                    label = { Text("Extract path") },
+                    label = { Text(stringResource(R.string.archive_extract_path_label)) },
                     trailingIcon = {
                         IconButton(onClick = { showFolderPicker = true }) {
                             Icon(
                                 imageVector = Icons.Rounded.FolderOpen,
-                                contentDescription = "Browse folder",
+                                contentDescription = stringResource(R.string.archive_browse_folder),
                                 tint = cs.primary,
                             )
                         }
@@ -278,26 +290,26 @@ fun ExtractDialog(
                         )
                         Spacer(Modifier.width(4.dp))
                         Text(
-                            text = "Extract into subfolder “$folderName”",
+                            text = stringResource(R.string.archive_extract_subfolder, folderName),
                             style = MaterialTheme.typography.bodySmall,
                             color = cs.onSurface,
                         )
                     }
                 }
 
-                SectionLabel("If file exists")
+                SectionLabel(stringResource(R.string.archive_if_file_exists))
                 ChipRow(
                     listOf(
-                        ConflictPolicy.KeepBoth to "Keep both",
-                        ConflictPolicy.Overwrite to "Replace",
-                        ConflictPolicy.Skip to "Skip",
+                        ConflictPolicy.KeepBoth to stringResource(R.string.conflict_keep_both),
+                        ConflictPolicy.Overwrite to stringResource(R.string.conflict_replace),
+                        ConflictPolicy.Skip to stringResource(R.string.conflict_skip),
                     ),
                     conflict,
                 ) { conflict = it }
 
                 DialogOptionsSection(
                     showPassword = true,
-                    passwordLabel = "Password (if protected)",
+                    passwordLabel = stringResource(R.string.archive_password_if_protected),
                     passwordState = passwordState,
                     keepScreenOn = keepScreenOn,
                     onKeepScreenOnChange = { keepScreenOn = it },
@@ -329,7 +341,7 @@ private fun DialogOptionsSection(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            text = "Options",
+            text = stringResource(R.string.archive_options_section),
             style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
             color = cs.onSurfaceVariant,
         )
@@ -368,7 +380,7 @@ private fun DialogOptionsSection(
                 )
                 Spacer(Modifier.width(4.dp))
                 Text(
-                    text = "Keep screen on",
+                    text = stringResource(R.string.archive_keep_screen_on),
                     style = MaterialTheme.typography.bodyMedium,
                     color = cs.onSurface,
                 )

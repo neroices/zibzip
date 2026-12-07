@@ -105,6 +105,26 @@
         <item quantity="other">Extracted %1$d files to %2$s</item>
     </plurals>
 
+    <plurals name="op_removed_items">
+        <item quantity="one">Removed %d item</item>
+        <item quantity="other">Removed %d items</item>
+    </plurals>
+
+    <plurals name="op_added_items">
+        <item quantity="one">Added %d item</item>
+        <item quantity="other">Added %d items</item>
+    </plurals>
+
+    <plurals name="archive_compress_title">
+        <item quantity="one">Compress %d item</item>
+        <item quantity="other">Compress %d items</item>
+    </plurals>
+
+    <plurals name="archive_remove_entries_title">
+        <item quantity="one">Remove %d item from archive?</item>
+        <item quantity="other">Remove %d items from archive?</item>
+    </plurals>
+
     <!-- Common actions & labels -->
     <string name="action_cancel">Cancel</string>
     <string name="action_cancel_all">Cancel all</string>
@@ -375,4 +395,47 @@
     <string name="category_videos_empty_message">Videos across your storage will appear here</string>
     <string name="category_audio_empty_message">Audio across your storage will appear here</string>
     <string name="category_documents_empty_message">PDFs, Office files, e-books, and text notes on storage appear here</string>
+
+    <!-- Archives & dialogs -->
+    <string name="action_rescan">Rescan</string>
+    <string name="action_remove">Remove</string>
+    <string name="compression_store">Store</string>
+    <string name="compression_fast">Fast</string>
+    <string name="compression_normal">Normal</string>
+    <string name="compression_max">Max</string>
+    <string name="conflict_keep_both">Keep both</string>
+    <string name="conflict_replace">Replace</string>
+    <string name="conflict_skip">Skip</string>
+    <string name="archive_create_title">Create archive</string>
+    <string name="archive_create_empty_subtitle">Empty archive in current folder</string>
+    <string name="archive_total_size">%1$s total</string>
+    <string name="archive_name_label">Archive name</string>
+    <string name="archive_format_section">Format</string>
+    <string name="archive_compression_section">Compression</string>
+    <string name="archive_password_aes256">Password (AES-256)</string>
+    <string name="archive_extract_title">Extract archive</string>
+    <string name="archive_extract_path_label">Extract path</string>
+    <string name="archive_browse_folder">Browse folder</string>
+    <string name="archive_extract_subfolder">Extract into subfolder \u201C%1$s\u201D</string>
+    <string name="archive_if_file_exists">If file exists</string>
+    <string name="archive_password_if_protected">Password (if protected)</string>
+    <string name="archive_options_section">Options</string>
+    <string name="archive_keep_screen_on">Keep screen on</string>
+    <string name="archives_found_count">%1$d found</string>
+    <string name="archives_found_scanning">%1$d found · scanning…</string>
+    <string name="archives_empty_message">ZIP, 7z, TAR, GZ, RAR and more show up here.</string>
+    <string name="archive_item_meta">%1$s · %2$s · %3$s</string>
+    <string name="archive_open_failed_title">Can\u2019t open this archive</string>
+    <string name="archive_entry_meta">%1$s · %2$s</string>
+    <string name="archive_entry_locked_badge">LOCKED</string>
+    <string name="archive_locked_banner">Some files are password protected</string>
+    <string name="archive_remove_from_archive_cd">Remove from archive</string>
+    <string name="archive_viewer_meta">%1$s · %2$s · %3$s</string>
+    <string name="archive_extract_all_cd">Extract all</string>
+    <string name="archive_add_copied_items">Add copied items here</string>
+    <string name="archive_remove_entries_message">The archive file is rewritten without them. This can\u2019t be undone.</string>
+    <string name="archive_default_extract_folder">Extracted</string>
+    <string name="op_opening_named">Opening %1$s</string>
+    <string name="op_removing_from_named">Removing from %1$s</string>
+    <string name="op_adding_to_named">Adding to %1$s</string>
 </resources>
