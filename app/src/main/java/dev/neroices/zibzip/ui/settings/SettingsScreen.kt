@@ -6,8 +6,12 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
@@ -488,58 +492,64 @@ private fun MainSettingsPage(
                 onCheckedChange = { onUpdate { s -> s.copy(useTrash = it) } },
             )
 
-            if (settings.useTrash) {
-                CardDivider()
-                var showEmptyConfirm by remember { mutableStateOf(false) }
-                var trashState by remember { mutableStateOf<TrashUiState>(TrashUiState.Loading) }
-                LaunchedEffect(settings.useTrash) {
-                    trashState = TrashUiState.Loading
-                    trashState = try {
-                        TrashUiState.Loaded(context.zibZipApp.trash.getTrashStats())
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (_: Exception) {
-                        TrashUiState.Error
+            AnimatedVisibility(
+                visible = settings.useTrash,
+                enter = expandVertically(animationSpec = tween(200)) + fadeIn(animationSpec = tween(160)),
+                exit = shrinkVertically(animationSpec = tween(180)) + fadeOut(animationSpec = tween(120)),
+            ) {
+                Column {
+                    CardDivider()
+                    var showEmptyConfirm by remember { mutableStateOf(false) }
+                    var trashState by remember { mutableStateOf<TrashUiState>(TrashUiState.Loading) }
+                    LaunchedEffect(settings.useTrash) {
+                        trashState = TrashUiState.Loading
+                        trashState = try {
+                            TrashUiState.Loaded(context.zibZipApp.trash.getTrashStats())
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (_: Exception) {
+                            TrashUiState.Error
+                        }
                     }
-                }
 
-                val canEmptyTrash = trashState !is TrashUiState.Loading &&
-                    (trashState as? TrashUiState.Loaded)?.stats?.count != 0
+                    val canEmptyTrash = trashState !is TrashUiState.Loading &&
+                        (trashState as? TrashUiState.Loaded)?.stats?.count != 0
 
-                SettingsActionRow(
-                    title = emptyTrashTitle(trashState),
-                    subtitle = emptyTrashSubtitle(trashState),
-                    icon = Icons.Outlined.DeleteSweep,
-                    iconTint = cs.error,
-                    enabled = canEmptyTrash,
-                    tabularNumbers = true,
-                    onClick = { showEmptyConfirm = true },
-                )
-
-                if (showEmptyConfirm) {
-                    ConfirmDialog(
-                        title = "Empty trash?",
-                        message = emptyTrashConfirmMessage(trashState),
-                        confirmLabel = "Empty",
-                        onDismiss = { showEmptyConfirm = false },
-                        onConfirm = {
-                            showEmptyConfirm = false
-                            val app = context.zibZipApp
-                            val started = app.runner.start("Emptying trash", trackSpeed = false) { p ->
-                                val count = app.trash.emptyTrash(p)
-                                trashState = try {
-                                    TrashUiState.Loaded(app.trash.getTrashStats())
-                                } catch (e: CancellationException) {
-                                    throw e
-                                } catch (_: Exception) {
-                                    TrashUiState.Error
-                                }
-                                if (count > 0) "Emptied $count items from trash" else "Trash is already empty"
-                            }
-                            if (!started) app.toast("Too many operations running")
-                        },
-                        isTrash = true,
+                    SettingsActionRow(
+                        title = emptyTrashTitle(trashState),
+                        subtitle = emptyTrashSubtitle(trashState),
+                        icon = Icons.Outlined.DeleteSweep,
+                        iconTint = cs.error,
+                        enabled = canEmptyTrash,
+                        tabularNumbers = true,
+                        onClick = { showEmptyConfirm = true },
                     )
+
+                    if (showEmptyConfirm) {
+                        ConfirmDialog(
+                            title = "Empty trash?",
+                            message = emptyTrashConfirmMessage(trashState),
+                            confirmLabel = "Empty",
+                            onDismiss = { showEmptyConfirm = false },
+                            onConfirm = {
+                                showEmptyConfirm = false
+                                val app = context.zibZipApp
+                                val started = app.runner.start("Emptying trash", trackSpeed = false) { p ->
+                                    val count = app.trash.emptyTrash(p)
+                                    trashState = try {
+                                        TrashUiState.Loaded(app.trash.getTrashStats())
+                                    } catch (e: CancellationException) {
+                                        throw e
+                                    } catch (_: Exception) {
+                                        TrashUiState.Error
+                                    }
+                                    if (count > 0) "Emptied $count items from trash" else "Trash is already empty"
+                                }
+                                if (!started) app.toast("Too many operations running")
+                            },
+                            isTrash = true,
+                        )
+                    }
                 }
             }
         }
