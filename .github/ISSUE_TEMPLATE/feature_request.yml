@@ -1,0 +1,25 @@
+name: Feature request
+description: Suggest a new feature, archive format, or UI improvement
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: What would you like to see?
+      description: Describe the feature or improvement.
+    validations:
+      required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Why is this useful?
+      description: What problem or workflow does it solve?
+    validations:
+      required: true
+
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional context
+      description: Optional screenshots, examples, or references.
