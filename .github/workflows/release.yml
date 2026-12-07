@@ -78,12 +78,43 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          PREV_TAG=$(git describe --tags --abbrev=0 "${GITHUB_REF_NAME}^" 2>/dev/null || true)
+          if [ -n "$PREV_TAG" ]; then
+            RANGE="${PREV_TAG}..${GITHUB_REF_NAME}"
+            CHANGELOG_URL="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/compare/${PREV_TAG}...${GITHUB_REF_NAME}"
+          else
+            RANGE="${GITHUB_REF_NAME}"
+            CHANGELOG_URL="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/commits/${GITHUB_REF_NAME}"
+          fi
+
+          NOTES_FILE="${RUNNER_TEMP}/release-notes.md"
+          CHANGES=$(git log "$RANGE" --no-merges --format='%ae%x09%s (%h)' | awk -F'\t' '$1 !~ /dependabot\[bot\]/ { print "- " $2 }')
+          DEPS=$(git log "$RANGE" --no-merges --format='%ae%x09%s (%h)' | awk -F'\t' '$1 ~ /dependabot\[bot\]/ { print "- " $2 }')
+
+          {
+            echo "## What's Changed"
+            echo ""
+            if [ -n "$CHANGES" ]; then
+              printf '%s\n' "$CHANGES"
+            else
+              echo "- Maintenance and dependency updates"
+            fi
+            if [ -n "$DEPS" ]; then
+              echo ""
+              echo "### Dependencies"
+              echo ""
+              printf '%s\n' "$DEPS"
+            fi
+            echo ""
+            echo "**Full Changelog**: ${CHANGELOG_URL}"
+          } > "$NOTES_FILE"
+
           PRERELEASE_FLAG=""
           if [[ "$GITHUB_REF_NAME" == *"-alpha"* || "$GITHUB_REF_NAME" == *"-beta"* ]]; then
             PRERELEASE_FLAG="--prerelease"
           fi
           gh release create "$GITHUB_REF_NAME" \
             --title "$GITHUB_REF_NAME" \
-            --generate-notes \
+            --notes-file "$NOTES_FILE" \
             $PRERELEASE_FLAG \
             release-assets/*
