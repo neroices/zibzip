@@ -13,7 +13,9 @@ import dev.neroices.zibzip.ui.components.formatReleaseMeta
 import dev.neroices.zibzip.ui.components.formatVersionLabel
 import java.io.ByteArrayOutputStream
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SettingsScreenTest {
@@ -173,5 +175,57 @@ class SettingsScreenTest {
             "Update check failed" to "HTTP 500",
             updateStatusCopy("0.2.0-alpha.1", UpdateState.Error("HTTP 500")),
         )
+    }
+
+    @Test
+    fun `formatLicenseParagraphs preserves headers and notice templates while normalizing prose`() {
+        val sample = listOf(
+            "                    GNU GENERAL PUBLIC LICENSE",
+            "                       Version 3, 29 June 2007",
+            "",
+            "  0. Definitions.",
+            "",
+            "  The GNU General Public License is a free, copyleft license for",
+            "software and other kinds of works.  Our licenses guarantee freedom.",
+            "",
+            "    <one line to give the program's name>",
+            "    Copyright (C) <year>  <name of author>",
+        ).joinToString("\n")
+        assertEquals(
+            listOf(
+                LicenseParagraph(
+                    text = "GNU GENERAL PUBLIC LICENSE\nVersion 3, 29 June 2007",
+                    isHeading = true,
+                    isCentered = true,
+                ),
+                LicenseParagraph(
+                    text = "0. Definitions.",
+                    isHeading = true,
+                    isCentered = false,
+                ),
+                LicenseParagraph(
+                    text = "The GNU General Public License is a free, copyleft license for software and other kinds of works. Our licenses guarantee freedom.",
+                    isHeading = false,
+                    isCentered = false,
+                ),
+                LicenseParagraph(
+                    text = "<one line to give the program's name>\nCopyright (C) <year> <name of author>",
+                    isHeading = false,
+                    isCentered = false,
+                ),
+            ),
+            formatLicenseParagraphs(sample),
+        )
+    }
+
+    @Test
+    fun `isLicenseHeading matches section titles and ignores colon-terminated prose`() {
+        assertTrue(isLicenseHeading("GNU GENERAL PUBLIC LICENSE\nVersion 3, 29 June 2007"))
+        assertTrue(isLicenseHeading("Preamble"))
+        assertTrue(isLicenseHeading("TERMS AND CONDITIONS"))
+        assertTrue(isLicenseHeading("0. Definitions."))
+        assertTrue(isLicenseHeading("How to Apply These Terms to Your New Programs"))
+        assertFalse(isLicenseHeading("You may convey a work based on the Program, provided that you also meet all of these conditions:"))
+        assertFalse(isLicenseHeading("If the program does terminal interaction, make it output a short notice like this:"))
     }
 }

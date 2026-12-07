@@ -141,6 +141,30 @@ val cargoNdkBuild = tasks.register<CargoNdkTask>("cargoNdkBuild") {
     outputDir.set(layout.buildDirectory.dir("generated/jniLibs/release"))
 }
 
+abstract class CopyLicenseAssetTask : DefaultTask() {
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val licenseFile: RegularFileProperty
+
+    @get:OutputDirectory
+    abstract val outputDir: DirectoryProperty
+
+    @TaskAction
+    fun copy() {
+        val out = outputDir.get().asFile
+        out.deleteRecursively()
+        out.mkdirs()
+        licenseFile.get().asFile.copyTo(out.resolve("LICENSE"))
+    }
+}
+
+val copyLicenseAssets = tasks.register<CopyLicenseAssetTask>("copyLicenseAssets") {
+    description = "Bundle root LICENSE as an Android asset"
+    group = "build"
+    licenseFile.set(rootProject.layout.projectDirectory.file("LICENSE"))
+    outputDir.set(layout.buildDirectory.dir("generated/assets/license"))
+}
+
 var hasReleaseKeystore = false
 
 android {
@@ -281,6 +305,7 @@ androidComponents {
         val isReleaseVariant = variant.buildType == "release"
         val cargoTask = if (isReleaseVariant) cargoNdkBuild else cargoNdkDebug
         variant.sources.jniLibs?.addGeneratedSourceDirectory(cargoTask, CargoNdkTask::outputDir)
+        variant.sources.assets?.addGeneratedSourceDirectory(copyLicenseAssets, CopyLicenseAssetTask::outputDir)
 
         variant.outputs.forEach { output ->
             val abi = output.filters.find {

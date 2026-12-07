@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
@@ -32,10 +33,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
@@ -100,6 +104,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.neroices.zibzip.BuildConfig
 import dev.neroices.zibzip.R
@@ -269,6 +274,7 @@ enum class SettingsSubpage {
     Updates,
     About,
     Libraries,
+    License,
     Diagnostics,
 }
 
@@ -364,6 +370,7 @@ fun SettingsScreen(
     BackHandler(enabled = subpage != SettingsSubpage.Main) {
         subpage = when (subpage) {
             SettingsSubpage.Libraries -> SettingsSubpage.About
+            SettingsSubpage.License -> SettingsSubpage.About
             SettingsSubpage.Diagnostics -> SettingsSubpage.About
             SettingsSubpage.Files -> SettingsSubpage.Main
             SettingsSubpage.Updates -> SettingsSubpage.Main
@@ -413,10 +420,15 @@ fun SettingsScreen(
             SettingsSubpage.About -> AboutDeveloperPage(
                 onBack = { subpage = SettingsSubpage.Main },
                 onNavigateToLibraries = { subpage = SettingsSubpage.Libraries },
+                onNavigateToLicense = { subpage = SettingsSubpage.License },
                 onNavigateToDiagnostics = { subpage = SettingsSubpage.Diagnostics },
             )
 
             SettingsSubpage.Libraries -> OpenSourceLibrariesPage(
+                onBack = { subpage = SettingsSubpage.About },
+            )
+
+            SettingsSubpage.License -> LicensePage(
                 onBack = { subpage = SettingsSubpage.About },
             )
 
@@ -877,6 +889,7 @@ private fun FilesSettingsPage(
 private fun AboutDeveloperPage(
     onBack: () -> Unit,
     onNavigateToLibraries: () -> Unit,
+    onNavigateToLicense: () -> Unit,
     onNavigateToDiagnostics: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -924,9 +937,7 @@ private fun AboutDeveloperPage(
                     .padding(top = 4.dp)
                     .defaultMinSize(minHeight = 48.dp)
                     .clip(RoundedCornerShape(8.dp))
-                    .clickable(role = Role.Button) {
-                        openExternalUri(context, uriHandler, "https://www.gnu.org/licenses/gpl-3.0.html")
-                    }
+                    .clickable(role = Role.Button, onClick = onNavigateToLicense)
                     .padding(horizontal = 12.dp),
             ) {
                 Text(
@@ -1196,11 +1207,108 @@ private fun OpenSourceLibrariesPage(
     }
 }
 
+private val LicenseSectionPattern = Regex(
+    """^(?:\d+\.\s|Preamble$|GNU GENERAL PUBLIC|TERMS AND CONDITIONS$|END OF TERMS|How to Apply)""",
+)
+
+private val MultiSpacePattern = Regex(""" {2,}""")
+
+internal data class LicenseParagraph(
+    val text: String,
+    val isHeading: Boolean,
+    val isCentered: Boolean,
+)
+
+internal fun isLicenseHeading(block: String): Boolean = LicenseSectionPattern.containsMatchIn(block)
+
+internal fun formatLicenseParagraphs(raw: String): List<LicenseParagraph> = raw
+    .split(Regex("""\r?\n\s*\r?\n"""))
+    .mapNotNull { block ->
+        val lines = block.lines().filter { it.isNotBlank() }
+        if (lines.isEmpty()) return@mapNotNull null
+        val firstLine = lines.first()
+        val isCentered = firstLine.startsWith("        ")
+        val preserveLineBreaks = isCentered || firstLine.startsWith("    <")
+        val text = if (preserveLineBreaks) {
+            lines.joinToString("\n") { it.trim().replace(MultiSpacePattern, " ") }
+        } else {
+            lines.joinToString(" ") { it.trim() }.replace(MultiSpacePattern, " ")
+        }
+        LicenseParagraph(
+            text = text,
+            isHeading = isCentered || isLicenseHeading(text),
+            isCentered = isCentered,
+        )
+    }
+
 @Composable
-private fun SettingsPageContainer(
+private fun LicensePage(onBack: () -> Unit) {
+    val context = LocalContext.current
+    val cs = MaterialTheme.colorScheme
+    var paragraphs by remember { mutableStateOf<List<LicenseParagraph>?>(null) }
+    LaunchedEffect(Unit) {
+        paragraphs = withContext(Dispatchers.IO) {
+            try {
+                context.assets.open("LICENSE").bufferedReader().use { formatLicenseParagraphs(it.readText()) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                emptyList()
+            }
+        }
+    }
+
+    SettingsPageFrame(title = "GPL-3.0 License", onBack = onBack) {
+        SelectionContainer {
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+                contentPadding = PaddingValues(
+                    top = 8.dp,
+                    bottom = LocalFloatingBarClearance.current,
+                ),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                val blocks = paragraphs
+                when {
+                    blocks == null -> item {
+                        Text(
+                            text = "Loading license",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = cs.onSurfaceVariant,
+                        )
+                    }
+                    blocks.isEmpty() -> item {
+                        Text(
+                            text = "Unable to load license text",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = cs.error,
+                        )
+                    }
+                    else -> items(blocks) { block ->
+                        Text(
+                            text = block.text,
+                            style = if (block.isHeading) {
+                                MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold)
+                            } else {
+                                MaterialTheme.typography.bodySmall.copy(lineHeight = 20.sp)
+                            },
+                            color = if (block.isHeading) cs.onSurface else cs.onSurfaceVariant,
+                            textAlign = if (block.isCentered) TextAlign.Center else TextAlign.Start,
+                            modifier = if (block.isCentered) Modifier.fillMaxWidth() else Modifier,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingsPageFrame(
     title: String,
     onBack: () -> Unit,
-    verticalSpacing: Dp = 16.dp,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Box(
@@ -1216,17 +1324,29 @@ private fun SettingsPageContainer(
                 .padding(horizontal = 16.dp),
         ) {
             SubpageTopBar(title = title, onBack = onBack)
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f)
-                    .verticalScroll(rememberScrollState())
-                    .padding(top = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(verticalSpacing),
-            ) {
-                content()
-                Spacer(Modifier.height(LocalFloatingBarClearance.current))
-            }
+            content()
+        }
+    }
+}
+
+@Composable
+private fun SettingsPageContainer(
+    title: String,
+    onBack: () -> Unit,
+    verticalSpacing: Dp = 16.dp,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    SettingsPageFrame(title = title, onBack = onBack) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+                .verticalScroll(rememberScrollState())
+                .padding(top = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(verticalSpacing),
+        ) {
+            content()
+            Spacer(Modifier.height(LocalFloatingBarClearance.current))
         }
     }
 }
