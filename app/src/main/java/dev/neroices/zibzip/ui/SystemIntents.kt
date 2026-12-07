@@ -7,6 +7,7 @@ import android.net.Uri
 import android.provider.Settings
 import android.webkit.MimeTypeMap
 import androidx.core.content.FileProvider
+import dev.neroices.zibzip.R
 import dev.neroices.zibzip.data.CrashReportManager
 import dev.neroices.zibzip.domain.FileTypes
 import dev.neroices.zibzip.zibZipApp
@@ -36,7 +37,7 @@ private fun mimeOf(name: String): String {
 fun Context.installApk(path: String) {
     val file = File(path)
     if (!file.exists()) {
-        zibZipApp.toast("APK file no longer exists")
+        zibZipApp.toast(getString(R.string.intent_apk_missing))
         return
     }
     try {
@@ -47,19 +48,19 @@ fun Context.installApk(path: String) {
         }
         startActivity(intent)
     } catch (e: ActivityNotFoundException) {
-        zibZipApp.toast("No package installer found on this device")
+        zibZipApp.toast(getString(R.string.intent_no_package_installer))
     } catch (e: SecurityException) {
         // If unknown sources permission is blocked
         try {
             val manageIntent = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName"))
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             startActivity(manageIntent)
-            zibZipApp.toast("Please allow installing apps from ZibZip")
+            zibZipApp.toast(getString(R.string.intent_allow_install_unknown_apps))
         } catch (_: Exception) {
-            zibZipApp.toast("Permission required to install APKs")
+            zibZipApp.toast(getString(R.string.intent_install_permission_required))
         }
     } catch (e: Exception) {
-        zibZipApp.toast("Unable to open installer: ${e.message}")
+        zibZipApp.toast(getString(R.string.intent_installer_open_failed, e.message ?: ""))
     }
 }
 
@@ -67,7 +68,7 @@ fun Context.installApk(path: String) {
 fun Context.openFile(path: String) {
     val file = File(path)
     if (!file.exists()) {
-        zibZipApp.toast("File no longer exists")
+        zibZipApp.toast(getString(R.string.intent_file_missing))
         return
     }
     if (file.extension.equals("apk", ignoreCase = true)) {
@@ -80,9 +81,9 @@ fun Context.openFile(path: String) {
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
         startActivity(intent)
     } catch (e: ActivityNotFoundException) {
-        zibZipApp.toast("No app found to open this file")
+        zibZipApp.toast(getString(R.string.intent_no_app_open_file))
     } catch (e: IllegalArgumentException) {
-        zibZipApp.toast("This file can't be shared with other apps")
+        zibZipApp.toast(getString(R.string.intent_file_cannot_share))
     }
 }
 
@@ -103,9 +104,9 @@ fun Context.shareFiles(paths: List<String>) {
         intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         startActivity(Intent.createChooser(intent, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     } catch (e: ActivityNotFoundException) {
-        zibZipApp.toast("No app available to share with")
+        zibZipApp.toast(getString(R.string.intent_no_app_share))
     } catch (e: IllegalArgumentException) {
-        zibZipApp.toast("These files can't be shared")
+        zibZipApp.toast(getString(R.string.intent_files_cannot_share))
     }
 }
 
@@ -122,9 +123,9 @@ fun Context.shareTextFile(content: String, filename: String = CrashReportManager
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         startActivity(Intent.createChooser(intent, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     } catch (e: ActivityNotFoundException) {
-        zibZipApp.toast("No app available to share log file")
+        zibZipApp.toast(getString(R.string.intent_no_app_share_log))
     } catch (e: IllegalArgumentException) {
-        zibZipApp.toast("Log file cannot be shared")
+        zibZipApp.toast(getString(R.string.intent_log_cannot_share))
     }
 }
 

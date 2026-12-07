@@ -3,11 +3,58 @@
     <string name="app_name" translatable="false">ZibZip</string>
 
     <string name="op_cancelled">Cancelled</string>
+    <string name="press_back_to_exit">Press back again to exit</string>
 
     <plurals name="item_count">
         <item quantity="one">%d item</item>
         <item quantity="other">%d items</item>
     </plurals>
+
+    <plurals name="operations_running">
+        <item quantity="one">%d operation running</item>
+        <item quantity="other">%d operations running</item>
+    </plurals>
+
+    <!-- Common actions & labels -->
+    <string name="action_cancel">Cancel</string>
+    <string name="action_cancel_all">Cancel all</string>
+    <string name="action_close">Close</string>
+
+    <!-- Storage volumes -->
+    <string name="storage_internal">Internal storage</string>
+    <string name="storage_sd_card">SD card</string>
+
+    <!-- Services & notifications -->
+    <string name="notification_channel_operations">File operations</string>
+    <string name="notification_channel_audio">Audio Playback</string>
+    <string name="notification_channel_audio_description">Music and audio playback controls</string>
+    <string name="audio_play">Play</string>
+    <string name="audio_pause">Pause</string>
+    <string name="audio_previous">Previous</string>
+    <string name="audio_next">Next</string>
+
+    <!-- Storage permission screen -->
+    <string name="permission_storage_title">Storage access required</string>
+    <string name="permission_storage_description">ZibZip needs \u201CAll files access\u201D to browse your storage, inspect folders, and manage archive files.</string>
+    <string name="permission_grant">Grant permission</string>
+
+    <!-- System intents & crash log feedback -->
+    <string name="intent_apk_missing">APK file no longer exists</string>
+    <string name="intent_no_package_installer">No package installer found on this device</string>
+    <string name="intent_allow_install_unknown_apps">Please allow installing apps from ZibZip</string>
+    <string name="intent_install_permission_required">Permission required to install APKs</string>
+    <string name="intent_installer_open_failed">Unable to open installer: %1$s</string>
+    <string name="intent_file_missing">File no longer exists</string>
+    <string name="intent_no_app_open_file">No app found to open this file</string>
+    <string name="intent_file_cannot_share">This file can\u2019t be shared with other apps</string>
+    <string name="intent_no_app_share">No app available to share with</string>
+    <string name="intent_files_cannot_share">These files can\u2019t be shared</string>
+    <string name="intent_no_app_share_log">No app available to share log file</string>
+    <string name="intent_log_cannot_share">Log file cannot be shared</string>
+    <string name="crash_log_saved">Crash log saved successfully</string>
+    <string name="crash_log_save_failed">Failed to save crash log</string>
+    <string name="crash_report_clip_label">ZibZip Crash Report</string>
+    <string name="crash_report_copied">Crash report copied to clipboard</string>
 
     <!-- User-facing errors -->
     <string name="error_permission_denied">Permission denied: %1$s</string>

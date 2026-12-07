@@ -219,7 +219,7 @@ class AudioPlayerService : Service() {
         val closeIntent = createActionPendingIntent(ACTION_CLOSE, 4)
 
         val playPauseIconRes = if (state.isPlaying) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play
-        val playPauseTitle = if (state.isPlaying) "Pause" else "Play"
+        val playPauseTitle = getString(if (state.isPlaying) R.string.audio_pause else R.string.audio_play)
 
         val style = Notification.MediaStyle().apply {
             mediaSession?.let { setMediaSession(it.sessionToken) }
@@ -251,7 +251,7 @@ class AudioPlayerService : Service() {
         builder.addAction(
             Notification.Action.Builder(
                 Icon.createWithResource(this, android.R.drawable.ic_media_previous),
-                "Previous",
+                getString(R.string.audio_previous),
                 prevIntent,
             ).build()
         )
@@ -265,14 +265,14 @@ class AudioPlayerService : Service() {
         builder.addAction(
             Notification.Action.Builder(
                 Icon.createWithResource(this, android.R.drawable.ic_media_next),
-                "Next",
+                getString(R.string.audio_next),
                 nextIntent,
             ).build()
         )
         builder.addAction(
             Notification.Action.Builder(
                 Icon.createWithResource(this, android.R.drawable.ic_menu_close_clear_cancel),
-                "Close",
+                getString(R.string.action_close),
                 closeIntent,
             ).build()
         )
@@ -286,10 +286,10 @@ class AudioPlayerService : Service() {
             if (mgr.getNotificationChannel(CHANNEL_ID) == null) {
                 val channel = NotificationChannel(
                     CHANNEL_ID,
-                    "Audio Playback",
+                    getString(R.string.notification_channel_audio),
                     NotificationManager.IMPORTANCE_LOW,
                 ).apply {
-                    description = "Music and audio playback controls"
+                    description = getString(R.string.notification_channel_audio_description)
                     setShowBadge(false)
                 }
                 mgr.createNotificationChannel(channel)

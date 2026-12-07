@@ -23,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -51,21 +52,21 @@ fun PermissionScreen(onPermissionResult: () -> Unit, modifier: Modifier = Modifi
         ) {
             Image(
                 painter = painterResource(R.drawable.ic_app_logo),
-                contentDescription = "ZibZip",
+                contentDescription = stringResource(R.string.app_name),
                 modifier = Modifier
                     .size(92.dp)
                     .clip(CircleShape),
             )
             Spacer(Modifier.height(28.dp))
             Text(
-                text = "Storage access required",
+                text = stringResource(R.string.permission_storage_title),
                 style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
                 color = cs.onSurface,
                 textAlign = TextAlign.Center,
             )
             Spacer(Modifier.height(12.dp))
             Text(
-                text = "ZibZip needs “All files access” to browse your storage, inspect folders, and manage archive files.",
+                text = stringResource(R.string.permission_storage_description),
                 style = MaterialTheme.typography.bodyMedium,
                 color = cs.onSurfaceVariant,
                 textAlign = TextAlign.Center,
@@ -85,7 +86,7 @@ fun PermissionScreen(onPermissionResult: () -> Unit, modifier: Modifier = Modifi
                 ),
             ) {
                 Text(
-                    text = "Grant permission",
+                    text = stringResource(R.string.permission_grant),
                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                 )
             }

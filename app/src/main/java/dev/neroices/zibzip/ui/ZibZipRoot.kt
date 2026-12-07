@@ -265,11 +265,11 @@ fun ZibZipRoot() {
                 context.contentResolver.openOutputStream(uri)?.use { os ->
                     os.write(report.toByteArray(Charsets.UTF_8))
                 }
-                app.toast("Crash log saved successfully")
+                app.toast(resources.getString(R.string.crash_log_saved))
                 CrashReportManager.clearPendingCrashReport(context)
                 pendingCrashReport = null
             }.onFailure {
-                app.toast("Failed to save crash log")
+                app.toast(resources.getString(R.string.crash_log_save_failed))
             }
         }
     }
@@ -350,7 +350,7 @@ fun ZibZipRoot() {
                     (context as? androidx.activity.ComponentActivity)?.finish()
                 } else {
                     lastBackPressTime = now
-                    scope.launch { snackbar.showSnackbar("Press back again to exit") }
+                    scope.launch { snackbar.showSnackbar(resources.getString(R.string.press_back_to_exit)) }
                 }
             }
         }
@@ -695,23 +695,26 @@ private fun PendingCrashReportDialog(
     onClear: () -> Unit,
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val app = context.zibZipApp
     val uriHandler = LocalUriHandler.current
+    val clipLabel = resources.getString(R.string.crash_report_clip_label)
+    val copiedMessage = resources.getString(R.string.crash_report_copied)
     CrashReportDialog(
         report = report,
         onDismiss = onClear,
         onCopy = {
             val clipboard = context.getSystemService(ClipboardManager::class.java)
-            clipboard?.setPrimaryClip(ClipData.newPlainText("ZibZip Crash Report", report))
-            app.toast("Crash report copied to clipboard")
+            clipboard?.setPrimaryClip(ClipData.newPlainText(clipLabel, report))
+            app.toast(copiedMessage)
             onClear()
         },
         onSaveToFile = onSaveToFile,
         onShare = { context.shareTextFile(report, CrashReportManager.getLogFileName()) },
         onReportOnGithub = {
             val clipboard = context.getSystemService(ClipboardManager::class.java)
-            clipboard?.setPrimaryClip(ClipData.newPlainText("ZibZip Crash Report", report))
-            app.toast("Crash report copied to clipboard")
+            clipboard?.setPrimaryClip(ClipData.newPlainText(clipLabel, report))
+            app.toast(copiedMessage)
             try {
                 uriHandler.openUri("https://github.com/neroices/zibzip/issues/new")
             } catch (_: Exception) {

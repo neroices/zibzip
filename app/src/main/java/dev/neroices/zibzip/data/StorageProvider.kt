@@ -3,6 +3,7 @@ package dev.neroices.zibzip.data
 import android.content.Context
 import android.os.Environment
 import android.os.storage.StorageManager
+import dev.neroices.zibzip.R
 import dev.neroices.zibzip.domain.StorageVolumeInfo
 import java.io.File
 
@@ -18,14 +19,15 @@ class StorageProvider(private val context: Context) {
     fun volumes(withStats: Boolean = true): List<StorageVolumeInfo> {
         val result = LinkedHashMap<String, StorageVolumeInfo>()
         val primary = primaryRoot
-        result[primary.path] = info("Internal storage", primary, false, withStats)
+        result[primary.path] = info(context.getString(R.string.storage_internal), primary, false, withStats)
 
         val sm = context.getSystemService(StorageManager::class.java)
         for (v in sm?.storageVolumes.orEmpty()) {
             val dir = v.directory ?: continue
             if (v.isPrimary) continue
             if (v.state != Environment.MEDIA_MOUNTED && v.state != Environment.MEDIA_MOUNTED_READ_ONLY) continue
-            result.putIfAbsent(dir.path, info(v.getDescription(context) ?: "SD card", dir, v.isRemovable, withStats))
+            val fallbackLabel = context.getString(R.string.storage_sd_card)
+            result.putIfAbsent(dir.path, info(v.getDescription(context) ?: fallbackLabel, dir, v.isRemovable, withStats))
         }
         return result.values.toList()
     }

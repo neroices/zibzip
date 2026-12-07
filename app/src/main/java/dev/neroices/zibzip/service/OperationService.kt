@@ -164,10 +164,10 @@ class OperationService : Service() {
             }
 
             builder
-                .setContentTitle("${tasks.size} operations running")
+                .setContentTitle(resources.getQuantityString(R.plurals.operations_running, tasks.size, tasks.size))
                 .setContentText(tasks.joinToString(", ") { it.title })
                 .setStyle(inbox)
-                .addAction(0, "Cancel all", cancelAllIntent)
+                .addAction(0, getString(R.string.action_cancel_all), cancelAllIntent)
 
             if (knownPctCount > 0) {
                 val avgPct = totalPct / tasks.size
@@ -184,7 +184,7 @@ class OperationService : Service() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         val channel = NotificationChannel(
             CHANNEL_ID,
-            "File operations",
+            getString(R.string.notification_channel_operations),
             NotificationManager.IMPORTANCE_LOW,
         )
         getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
