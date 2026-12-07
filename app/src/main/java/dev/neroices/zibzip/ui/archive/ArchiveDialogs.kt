@@ -44,11 +44,11 @@ import dev.neroices.zibzip.domain.ArchiveFormat
 import dev.neroices.zibzip.domain.ConflictPolicy
 import dev.neroices.zibzip.domain.FileItem
 import dev.neroices.zibzip.domain.formatSize
-import dev.neroices.zibzip.domain.itemsLabel
 import dev.neroices.zibzip.ui.components.ChipRow
 import dev.neroices.zibzip.ui.components.FolderPickerDialog
 import dev.neroices.zibzip.ui.components.PopupDialogContainer
 import dev.neroices.zibzip.ui.components.SectionLabel
+import dev.neroices.zibzip.ui.itemsLabel
 import dev.neroices.zibzip.zibZipApp
 import java.io.File
 

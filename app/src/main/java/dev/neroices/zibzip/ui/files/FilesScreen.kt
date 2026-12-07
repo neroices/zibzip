@@ -104,7 +104,7 @@ import dev.neroices.zibzip.domain.SortField
 import dev.neroices.zibzip.domain.StorageVolumeInfo
 import dev.neroices.zibzip.domain.formatSize
 import dev.neroices.zibzip.ui.components.mouseDragScroll
-import dev.neroices.zibzip.domain.itemsLabel
+import dev.neroices.zibzip.ui.itemsLabel
 import dev.neroices.zibzip.ui.userMessage
 import dev.neroices.zibzip.zibZipApp
 import kotlinx.coroutines.CancellationException

@@ -18,7 +18,7 @@ import dev.neroices.zibzip.domain.SortField
 import dev.neroices.zibzip.domain.SortOption
 import dev.neroices.zibzip.ui.files.FileDialog
 import dev.neroices.zibzip.ui.files.suggestedArchiveName
-import dev.neroices.zibzip.domain.itemsLabel
+import dev.neroices.zibzip.ui.itemsLabel
 import dev.neroices.zibzip.ui.userMessage
 import java.io.File
 import kotlinx.coroutines.CancellationException
@@ -399,12 +399,12 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         dismissDialog()
         val files = items.map { File(it.path) }
         val useTrash = app.settings.settings.value.useTrash && !files.any { app.trash.isInsideTrash(it) }
-        val actionTitle = if (useTrash) "Moving to trash" else "Deleting ${itemsLabel(files.size)}"
+        val actionTitle = if (useTrash) "Moving to trash" else "Deleting ${app.itemsLabel(files.size)}"
         if (startOp(actionTitle, trackSpeed = false) { p ->
                 if (useTrash) {
-                    "Moved ${itemsLabel(app.trash.moveToTrash(files, p))} to trash"
+                    "Moved ${app.itemsLabel(app.trash.moveToTrash(files, p))} to trash"
                 } else {
-                    "Deleted ${itemsLabel(app.fileOps.delete(files, p))}"
+                    "Deleted ${app.itemsLabel(app.fileOps.delete(files, p))}"
                 }
             }
         ) clearSelection()

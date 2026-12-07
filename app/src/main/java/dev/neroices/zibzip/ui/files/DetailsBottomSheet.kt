@@ -67,13 +67,13 @@ import dev.neroices.zibzip.data.FolderStats
 import dev.neroices.zibzip.domain.FileItem
 import dev.neroices.zibzip.domain.FileKind
 import dev.neroices.zibzip.domain.formatSize
-import dev.neroices.zibzip.domain.itemsLabel
 import dev.neroices.zibzip.ui.components.FolderTileIcon
 import dev.neroices.zibzip.ui.components.formatDate
 import dev.neroices.zibzip.ui.components.kindVisual
 import dev.neroices.zibzip.ui.components.mouseDragScroll
 import dev.neroices.zibzip.ui.components.rememberThumbnail
 import dev.neroices.zibzip.ui.components.specialFolderBadgeIcon
+import dev.neroices.zibzip.ui.itemsLabel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay

@@ -73,7 +73,7 @@ import dev.neroices.zibzip.domain.SortField
 import dev.neroices.zibzip.domain.SortOption
 import dev.neroices.zibzip.domain.StorageVolumeInfo
 import dev.neroices.zibzip.domain.formatSize
-import dev.neroices.zibzip.domain.itemsLabel
+import dev.neroices.zibzip.ui.itemsLabel
 import dev.neroices.zibzip.ui.components.EmptyState
 import dev.neroices.zibzip.ui.components.FilePreviewContent
 import dev.neroices.zibzip.ui.components.FileRow

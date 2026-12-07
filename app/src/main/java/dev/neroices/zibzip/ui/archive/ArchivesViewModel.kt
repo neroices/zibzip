@@ -17,7 +17,7 @@ import dev.neroices.zibzip.domain.FileKind
 import dev.neroices.zibzip.domain.FileTypes
 import dev.neroices.zibzip.domain.ZibZipException
 import dev.neroices.zibzip.domain.ProgressListener
-import dev.neroices.zibzip.domain.itemsLabel
+import dev.neroices.zibzip.ui.itemsLabel
 import dev.neroices.zibzip.ui.openFile
 import dev.neroices.zibzip.ui.userMessage
 import kotlinx.coroutines.CancellationException
@@ -369,7 +369,7 @@ class ArchivesViewModel(application: Application) : AndroidViewModel(application
         val file = File(v.path)
         val paths = v.selection
         reloadAfterOp = true
-        if (!startOp("Removing from ${file.name}", trackSpeed = false) { p -> "Removed ${itemsLabel(app.archives.removeEntries(file, paths, p))}" }) {
+        if (!startOp("Removing from ${file.name}", trackSpeed = false) { p -> "Removed ${app.itemsLabel(app.archives.removeEntries(file, paths, p))}" }) {
             reloadAfterOp = false
         }
     }
@@ -386,7 +386,7 @@ class ArchivesViewModel(application: Application) : AndroidViewModel(application
         val file = File(v.path)
         reloadAfterOp = true
         if (!startOp("Adding to ${file.name}", trackSpeed = false) { p ->
-                "Added ${itemsLabel(app.archives.addEntries(file, v.dir, files, 5, v.password, p))}"
+                "Added ${app.itemsLabel(app.archives.addEntries(file, v.dir, files, 5, v.password, p))}"
             }
         ) reloadAfterOp = false
     }

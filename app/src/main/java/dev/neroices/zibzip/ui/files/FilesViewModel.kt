@@ -18,7 +18,7 @@ import dev.neroices.zibzip.domain.ProtectedStoragePaths
 import dev.neroices.zibzip.domain.ShizukuAccessReason
 import dev.neroices.zibzip.domain.StorageVolumeInfo
 import dev.neroices.zibzip.domain.ZibZipException
-import dev.neroices.zibzip.domain.itemsLabel
+import dev.neroices.zibzip.ui.itemsLabel
 import dev.neroices.zibzip.ui.userMessage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -367,13 +367,13 @@ class FilesViewModel(application: Application) : AndroidViewModel(application) {
         val useTrash = settings.value.useTrash && !files.any {
             app.trash.isInsideTrash(it) || ProtectedStoragePaths.isRestrictedAndroidPath(it.path)
         }
-        val actionTitle = if (useTrash) "Moving to trash" else "Deleting ${itemsLabel(files.size)}"
+        val actionTitle = if (useTrash) "Moving to trash" else "Deleting ${app.itemsLabel(files.size)}"
         if (startOp(actionTitle, trackSpeed = false) { p ->
                 if (useTrash) {
                     val count = app.trash.moveToTrash(files, p)
-                    "Moved ${itemsLabel(count)} to trash"
+                    "Moved ${app.itemsLabel(count)} to trash"
                 } else {
-                    "Deleted ${itemsLabel(app.fileOps.delete(files, p))}"
+                    "Deleted ${app.itemsLabel(app.fileOps.delete(files, p))}"
                 }
             }
         ) clearSelection()
@@ -406,7 +406,7 @@ class FilesViewModel(application: Application) : AndroidViewModel(application) {
                 for (item in items) {
                     runCatching { app.trash.restore(item) }.onSuccess { count++ }
                 }
-                app.toast("Restored ${itemsLabel(count)}")
+                app.toast("Restored ${app.itemsLabel(count)}")
                 refreshTrash()
                 refresh()
             } catch (t: Throwable) {
@@ -431,7 +431,7 @@ class FilesViewModel(application: Application) : AndroidViewModel(application) {
         startOp("Emptying trash", trackSpeed = false) { p ->
             val count = app.trash.emptyTrash(p)
             refreshTrash()
-            if (count > 0) "Emptied ${itemsLabel(count)} from trash" else "Trash is empty"
+            if (count > 0) "Emptied ${app.itemsLabel(count)} from trash" else "Trash is empty"
         }
     }
 
@@ -458,10 +458,10 @@ class FilesViewModel(application: Application) : AndroidViewModel(application) {
             return
         }
         val started = if (clip.cut) {
-            startOp("Moving ${itemsLabel(files.size)}") { p -> "Moved ${itemsLabel(app.fileOps.move(files, dest, p))}" }
+            startOp("Moving ${app.itemsLabel(files.size)}") { p -> "Moved ${app.itemsLabel(app.fileOps.move(files, dest, p))}" }
         } else {
-            startOp("Copying ${itemsLabel(files.size)}") { p ->
-                "Copied ${itemsLabel(app.fileOps.copy(files, dest, p).size)}"
+            startOp("Copying ${app.itemsLabel(files.size)}") { p ->
+                "Copied ${app.itemsLabel(app.fileOps.copy(files, dest, p).size)}"
             }
         }
         if (started && clip.cut) app.clipboard.value = null

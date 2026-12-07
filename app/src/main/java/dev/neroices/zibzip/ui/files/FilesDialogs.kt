@@ -8,11 +8,11 @@ import dev.neroices.zibzip.domain.ArchiveFormat
 import dev.neroices.zibzip.domain.ConflictPolicy
 import dev.neroices.zibzip.domain.FileItem
 import dev.neroices.zibzip.domain.formatSize
-import dev.neroices.zibzip.domain.itemsLabel
 import dev.neroices.zibzip.ui.archive.CompressDialog
 import dev.neroices.zibzip.ui.archive.ExtractDialog
 import dev.neroices.zibzip.ui.components.ConfirmDialog
 import dev.neroices.zibzip.ui.components.NameDialog
+import dev.neroices.zibzip.ui.itemsLabel
 import dev.neroices.zibzip.zibZipApp
 import java.io.File
 

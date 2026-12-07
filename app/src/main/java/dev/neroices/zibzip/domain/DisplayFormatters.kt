@@ -15,5 +15,3 @@ fun formatSize(bytes: Long): String {
     val pattern = if (value >= 100 || unit == 0 && value >= 10) "%.0f %s" else "%.1f %s"
     return String.format(Locale.US, pattern, value, units[unit])
 }
-
-fun itemsLabel(count: Int): String = if (count == 1) "1 item" else "$count items"

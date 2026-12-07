@@ -53,7 +53,6 @@ import dev.neroices.zibzip.domain.ArchiveTree
 import dev.neroices.zibzip.domain.FileKind
 import dev.neroices.zibzip.domain.FileTypes
 import dev.neroices.zibzip.domain.formatSize
-import dev.neroices.zibzip.domain.itemsLabel
 import dev.neroices.zibzip.ui.components.ConfirmDialog
 import dev.neroices.zibzip.ui.components.EmptyState
 import dev.neroices.zibzip.ui.archive.ExtractDialog
@@ -63,6 +62,7 @@ import dev.neroices.zibzip.ui.components.FloatingMenuItem
 import dev.neroices.zibzip.ui.components.LoadingState
 import dev.neroices.zibzip.ui.components.MascotExpression
 import dev.neroices.zibzip.ui.components.PasswordDialog
+import dev.neroices.zibzip.ui.itemsLabel
 import dev.neroices.zibzip.ui.components.ToolbarIconButton
 import dev.neroices.zibzip.ui.components.mouseDragScroll
 import dev.neroices.zibzip.ui.components.formatDate
