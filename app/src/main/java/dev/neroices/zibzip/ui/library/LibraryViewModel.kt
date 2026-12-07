@@ -16,10 +16,10 @@ import dev.neroices.zibzip.domain.FileTypes
 import dev.neroices.zibzip.domain.ProgressListener
 import dev.neroices.zibzip.domain.SortField
 import dev.neroices.zibzip.domain.SortOption
-import dev.neroices.zibzip.domain.itemsLabel
-import dev.neroices.zibzip.domain.userMessage
 import dev.neroices.zibzip.ui.files.FileDialog
 import dev.neroices.zibzip.ui.files.suggestedArchiveName
+import dev.neroices.zibzip.domain.itemsLabel
+import dev.neroices.zibzip.ui.userMessage
 import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -191,7 +191,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
             } catch (e: CancellationException) {
                 throw e
             } catch (t: Throwable) {
-                _ui.update { it.copy(scanning = false, scanned = true, error = t.userMessage()) }
+                _ui.update { it.copy(scanning = false, scanned = true, error = t.userMessage(app)) }
             }
         }
     }
@@ -388,7 +388,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
             } catch (e: CancellationException) {
                 throw e
             } catch (t: Throwable) {
-                app.toast(t.userMessage())
+                app.toast(t.userMessage(app))
             }
             clearSelection()
             scan()

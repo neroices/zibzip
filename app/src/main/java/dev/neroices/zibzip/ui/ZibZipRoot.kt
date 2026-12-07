@@ -65,6 +65,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.IntOffset
@@ -78,6 +79,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
+import dev.neroices.zibzip.R
 import dev.neroices.zibzip.ui.components.FloatingFabSize
 import dev.neroices.zibzip.data.CrashReportManager
 import dev.neroices.zibzip.data.OpResult
@@ -251,6 +253,7 @@ fun ZibZipRoot() {
     var pdfViewerArgs by remember { mutableStateOf<PdfViewerArgs?>(null) }
     var pendingCrashReport by remember { mutableStateOf<String?>(null) }
     val snackbar = remember { SnackbarHostState() }
+    val resources = LocalResources.current
     val scope = rememberCoroutineScope()
 
     val saveCrashLogLauncher = rememberLauncherForActivityResult(
@@ -293,8 +296,8 @@ fun ZibZipRoot() {
         app.runner.results.collect { result ->
             val message = when (result) {
                 is OpResult.Success -> result.message
-                is OpResult.Failure -> result.message
-                OpResult.Cancelled -> "Cancelled"
+                is OpResult.Failure -> result.error?.userMessage(resources) ?: result.message
+                OpResult.Cancelled -> resources.getString(R.string.op_cancelled)
             }
             if (message.isNotBlank()) scope.launch { snackbar.showSnackbar(message) }
         }

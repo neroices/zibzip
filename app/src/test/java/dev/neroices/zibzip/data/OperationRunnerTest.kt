@@ -1,5 +1,6 @@
 package dev.neroices.zibzip.data
 
+import dev.neroices.zibzip.domain.ZibZipException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -305,5 +306,30 @@ class OperationRunnerTest {
         assertTrue("Speed should be positive", task.speedBytesPerSec > 0L)
 
         gate.complete(Unit)
+    }
+
+    @Test
+    fun failureResult_preservesThrowable(): Unit = runBlocking {
+        val testScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val runner = OperationRunner(testScope)
+
+        val subscribed = CompletableDeferred<Unit>()
+        val resultDeferred = CompletableDeferred<OpResult>()
+        val collectJob = testScope.launch {
+            runner.results
+                .onSubscription { subscribed.complete(Unit) }
+                .collect { resultDeferred.complete(it) }
+        }
+
+        subscribed.await()
+
+        val failure = ZibZipException.WrongPassword("secret.zip")
+        assertTrue(runner.start("Fail Task") { throw failure })
+
+        val result = withTimeout(3000) { resultDeferred.await() }
+        collectJob.cancel()
+
+        assertTrue(result is OpResult.Failure)
+        assertTrue((result as OpResult.Failure).error is ZibZipException.WrongPassword)
     }
 }

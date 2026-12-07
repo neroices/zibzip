@@ -19,7 +19,7 @@ import dev.neroices.zibzip.domain.ShizukuAccessReason
 import dev.neroices.zibzip.domain.StorageVolumeInfo
 import dev.neroices.zibzip.domain.ZibZipException
 import dev.neroices.zibzip.domain.itemsLabel
-import dev.neroices.zibzip.domain.userMessage
+import dev.neroices.zibzip.ui.userMessage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -57,6 +57,7 @@ data class FilesUiState(
     val path: String? = null,
     val loading: Boolean = false,
     val error: String? = null,
+    val errorDenied: Boolean = false,
     val shizukuReason: ShizukuAccessReason? = null,
     val selection: Set<String> = emptySet(),
     val searchOpen: Boolean = false,
@@ -222,14 +223,24 @@ class FilesViewModel(application: Application) : AndroidViewModel(application) {
                 val list = app.lister.list(File(path), settings.value.showHidden)
                 dirItems = list
                 if (!_ui.value.isSearching) raw.value = list
-                _ui.update { it.copy(loading = false, error = null, shizukuReason = null) }
+                _ui.update { it.copy(loading = false, error = null, errorDenied = false, shizukuReason = null) }
             } catch (e: CancellationException) {
                 throw e
             } catch (t: Throwable) {
                 dirItems = emptyList()
                 if (!_ui.value.isSearching) raw.value = emptyList()
                 val shizukuReason = (t as? ZibZipException.ShizukuRequired)?.reason
-                _ui.update { it.copy(loading = false, error = t.userMessage(), shizukuReason = shizukuReason) }
+                val denied = shizukuReason != null ||
+                    t is ZibZipException.PermissionDenied ||
+                    t is SecurityException
+                _ui.update {
+                    it.copy(
+                        loading = false,
+                        error = t.userMessage(app),
+                        errorDenied = denied,
+                        shizukuReason = shizukuReason,
+                    )
+                }
             }
         }
     }
@@ -318,7 +329,7 @@ class FilesViewModel(application: Application) : AndroidViewModel(application) {
             } catch (e: CancellationException) {
                 throw e
             } catch (t: Throwable) {
-                app.toast(t.userMessage())
+                app.toast(t.userMessage(app))
             }
             clearSelection()
             refresh()
@@ -382,7 +393,7 @@ class FilesViewModel(application: Application) : AndroidViewModel(application) {
                 refreshTrash()
                 refresh()
             } catch (t: Throwable) {
-                app.toast(t.userMessage())
+                app.toast(t.userMessage(app))
             }
         }
     }
@@ -399,7 +410,7 @@ class FilesViewModel(application: Application) : AndroidViewModel(application) {
                 refreshTrash()
                 refresh()
             } catch (t: Throwable) {
-                app.toast(t.userMessage())
+                app.toast(t.userMessage(app))
             }
         }
     }

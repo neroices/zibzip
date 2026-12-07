@@ -60,6 +60,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -70,7 +71,7 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.neroices.zibzip.domain.ProtectedStoragePaths
 import dev.neroices.zibzip.domain.StorageVolumeInfo
-import dev.neroices.zibzip.domain.userMessage
+import dev.neroices.zibzip.ui.userMessage
 import dev.neroices.zibzip.zibZipApp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -611,6 +612,7 @@ private fun PickerNewFolderDialog(
     onCreated: (File) -> Unit,
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val scope = rememberCoroutineScope()
     NameDialog(
         title = "New folder",
@@ -629,7 +631,7 @@ private fun PickerNewFolderDialog(
                     } catch (e: CancellationException) {
                         throw e
                     } catch (t: Throwable) {
-                        context.zibZipApp.toast(t.userMessage())
+                        context.zibZipApp.toast(t.userMessage(resources))
                         onDismiss()
                     }
                 }

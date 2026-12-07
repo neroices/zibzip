@@ -30,11 +30,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
+import dev.neroices.zibzip.R
 import dev.neroices.zibzip.domain.ProtectedStoragePaths
 import dev.neroices.zibzip.domain.formatSize
-import dev.neroices.zibzip.domain.userMessage
 import dev.neroices.zibzip.ui.openFile
 import dev.neroices.zibzip.ui.shareFiles
+import dev.neroices.zibzip.ui.userMessage
 import dev.neroices.zibzip.zibZipApp
 import io.github.rosemoe.sora.widget.CodeEditor
 import kotlinx.coroutines.CancellationException
@@ -51,6 +53,7 @@ fun TextEditorScreen(
     onClose: () -> Unit,
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val scope = rememberCoroutineScope()
     val isDark = isSystemInDarkTheme()
     val colorScheme = MaterialTheme.colorScheme
@@ -118,7 +121,7 @@ fun TextEditorScreen(
             } catch (e: CancellationException) {
                 throw e
             } catch (t: Throwable) {
-                context.zibZipApp.toast(t.userMessage())
+                context.zibZipApp.toast(t.userMessage(resources))
             }
         }
     }
@@ -173,7 +176,7 @@ fun TextEditorScreen(
                 }
             } catch (t: Throwable) {
                 withContext(Dispatchers.Main) {
-                    loadError = t.userMessage()
+                    loadError = t.userMessage(resources)
                     isLoading = false
                 }
             }
@@ -190,7 +193,7 @@ fun TextEditorScreen(
         } catch (e: CancellationException) {
             throw e
         } catch (t: Throwable) {
-            loadError = t.userMessage()
+            loadError = t.userMessage(resources)
             isLoading = false
             return@LaunchedEffect
         }
@@ -249,7 +252,7 @@ fun TextEditorScreen(
             } catch (t: Throwable) {
                 withContext(Dispatchers.Main) {
                     isSaving = false
-                    context.zibZipApp.toast("Error saving: ${t.userMessage()}")
+                    context.zibZipApp.toast(resources.getString(R.string.error_saving, t.userMessage(resources)))
                 }
             }
         }

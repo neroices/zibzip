@@ -85,6 +85,7 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
@@ -102,9 +103,9 @@ import dev.neroices.zibzip.domain.ShizukuAccessReason
 import dev.neroices.zibzip.domain.SortField
 import dev.neroices.zibzip.domain.StorageVolumeInfo
 import dev.neroices.zibzip.domain.formatSize
-import dev.neroices.zibzip.domain.itemsLabel
-import dev.neroices.zibzip.domain.userMessage
 import dev.neroices.zibzip.ui.components.mouseDragScroll
+import dev.neroices.zibzip.domain.itemsLabel
+import dev.neroices.zibzip.ui.userMessage
 import dev.neroices.zibzip.zibZipApp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -142,6 +143,7 @@ fun FilesScreen(
     val items by vm.items.collectAsStateWithLifecycle()
     val settings by vm.settings.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val resources = LocalResources.current
     val scope = rememberCoroutineScope()
     var showStorageMenu by rememberSaveable { mutableStateOf(false) }
 
@@ -237,7 +239,7 @@ fun FilesScreen(
                                             } catch (e: CancellationException) {
                                                 throw e
                                             } catch (t: Throwable) {
-                                                context.zibZipApp.toast(t.userMessage())
+                                                context.zibZipApp.toast(t.userMessage(resources))
                                             }
                                         }
                                     }
@@ -924,10 +926,7 @@ private fun FileList(
         ) {
             when {
                 ui.error != null && items.isEmpty() -> {
-                    val denied = ui.shizukuReason != null ||
-                        ui.error.contains("denied", ignoreCase = true) ||
-                        ui.error.contains("permission", ignoreCase = true) ||
-                        ui.error.contains("shizuku", ignoreCase = true)
+                    val denied = ui.shizukuReason != null || ui.errorDenied
                     val title = when (ui.shizukuReason) {
                         ShizukuAccessReason.NotInstalled -> "Shizuku required"
                         ShizukuAccessReason.NotRunning -> "Shizuku isn't running"

@@ -2,7 +2,6 @@ package dev.neroices.zibzip.data
 
 import dev.neroices.zibzip.domain.OpState
 import dev.neroices.zibzip.domain.ProgressListener
-import dev.neroices.zibzip.domain.userMessage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -29,7 +28,7 @@ class CancelTokenContext(val token: Long) : kotlin.coroutines.AbstractCoroutineC
 
 sealed interface OpResult {
     data class Success(val message: String) : OpResult
-    data class Failure(val message: String) : OpResult
+    data class Failure(val message: String, val error: Throwable? = null) : OpResult
     data object Cancelled : OpResult
 }
 
@@ -142,7 +141,8 @@ class OperationRunner(private val scope: CoroutineScope) {
                     resultRef.set(OpResult.Cancelled)
                 } else {
                     AppLogger.log("Task failed: $title - ${t.message}", t)
-                    resultRef.set(OpResult.Failure(t.userMessage()))
+                    val fallback = t.message?.takeIf { it.isNotBlank() } ?: t.javaClass.simpleName
+                    resultRef.set(OpResult.Failure(fallback, t))
                 }
             }
         }

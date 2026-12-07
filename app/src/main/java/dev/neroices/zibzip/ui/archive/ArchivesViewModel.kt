@@ -18,8 +18,8 @@ import dev.neroices.zibzip.domain.FileTypes
 import dev.neroices.zibzip.domain.ZibZipException
 import dev.neroices.zibzip.domain.ProgressListener
 import dev.neroices.zibzip.domain.itemsLabel
-import dev.neroices.zibzip.domain.userMessage
 import dev.neroices.zibzip.ui.openFile
+import dev.neroices.zibzip.ui.userMessage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -235,7 +235,7 @@ class ArchivesViewModel(application: Application) : AndroidViewModel(application
             } catch (e: ZibZipException.WrongPassword) {
                 _viewer.update { it?.copy(loading = false, dialog = ViewerDialog.Password(wrong = true)) }
             } catch (t: Throwable) {
-                _viewer.update { it?.copy(loading = false, error = t.userMessage()) }
+                _viewer.update { it?.copy(loading = false, error = t.userMessage(app)) }
             }
         }
     }
