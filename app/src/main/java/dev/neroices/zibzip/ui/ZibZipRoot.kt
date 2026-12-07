@@ -281,6 +281,9 @@ fun ZibZipRoot() {
 
     // Back from the system "All files access" page (or any other app) lands here.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { filesVm.onResume() }
+    LaunchedEffect(filesUi.hasAccess) {
+        if (filesUi.hasAccess) libraryVm.scanIfNeeded()
+    }
 
     // User-facing messages: one-shot toasts and the outcome of every long operation.
     LaunchedEffect(Unit) {

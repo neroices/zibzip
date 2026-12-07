@@ -34,6 +34,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 private const val MAX_RECENTS = 200
+private const val DISK_CATEGORY_SCAN_LIMIT = 50_000
 
 sealed interface LibrarySubpage {
     data object Hub : LibrarySubpage
@@ -120,6 +121,12 @@ internal fun filterLibraryItems(items: List<FileItem>, query: String): List<File
     return items.filter { it.name.contains(q, ignoreCase = true) }
 }
 
+internal fun shouldStartInitialLibraryScan(
+    hasAccess: Boolean,
+    scanned: Boolean,
+    scanning: Boolean,
+): Boolean = hasAccess && !scanned && !scanning
+
 class LibraryViewModel(application: Application) : AndroidViewModel(application) {
 
     private val app = application as ZibZipApp
@@ -141,7 +148,18 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    fun scanIfNeeded() {
+        val current = _ui.value
+        if (shouldStartInitialLibraryScan(app.storage.hasAccess(), current.scanned, current.scanning)) {
+            scan()
+        }
+    }
+
     fun scan() {
+        if (!app.storage.hasAccess()) {
+            _ui.update { it.copy(scanning = false, scanned = false) }
+            return
+        }
         scanJob?.cancel()
         scanJob = viewModelScope.launch {
             val showHidden = app.settings.settings.value.showHidden
@@ -257,10 +275,13 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
 
     private suspend fun scanDiskCategories(showHidden: Boolean): List<FileItem> {
         val found = mutableListOf<FileItem>()
+        val categoryExtensions = FileTypes.libraryCategoryExtensions()
         for (vol in app.storage.volumes(withStats = false)) {
             app.lister.search(
                 root = File(vol.path),
                 showHidden = showHidden,
+                limit = DISK_CATEGORY_SCAN_LIMIT,
+                extensions = categoryExtensions,
                 accept = { name, isDir ->
                     !isDir && FileTypes.categoryOf(FileTypes.kindOf(name, isDirectory = false)) != null
                 },

@@ -2,6 +2,7 @@ package dev.neroices.zibzip.ui.library
 
 import dev.neroices.zibzip.domain.FileCategory
 import dev.neroices.zibzip.domain.FileItem
+import dev.neroices.zibzip.domain.FileTypes
 import dev.neroices.zibzip.domain.SortField
 import dev.neroices.zibzip.domain.SortOption
 import org.junit.Assert.assertEquals
@@ -75,5 +76,20 @@ class LibraryAggregatorTest {
         val b = file("/a/photo.jpg")
         assertEquals(listOf(a), filterLibraryItems(listOf(a, b), "report"))
         assertEquals(listOf(a, b), filterLibraryItems(listOf(a, b), "  "))
+    }
+
+    @Test
+    fun libraryCategoryExtensions_coversAllCategoryKindsAndSkipsCode() {
+        val exts = FileTypes.libraryCategoryExtensions().toSet()
+        assertTrue(exts.containsAll(listOf("zip", "7z", "tar.gz", "apk", "jpg", "mp4", "mp3", "pdf")))
+        assertFalse(exts.contains("kt"))
+    }
+
+    @Test
+    fun shouldStartInitialLibraryScan_requiresAccessAndNotAlreadyScannedOrRunning() {
+        assertFalse(shouldStartInitialLibraryScan(hasAccess = false, scanned = false, scanning = false))
+        assertTrue(shouldStartInitialLibraryScan(hasAccess = true, scanned = false, scanning = false))
+        assertFalse(shouldStartInitialLibraryScan(hasAccess = true, scanned = false, scanning = true))
+        assertFalse(shouldStartInitialLibraryScan(hasAccess = true, scanned = true, scanning = false))
     }
 }

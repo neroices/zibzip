@@ -269,7 +269,10 @@ private fun LibraryHub(
     val shortcuts = remember(primary, settings.pinnedShortcuts) {
         buildQuickShortcuts(primaryRootPath = primary, pinnedPaths = settings.pinnedShortcuts)
     }
-    LaunchedEffect(Unit) { onRefreshStorage() }
+    LaunchedEffect(Unit) {
+        onRefreshStorage()
+        vm.scanIfNeeded()
+    }
 
     val hubRecents = remember(ui.recents) { ui.recents.take(HUB_RECENTS_LIMIT) }
     val totalCount = remember(ui.summaries) { ui.summaries.values.sumOf { it.count } }

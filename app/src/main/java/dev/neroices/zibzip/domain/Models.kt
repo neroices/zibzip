@@ -24,6 +24,7 @@ object FileTypes {
         "pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "odt", "ods", "odp",
         "txt", "md", "rtf", "epub", "csv", "log", "lrc",
     )
+    private val apk = setOf("apk", "xapk", "apks")
     private val code = setOf(
         "kt", "java", "py", "js", "ts", "json", "xml", "html", "css", "sh", "c", "cpp", "h",
         "rs", "go", "yml", "yaml", "toml", "gradle", "kts", "sql",
@@ -109,9 +110,17 @@ object FileTypes {
             in audio -> FileKind.Audio
             in document -> FileKind.Document
             in code -> FileKind.Code
-            "apk", "xapk", "apks" -> FileKind.Apk
+            in apk -> FileKind.Apk
             else -> FileKind.Other
         }
+    }
+
+    /** All extensions belonging to any user-facing [FileCategory]. */
+    fun libraryCategoryExtensions(): List<String> {
+        val archiveExts = ArchiveFormat.entries.flatMap { format ->
+            format.suffixes.map { it.removePrefix(".") }
+        }
+        return (image + video + audio + document + apk + archiveExts).toList()
     }
 
     fun categoryOf(item: FileItem): FileCategory? =
