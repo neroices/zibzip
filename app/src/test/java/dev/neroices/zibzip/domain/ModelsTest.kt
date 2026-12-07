@@ -89,15 +89,18 @@ class ModelsTest {
     fun appSettings_showParentFolderDefaultAndCopy() {
         val defaultSettings = dev.neroices.zibzip.data.AppSettings()
         org.junit.Assert.assertTrue(defaultSettings.showParentFolder)
+        org.junit.Assert.assertTrue(defaultSettings.blur)
         assertEquals(dev.neroices.zibzip.data.FolderLayout.List, defaultSettings.folderLayout)
         assertEquals(dev.neroices.zibzip.data.ItemSize.Medium, defaultSettings.itemSize)
 
         val customized = defaultSettings.copy(
             showParentFolder = false,
+            blur = false,
             folderLayout = dev.neroices.zibzip.data.FolderLayout.Grid,
             itemSize = dev.neroices.zibzip.data.ItemSize.Large,
         )
         org.junit.Assert.assertFalse(customized.showParentFolder)
+        org.junit.Assert.assertFalse(customized.blur)
         assertEquals(dev.neroices.zibzip.data.FolderLayout.Grid, customized.folderLayout)
         assertEquals(dev.neroices.zibzip.data.ItemSize.Large, customized.itemSize)
     }
