@@ -1,4 +1,51 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">ZibZip</string>
+    <string name="app_name" translatable="false">ZibZip</string>
+
+    <string name="op_cancelled">Cancelled</string>
+
+    <plurals name="item_count">
+        <item quantity="one">%d item</item>
+        <item quantity="other">%d items</item>
+    </plurals>
+
+    <!-- User-facing errors -->
+    <string name="error_permission_denied">Permission denied: %1$s</string>
+    <string name="error_permission_denied_generic">Permission denied</string>
+    <string name="error_shizuku_not_installed">Android restricts Android/data and Android/obb. Install and start Shizuku to view these folders.</string>
+    <string name="error_shizuku_not_running">Start the Shizuku service via Wireless Debugging or ADB to open Android/data and Android/obb.</string>
+    <string name="error_shizuku_permission_required">Grant ZibZip permission in Shizuku to view and manage Android/data and Android/obb.</string>
+    <string name="error_not_found">Not found: %1$s</string>
+    <string name="error_already_exists">\"%1$s\" already exists</string>
+    <string name="error_invalid_name">\"%1$s\" is not a valid name</string>
+    <string name="error_insufficient_space">Not enough free space</string>
+    <string name="error_insufficient_space_detailed">Not enough free space (need %1$s, %2$s available)</string>
+    <string name="error_corrupted_archive">\"%1$s\" is damaged or not a valid archive</string>
+    <string name="error_password_required">\"%1$s\" is password protected</string>
+    <string name="error_wrong_password">Wrong password for \"%1$s\"</string>
+    <string name="error_operation_failed">Operation failed</string>
+    <string name="error_unexpected">Unexpected error</string>
+    <string name="error_saving">Error saving: %1$s</string>
+
+    <!-- Library file categories -->
+    <string name="category_archives">Archives</string>
+    <string name="category_apps">Apps</string>
+    <string name="category_images">Images</string>
+    <string name="category_videos">Videos</string>
+    <string name="category_audio">Audio</string>
+    <string name="category_documents">Documents</string>
+
+    <string name="category_archives_empty_title">No archives found</string>
+    <string name="category_apps_empty_title">No apps found</string>
+    <string name="category_images_empty_title">No images found</string>
+    <string name="category_videos_empty_title">No videos found</string>
+    <string name="category_audio_empty_title">No audio found</string>
+    <string name="category_documents_empty_title">No documents found</string>
+
+    <string name="category_archives_empty_message">Archives across your storage will appear here</string>
+    <string name="category_apps_empty_message">Apps across your storage will appear here</string>
+    <string name="category_images_empty_message">Images across your storage will appear here</string>
+    <string name="category_videos_empty_message">Videos across your storage will appear here</string>
+    <string name="category_audio_empty_message">Audio across your storage will appear here</string>
+    <string name="category_documents_empty_message">PDFs, Office files, e-books, and text notes on storage appear here</string>
 </resources>
