@@ -7,13 +7,13 @@ import java.io.File
 enum class FileKind { Folder, Archive, Image, Video, Audio, Document, Code, Apk, Other }
 
 /** User-facing media and file buckets shown in the Categories tab. */
-enum class FileCategory(val title: String) {
-    Archives("Archives"),
-    Apps("Apps"),
-    Images("Images"),
-    Videos("Videos"),
-    Audio("Audio"),
-    Documents("Documents"),
+enum class FileCategory {
+    Archives,
+    Apps,
+    Images,
+    Videos,
+    Audio,
+    Documents,
 }
 
 object FileTypes {

@@ -19,6 +19,7 @@ import dev.neroices.zibzip.domain.SortOption
 import dev.neroices.zibzip.ui.files.FileDialog
 import dev.neroices.zibzip.ui.files.suggestedArchiveName
 import dev.neroices.zibzip.ui.itemsLabel
+import dev.neroices.zibzip.ui.label
 import dev.neroices.zibzip.ui.userMessage
 import java.io.File
 import kotlinx.coroutines.CancellationException
@@ -457,7 +458,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun suggestedArchiveName(items: List<FileItem>): String =
-        suggestedArchiveName(items, (_ui.value.subpage as? LibrarySubpage.Category)?.category?.title)
+        suggestedArchiveName(items, (_ui.value.subpage as? LibrarySubpage.Category)?.category?.label(app))
 
     private fun startOp(
         title: String,

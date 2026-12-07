@@ -61,6 +61,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -73,7 +74,6 @@ import dev.neroices.zibzip.domain.SortField
 import dev.neroices.zibzip.domain.SortOption
 import dev.neroices.zibzip.domain.StorageVolumeInfo
 import dev.neroices.zibzip.domain.formatSize
-import dev.neroices.zibzip.ui.itemsLabel
 import dev.neroices.zibzip.ui.components.EmptyState
 import dev.neroices.zibzip.ui.components.FilePreviewContent
 import dev.neroices.zibzip.ui.components.FileRow
@@ -83,6 +83,10 @@ import dev.neroices.zibzip.ui.components.SortMenuButton
 import dev.neroices.zibzip.ui.components.formatDate
 import dev.neroices.zibzip.ui.components.kindVisual
 import dev.neroices.zibzip.ui.components.rememberThumbnail
+import dev.neroices.zibzip.ui.emptyMessageRes
+import dev.neroices.zibzip.ui.emptyTitleRes
+import dev.neroices.zibzip.ui.itemsLabel
+import dev.neroices.zibzip.ui.label
 import dev.neroices.zibzip.ui.files.FileDialogsHost
 import dev.neroices.zibzip.ui.files.ItemsSelectionBar
 import dev.neroices.zibzip.ui.files.LocalFloatingBarClearance
@@ -180,15 +184,11 @@ fun LibraryScreen(
             val visibleItems = remember(rawItems, ui.query) { filterLibraryItems(rawItems, ui.query) }
             val totalBytes = remember(visibleItems) { visibleItems.sumOf { it.size } }
             val visual = kindVisual(category.fileKind())
-            val emptyTitle = "No ${category.title.lowercase()} found"
-            val emptyMessage = if (category == FileCategory.Documents) {
-                "PDFs, Office files, e-books, and text notes on storage appear here"
-            } else {
-                "${category.title} across your storage will appear here"
-            }
+            val emptyTitle = stringResource(category.emptyTitleRes)
+            val emptyMessage = stringResource(category.emptyMessageRes)
 
             LibraryFileListScreen(
-                title = category.title,
+                title = category.label(),
                 subtitle = when {
                     ui.scanning && rawItems.isEmpty() -> "Scanning..."
                     else -> "${itemsLabel(visibleItems.size)} · ${formatSize(totalBytes)}"
@@ -646,7 +646,7 @@ private fun CategoryTile(
             }
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = category.title,
+                    text = category.label(),
                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
                     color = cs.onSurface,
                     maxLines = 1,
