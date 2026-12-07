@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -24,27 +25,29 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SearchOff
 import androidx.compose.material.icons.rounded.SelectAll
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -243,6 +246,7 @@ fun LibrarySelectionBar(
     )
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun LibraryHub(
     ui: LibraryUiState,
@@ -301,35 +305,31 @@ private fun LibraryHub(
                     onSearch = {},
                     sortOption = null,
                     onSortChange = {},
-                    scanning = ui.scanning,
-                    onRefresh = {
-                        onRefreshStorage()
-                        vm.scan()
-                    },
                 )
             }
 
-            if (ui.scanning) {
-                LinearProgressIndicator(
-                    modifier = Modifier.fillMaxWidth(),
-                    color = cs.primary,
-                )
-            } else {
-                HorizontalDivider(color = cs.outlineVariant.copy(alpha = 0.25f))
-            }
+            HorizontalDivider(color = cs.outlineVariant.copy(alpha = 0.25f))
 
-            LazyVerticalGrid(
-                columns = GridCells.Adaptive(minSize = 156.dp),
+            PullToRefreshBox(
+                isRefreshing = ui.scanning,
+                onRefresh = {
+                    onRefreshStorage()
+                    vm.scan()
+                },
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(
-                    start = 16.dp,
-                    end = 16.dp,
-                    top = 12.dp,
-                    bottom = LocalFloatingBarClearance.current,
-                ),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
+                LazyVerticalGrid(
+                    columns = GridCells.Adaptive(minSize = 156.dp),
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(
+                        start = 16.dp,
+                        end = 16.dp,
+                        top = 12.dp,
+                        bottom = LocalFloatingBarClearance.current,
+                    ),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
                 item(span = { GridItemSpan(maxLineSpan) }, key = "section_recents") {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Row(
@@ -500,6 +500,7 @@ private fun LibraryHub(
                         }
                     }
                 }
+            }
             }
         }
 
@@ -697,6 +698,7 @@ private fun LibrarySelectionHeader(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun LibraryFileListScreen(
     title: String,
@@ -737,85 +739,93 @@ private fun LibraryFileListScreen(
                 vm = vm,
             )
 
-            if (ui.scanning && !allBucketEmpty) {
-                LinearProgressIndicator(
-                    modifier = Modifier.fillMaxWidth(),
-                    color = MaterialTheme.colorScheme.primary,
-                )
-            } else {
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f))
-            }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f))
 
-            when {
-                ui.scanning && !ui.scanned && items.isEmpty() -> LoadingState()
-                ui.error != null && items.isEmpty() -> {
-                    val denied = ui.error.contains("denied", ignoreCase = true) ||
-                        ui.error.contains("permission", ignoreCase = true)
-                    EmptyState(
-                        icon = emptyIcon,
-                        mascot = if (denied) MascotExpression.Locked else MascotExpression.Sad,
-                        title = "Couldn't load files",
-                        message = ui.error,
-                        actionLabel = "Try again",
-                        onAction = vm::scan,
-                    )
-                }
-
-                items.isEmpty() && ui.query.isNotBlank() -> EmptyState(
-                    icon = Icons.Rounded.SearchOff,
-                    title = "No matches",
-                    message = "No files match \"${ui.query}\"",
-                    actionLabel = "Clear search",
-                    onAction = vm::closeSearch,
-                )
-
-                items.isEmpty() -> EmptyState(
-                    icon = emptyIcon,
-                    title = emptyTitle,
-                    message = emptyMessage,
-                    actionLabel = "Refresh",
-                    onAction = vm::scan,
-                )
-
-                else -> LazyVerticalGrid(
-                    columns = GridCells.Adaptive(minSize = 340.dp),
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(top = 4.dp, bottom = LocalFloatingBarClearance.current),
-                ) {
-                    items(items, key = { it.path }) { item ->
-                        val parentName = File(item.path).parentFile?.name
-                        val rowSubtitle = if (parentName.isNullOrBlank()) {
-                            "${formatSize(item.size)} · ${formatDate(item.lastModified)}"
-                        } else {
-                            "${formatSize(item.size)} · ${formatDate(item.lastModified)} · $parentName"
+            PullToRefreshBox(
+                isRefreshing = ui.scanning && (ui.scanned || !allBucketEmpty),
+                onRefresh = vm::scan,
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                when {
+                    ui.scanning && !ui.scanned && items.isEmpty() -> LoadingState()
+                    ui.error != null && items.isEmpty() -> {
+                        val denied = ui.error.contains("denied", ignoreCase = true) ||
+                            ui.error.contains("permission", ignoreCase = true)
+                        ScrollableEmptyContainer { height ->
+                            EmptyState(
+                                icon = emptyIcon,
+                                mascot = if (denied) MascotExpression.Locked else MascotExpression.Sad,
+                                title = "Couldn't load files",
+                                message = ui.error,
+                                actionLabel = "Try again",
+                                onAction = vm::scan,
+                                modifier = Modifier.fillMaxWidth().height(height),
+                            )
                         }
-                        FileRow(
-                            title = item.name,
-                            subtitle = rowSubtitle,
-                            kind = item.kind,
-                            badge = item.typeLabel,
-                            selected = item.path in ui.selection,
-                            onClick = {
-                                if (ui.selection.isNotEmpty()) {
-                                    vm.toggleSelection(item.path)
-                                } else {
-                                    openFileItem(
-                                        context = context,
-                                        item = item,
-                                        items = items,
-                                        onOpenArchive = onOpenArchive,
-                                        onOpenImage = onOpenImage,
-                                        onOpenVideo = onOpenVideo,
-                                        onOpenText = onOpenText,
-                                        onOpenPdf = onOpenPdf,
-                                    )
-                                }
-                            },
-                            onLongClick = { vm.toggleSelection(item.path) },
-                            dimmed = item.isHidden,
-                            path = item.path,
-                            lastModified = item.lastModified,
+                    }
+
+                    items.isEmpty() && ui.query.isNotBlank() -> ScrollableEmptyContainer { height ->
+                        EmptyState(
+                            icon = Icons.Rounded.SearchOff,
+                            title = "No matches",
+                            message = "No files match \"${ui.query}\"",
+                            actionLabel = "Clear search",
+                            onAction = vm::closeSearch,
+                            modifier = Modifier.fillMaxWidth().height(height),
                         )
+                    }
+
+                    items.isEmpty() -> ScrollableEmptyContainer { height ->
+                        EmptyState(
+                            icon = emptyIcon,
+                            title = emptyTitle,
+                            message = emptyMessage,
+                            actionLabel = "Refresh",
+                            onAction = vm::scan,
+                            modifier = Modifier.fillMaxWidth().height(height),
+                        )
+                    }
+
+                    else -> LazyVerticalGrid(
+                        columns = GridCells.Adaptive(minSize = 340.dp),
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(top = 4.dp, bottom = LocalFloatingBarClearance.current),
+                    ) {
+                        items(items, key = { it.path }) { item ->
+                            val parentName = File(item.path).parentFile?.name
+                            val rowSubtitle = if (parentName.isNullOrBlank()) {
+                                "${formatSize(item.size)} · ${formatDate(item.lastModified)}"
+                            } else {
+                                "${formatSize(item.size)} · ${formatDate(item.lastModified)} · $parentName"
+                            }
+                            FileRow(
+                                title = item.name,
+                                subtitle = rowSubtitle,
+                                kind = item.kind,
+                                badge = item.typeLabel,
+                                selected = item.path in ui.selection,
+                                onClick = {
+                                    if (ui.selection.isNotEmpty()) {
+                                        vm.toggleSelection(item.path)
+                                    } else {
+                                        openFileItem(
+                                            context = context,
+                                            item = item,
+                                            items = items,
+                                            onOpenArchive = onOpenArchive,
+                                            onOpenImage = onOpenImage,
+                                            onOpenVideo = onOpenVideo,
+                                            onOpenText = onOpenText,
+                                            onOpenPdf = onOpenPdf,
+                                        )
+                                    }
+                                },
+                                onLongClick = { vm.toggleSelection(item.path) },
+                                dimmed = item.isHidden,
+                                path = item.path,
+                                lastModified = item.lastModified,
+                            )
+                        }
                     }
                 }
             }
@@ -926,9 +936,20 @@ private fun LibraryTopSection(
             onSearch = vm::openSearch,
             sortOption = sortOption,
             onSortChange = onSortChange,
-            scanning = ui.scanning,
-            onRefresh = vm::scan,
         )
+    }
+}
+
+@Composable
+private fun ScrollableEmptyContainer(
+    content: @Composable (androidx.compose.ui.unit.Dp) -> Unit,
+) {
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState()),
+    ) {
+        content(maxHeight)
     }
 }
 
@@ -942,8 +963,6 @@ private fun LibraryHeaderBar(
     onSearch: () -> Unit,
     sortOption: SortOption?,
     onSortChange: (SortOption) -> Unit,
-    scanning: Boolean,
-    onRefresh: () -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
     Row(
@@ -993,17 +1012,6 @@ private fun LibraryHeaderBar(
                     onSortChange(sortOption.copy(field = field, ascending = ascending))
                 },
             )
-        }
-        IconButton(onClick = onRefresh) {
-            if (scanning) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(20.dp),
-                    strokeWidth = 2.dp,
-                    color = cs.primary,
-                )
-            } else {
-                Icon(Icons.Rounded.Refresh, contentDescription = "Refresh", tint = cs.primary)
-            }
         }
     }
 }
