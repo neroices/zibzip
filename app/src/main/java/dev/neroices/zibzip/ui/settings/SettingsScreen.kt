@@ -366,23 +366,33 @@ fun SettingsScreen(
     onBack: () -> Unit = {},
 ) {
     var subpage by rememberSaveable { mutableStateOf(SettingsSubpage.Main) }
+    var updatesReturnPage by rememberSaveable { mutableStateOf(SettingsSubpage.Main) }
+    var isNavigatingForward by rememberSaveable { mutableStateOf(true) }
+
+    fun navigateTo(target: SettingsSubpage, forward: Boolean) {
+        isNavigatingForward = forward
+        subpage = target
+    }
 
     BackHandler(enabled = subpage != SettingsSubpage.Main) {
-        subpage = when (subpage) {
-            SettingsSubpage.Libraries -> SettingsSubpage.About
-            SettingsSubpage.License -> SettingsSubpage.About
-            SettingsSubpage.Diagnostics -> SettingsSubpage.About
-            SettingsSubpage.Files -> SettingsSubpage.Main
-            SettingsSubpage.Updates -> SettingsSubpage.Main
-            SettingsSubpage.About -> SettingsSubpage.Main
-            SettingsSubpage.Main -> SettingsSubpage.Main
+        val backTarget = when (subpage) {
+            SettingsSubpage.Libraries,
+            SettingsSubpage.License,
+            SettingsSubpage.Diagnostics,
+            -> SettingsSubpage.About
+            SettingsSubpage.Files,
+            SettingsSubpage.About,
+            SettingsSubpage.Main,
+            -> SettingsSubpage.Main
+            SettingsSubpage.Updates -> updatesReturnPage
         }
+        navigateTo(backTarget, forward = false)
     }
 
     AnimatedContent(
         targetState = subpage,
         transitionSpec = {
-            if (targetState.ordinal > initialState.ordinal) {
+            if (isNavigatingForward) {
                 (slideInHorizontally { width -> width / 4 } + fadeIn()).togetherWith(
                     slideOutHorizontally { width -> -width / 4 } + fadeOut(),
                 )
@@ -400,40 +410,47 @@ fun SettingsScreen(
                 settings = settings,
                 onUpdate = onUpdate,
                 onBack = onBack,
-                onNavigateToFiles = { subpage = SettingsSubpage.Files },
-                onNavigateToUpdates = { subpage = SettingsSubpage.Updates },
-                onNavigateToAbout = { subpage = SettingsSubpage.About },
+                onNavigateToFiles = { navigateTo(SettingsSubpage.Files, forward = true) },
+                onNavigateToUpdates = {
+                    updatesReturnPage = SettingsSubpage.Main
+                    navigateTo(SettingsSubpage.Updates, forward = true)
+                },
+                onNavigateToAbout = { navigateTo(SettingsSubpage.About, forward = true) },
             )
 
             SettingsSubpage.Files -> FilesSettingsPage(
                 settings = settings,
                 onUpdate = onUpdate,
-                onBack = { subpage = SettingsSubpage.Main },
+                onBack = { navigateTo(SettingsSubpage.Main, forward = false) },
             )
 
             SettingsSubpage.Updates -> UpdatesPage(
                 settings = settings,
                 onUpdate = onUpdate,
-                onBack = { subpage = SettingsSubpage.Main },
+                onBack = { navigateTo(updatesReturnPage, forward = false) },
             )
 
             SettingsSubpage.About -> AboutDeveloperPage(
-                onBack = { subpage = SettingsSubpage.Main },
-                onNavigateToLibraries = { subpage = SettingsSubpage.Libraries },
-                onNavigateToLicense = { subpage = SettingsSubpage.License },
-                onNavigateToDiagnostics = { subpage = SettingsSubpage.Diagnostics },
+                onBack = { navigateTo(SettingsSubpage.Main, forward = false) },
+                onNavigateToUpdates = {
+                    updatesReturnPage = SettingsSubpage.About
+                    navigateTo(SettingsSubpage.Updates, forward = true)
+                },
+                onNavigateToLibraries = { navigateTo(SettingsSubpage.Libraries, forward = true) },
+                onNavigateToLicense = { navigateTo(SettingsSubpage.License, forward = true) },
+                onNavigateToDiagnostics = { navigateTo(SettingsSubpage.Diagnostics, forward = true) },
             )
 
             SettingsSubpage.Libraries -> OpenSourceLibrariesPage(
-                onBack = { subpage = SettingsSubpage.About },
+                onBack = { navigateTo(SettingsSubpage.About, forward = false) },
             )
 
             SettingsSubpage.License -> LicensePage(
-                onBack = { subpage = SettingsSubpage.About },
+                onBack = { navigateTo(SettingsSubpage.About, forward = false) },
             )
 
             SettingsSubpage.Diagnostics -> DiagnosticsPage(
-                onBack = { subpage = SettingsSubpage.About },
+                onBack = { navigateTo(SettingsSubpage.About, forward = false) },
             )
         }
     }
@@ -888,6 +905,7 @@ private fun FilesSettingsPage(
 @Composable
 private fun AboutDeveloperPage(
     onBack: () -> Unit,
+    onNavigateToUpdates: () -> Unit,
     onNavigateToLibraries: () -> Unit,
     onNavigateToLicense: () -> Unit,
     onNavigateToDiagnostics: () -> Unit,
@@ -916,12 +934,20 @@ private fun AboutDeveloperPage(
                 color = cs.onSurface,
                 modifier = Modifier.padding(top = 12.dp),
             )
-            Text(
-                text = "Version ${BuildConfig.VERSION_NAME}",
-                style = MaterialTheme.typography.labelMedium,
-                color = cs.primary,
-                modifier = Modifier.padding(top = 4.dp),
-            )
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .defaultMinSize(minHeight = 48.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable(role = Role.Button, onClick = onNavigateToUpdates)
+                    .padding(horizontal = 12.dp),
+            ) {
+                Text(
+                    text = "Version ${BuildConfig.VERSION_NAME}",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = cs.primary,
+                )
+            }
             Text(
                 text = "An archive and file manager for Android, built with Jetpack Compose, Material 3, and a native Rust core",
                 style = MaterialTheme.typography.bodySmall,
@@ -929,7 +955,7 @@ private fun AboutDeveloperPage(
                 textAlign = TextAlign.Center,
                 modifier = Modifier
                     .fillMaxWidth(0.9f)
-                    .padding(top = 8.dp),
+                    .padding(top = 4.dp),
             )
             Box(
                 contentAlignment = Alignment.Center,
