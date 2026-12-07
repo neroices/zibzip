@@ -61,6 +61,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -69,6 +70,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.neroices.zibzip.R
 import dev.neroices.zibzip.domain.ProtectedStoragePaths
 import dev.neroices.zibzip.domain.StorageVolumeInfo
 import dev.neroices.zibzip.ui.userMessage
@@ -188,7 +190,7 @@ fun FolderPickerDialog(
                     Spacer(Modifier.width(14.dp))
                     Column(Modifier.weight(1f)) {
                         Text(
-                            text = "Select destination",
+                            text = stringResource(R.string.folder_picker_title),
                             style = MaterialTheme.typography.titleMedium.copy(
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 18.sp,
@@ -196,7 +198,7 @@ fun FolderPickerDialog(
                             color = cs.onSurface,
                         )
                         Text(
-                            text = "Choose folder to extract to",
+                            text = stringResource(R.string.folder_picker_subtitle),
                             style = MaterialTheme.typography.bodySmall,
                             color = cs.onSurfaceVariant,
                         )
@@ -207,7 +209,7 @@ fun FolderPickerDialog(
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.CreateNewFolder,
-                            contentDescription = "New folder",
+                            contentDescription = stringResource(R.string.action_new_folder),
                             tint = cs.primary,
                             modifier = Modifier.size(20.dp),
                         )
@@ -219,7 +221,7 @@ fun FolderPickerDialog(
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Close,
-                            contentDescription = "Close",
+                            contentDescription = stringResource(R.string.action_close),
                             tint = cs.onSurfaceVariant,
                             modifier = Modifier.size(20.dp),
                         )
@@ -283,7 +285,7 @@ fun FolderPickerDialog(
                         ) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                                contentDescription = "Up",
+                                contentDescription = stringResource(R.string.action_up),
                                 tint = if (canNavigateUp) cs.primary else cs.onSurfaceVariant.copy(alpha = 0.38f),
                                 modifier = Modifier.size(18.dp),
                             )
@@ -295,7 +297,7 @@ fun FolderPickerDialog(
                                 .horizontalScroll(rememberScrollState()),
                         ) {
                             Text(
-                                text = currentDir.name.ifBlank { "Root" },
+                                text = currentDir.name.ifBlank { stringResource(R.string.folder_picker_root) },
                                 style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
                                 color = cs.onSurface,
                                 maxLines = 1,
@@ -345,13 +347,13 @@ fun FolderPickerDialog(
                                 )
                                 Spacer(Modifier.height(10.dp))
                                 Text(
-                                    text = "No subfolders",
+                                    text = stringResource(R.string.folder_picker_no_subfolders),
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = cs.onSurfaceVariant,
                                 )
                                 Spacer(Modifier.height(4.dp))
                                 Text(
-                                    text = "Tap “Select this folder” below or create a new one.",
+                                    text = stringResource(R.string.folder_picker_empty_hint),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = cs.onSurfaceVariant.copy(alpha = 0.7f),
                                 )
@@ -396,7 +398,7 @@ fun FolderPickerDialog(
                                                         maxLines = 1,
                                                     )
                                                     Text(
-                                                        text = "Parent folder",
+                                                        text = stringResource(R.string.folder_picker_parent),
                                                         style = MaterialTheme.typography.labelSmall,
                                                         color = cs.onSurfaceVariant,
                                                         maxLines = 1,
@@ -415,7 +417,7 @@ fun FolderPickerDialog(
                                             contentAlignment = Alignment.Center,
                                         ) {
                                             Text(
-                                                text = "No subfolders",
+                                                text = stringResource(R.string.folder_picker_no_subfolders),
                                                 style = MaterialTheme.typography.bodySmall,
                                                 color = cs.onSurfaceVariant,
                                             )
@@ -498,7 +500,7 @@ fun FolderPickerDialog(
                                 )
                                 Spacer(Modifier.width(8.dp))
                                 Text(
-                                    text = "Select folder",
+                                    text = stringResource(R.string.folder_picker_select),
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 15.sp,
                                     textAlign = TextAlign.Center,
@@ -518,7 +520,7 @@ fun FolderPickerDialog(
                                 ),
                             ) {
                                 Text(
-                                    text = "Cancel",
+                                    text = stringResource(R.string.action_cancel),
                                     fontWeight = FontWeight.SemiBold,
                                     fontSize = 15.sp,
                                     textAlign = TextAlign.Center,
@@ -547,7 +549,7 @@ fun FolderPickerDialog(
                                 ),
                             ) {
                                 Text(
-                                    text = "Cancel",
+                                    text = stringResource(R.string.action_cancel),
                                     fontWeight = FontWeight.SemiBold,
                                     fontSize = 15.sp,
                                     maxLines = 1,
@@ -576,7 +578,7 @@ fun FolderPickerDialog(
                                 )
                                 Spacer(Modifier.width(6.dp))
                                 Text(
-                                    text = "Select folder",
+                                    text = stringResource(R.string.folder_picker_select),
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 15.sp,
                                     maxLines = 1,
@@ -615,10 +617,12 @@ private fun PickerNewFolderDialog(
     val resources = LocalResources.current
     val scope = rememberCoroutineScope()
     NameDialog(
-        title = "New folder",
+        title = stringResource(R.string.action_new_folder),
         initial = "",
-        confirmLabel = "Create",
+        confirmLabel = stringResource(R.string.action_create),
         onDismiss = onDismiss,
+        subtitle = stringResource(R.string.dialog_new_folder_hint),
+        icon = Icons.Rounded.CreateNewFolder,
         onConfirm = { name ->
             val clean = name.trim()
             if (clean.isNotEmpty()) {

@@ -15,10 +15,103 @@
         <item quantity="other">%d operations running</item>
     </plurals>
 
+    <plurals name="paste_move_items">
+        <item quantity="one">Move %d item</item>
+        <item quantity="other">Move %d items</item>
+    </plurals>
+
+    <plurals name="paste_copy_items">
+        <item quantity="one">Copy %d item</item>
+        <item quantity="other">Copy %d items</item>
+    </plurals>
+
+    <plurals name="active_tasks">
+        <item quantity="one">%d active task</item>
+        <item quantity="other">%d active tasks</item>
+    </plurals>
+
     <!-- Common actions & labels -->
     <string name="action_cancel">Cancel</string>
     <string name="action_cancel_all">Cancel all</string>
+    <string name="action_cancel_task">Cancel task</string>
     <string name="action_close">Close</string>
+    <string name="action_create">Create</string>
+    <string name="action_copy">Copy</string>
+    <string name="action_move">Move</string>
+    <string name="action_compress">Compress</string>
+    <string name="action_delete">Delete</string>
+    <string name="action_extract">Extract</string>
+    <string name="action_extract_selected">Extract selected</string>
+    <string name="action_clear_selection">Clear selection</string>
+    <string name="action_paste_here">Paste here</string>
+    <string name="action_open_location">Open location</string>
+    <string name="action_rename">Rename</string>
+    <string name="action_share">Share</string>
+    <string name="action_details">Details</string>
+    <string name="action_refresh">Refresh</string>
+    <string name="action_search">Search</string>
+    <string name="action_sort">Sort</string>
+    <string name="action_select_all">Select all</string>
+    <string name="action_pin_shortcut">Pin shortcut</string>
+    <string name="action_unpin_shortcut">Unpin shortcut</string>
+    <string name="action_more">More</string>
+    <string name="action_up">Up</string>
+    <string name="action_retry">Retry</string>
+    <string name="action_dismiss">Dismiss</string>
+    <string name="action_later">Later</string>
+    <string name="action_hide">Hide</string>
+    <string name="action_download">Download</string>
+    <string name="action_new_folder">New folder</string>
+    <string name="action_new_file">New file</string>
+    <string name="action_new_archive">New archive</string>
+    <string name="sort_ascending">Ascending</string>
+    <string name="sort_descending">Descending</string>
+    <string name="sort_field_name">Name</string>
+    <string name="sort_field_size">Size</string>
+    <string name="sort_field_date">Date</string>
+    <string name="sort_field_type">Type</string>
+
+    <!-- Dialogs, updater, and audio player -->
+    <string name="dialog_rename_hint">Enter a new name for this item</string>
+    <string name="dialog_new_folder_hint">Enter a name for the new folder</string>
+    <string name="dialog_new_file_hint">Enter a name for the new file</string>
+    <string name="dialog_includes">Includes</string>
+    <string name="dialog_more_items">+%1$s more</string>
+    <string name="dialog_restore_title">Restore</string>
+    <string name="dialog_restore_message">You can restore them from Trash.</string>
+    <string name="dialog_warning_title">Warning</string>
+    <string name="dialog_password_required">Password required</string>
+    <string name="dialog_unlock">Unlock</string>
+    <string name="dialog_password_label">Password</string>
+    <string name="dialog_wrong_password">Wrong password</string>
+    <string name="crash_dialog_title">Crash Detected</string>
+    <string name="crash_dialog_subtitle">ZibZip crashed in the previous session</string>
+    <string name="crash_dialog_copy">Copy Report</string>
+    <string name="crash_dialog_body">An unexpected error occurred during your last session. You can copy or export this report to help fix it on GitHub.</string>
+    <string name="crash_dialog_save_to_file">Save to File</string>
+    <string name="crash_dialog_report_github">Report on GitHub</string>
+    <string name="folder_picker_title">Select destination</string>
+    <string name="folder_picker_subtitle">Choose folder to extract to</string>
+    <string name="folder_picker_root">Root</string>
+    <string name="folder_picker_no_subfolders">No subfolders</string>
+    <string name="folder_picker_empty_hint">Tap \u201CSelect this folder\u201D below or create a new one.</string>
+    <string name="folder_picker_parent">Parent folder</string>
+    <string name="folder_picker_select">Select folder</string>
+    <string name="update_downloading_title">Downloading update</string>
+    <string name="update_ready_title">Ready to install</string>
+    <string name="update_available_title">Update available</string>
+    <string name="update_pre_release">Pre-release</string>
+    <string name="update_view_github">View release on GitHub</string>
+    <string name="update_whats_new">What\u2019s new</string>
+    <string name="update_no_release_notes">No release notes</string>
+    <string name="update_downloading_label">Downloading</string>
+    <string name="update_install">Install update</string>
+    <string name="intent_no_app_open_link">No app found to open link</string>
+    <string name="audio_album_art">Album art</string>
+    <string name="audio_paused">Paused</string>
+    <string name="audio_unknown_artist">Unknown artist</string>
+    <string name="audio_previous_track">Previous track</string>
+    <string name="audio_next_track">Next track</string>
 
     <!-- Storage volumes -->
     <string name="storage_internal">Internal storage</string>

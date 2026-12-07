@@ -64,6 +64,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -76,7 +77,7 @@ import androidx.compose.ui.window.DialogProperties
 import dev.neroices.zibzip.R
 import dev.neroices.zibzip.data.FolderStats
 import dev.neroices.zibzip.domain.FileItem
-import java.util.Locale
+import java.text.NumberFormat
 
 @Composable
 fun PopupDialogContainer(
@@ -87,13 +88,14 @@ fun PopupDialogContainer(
     title: String,
     subtitle: String? = null,
     confirmLabel: String,
-    cancelLabel: String = "Cancel",
+    cancelLabel: String? = null,
     confirmEnabled: Boolean = true,
     destructive: Boolean = false,
     onConfirm: () -> Unit,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
+    val cancelText = cancelLabel ?: stringResource(R.string.action_cancel)
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false),
@@ -175,7 +177,7 @@ fun PopupDialogContainer(
                             .padding(top = 16.dp),
                     ) {
                         val fontScale = LocalDensity.current.fontScale
-                        val longestLabel = maxOf(confirmLabel.length, cancelLabel.length)
+                        val longestLabel = maxOf(confirmLabel.length, cancelText.length)
                         val shouldStack = maxWidth < 250.dp ||
                             (longestLabel > 10 && (maxWidth < 300.dp || fontScale > 1.05f)) ||
                             fontScale > 1.25f
@@ -211,7 +213,7 @@ fun PopupDialogContainer(
                                     shape = RoundedCornerShape(12.dp),
                                 ) {
                                     Text(
-                                        text = cancelLabel,
+                                        text = cancelText,
                                         style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
                                     )
                                 }
@@ -228,7 +230,7 @@ fun PopupDialogContainer(
                                     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
                                 ) {
                                     Text(
-                                        text = cancelLabel,
+                                        text = cancelText,
                                         style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
                                         maxLines = 1,
                                     )
@@ -264,6 +266,8 @@ fun NameDialog(
     onDismiss: () -> Unit,
     onConfirm: (String) -> Unit,
     selectStem: Boolean = false,
+    subtitle: String? = null,
+    icon: ImageVector? = null,
 ) {
     val cs = MaterialTheme.colorScheme
     var value by remember {
@@ -273,25 +277,18 @@ fun NameDialog(
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
 
-    val icon = when {
-        title.contains("folder", ignoreCase = true) -> Icons.Rounded.CreateNewFolder
-        title.contains("rename", ignoreCase = true) -> Icons.Rounded.DriveFileRenameOutline
-        else -> Icons.AutoMirrored.Rounded.NoteAdd
-    }
-
-    val subtitle = when {
-        title.contains("rename", ignoreCase = true) -> "Enter a new name for this item"
-        title.contains("folder", ignoreCase = true) -> "Enter a name for the new folder"
-        else -> "Enter a name for the new file"
-    }
+    val resolvedIcon = icon ?: if (selectStem) Icons.Rounded.DriveFileRenameOutline else Icons.AutoMirrored.Rounded.NoteAdd
+    val resolvedSubtitle = subtitle ?: stringResource(
+        if (selectStem) R.string.dialog_rename_hint else R.string.dialog_new_file_hint,
+    )
 
     PopupDialogContainer(
         onDismiss = onDismiss,
-        icon = icon,
+        icon = resolvedIcon,
         iconContainerColor = cs.primaryContainer,
         iconContentColor = cs.primary,
         title = title,
-        subtitle = subtitle,
+        subtitle = resolvedSubtitle,
         confirmLabel = confirmLabel,
         confirmEnabled = value.text.isNotBlank(),
         onConfirm = { onConfirm(value.text) },
@@ -323,7 +320,7 @@ fun ConfirmDialog(
     val cs = MaterialTheme.colorScheme
     val icon = when {
         isTrash -> Icons.Rounded.Delete
-        title.contains("delete", ignoreCase = true) || title.contains("remove", ignoreCase = true) || destructive -> Icons.Rounded.DeleteForever
+        destructive -> Icons.Rounded.DeleteForever
         else -> Icons.Rounded.Info
     }
     val iconContainerColor = cs.primaryContainer
@@ -363,7 +360,7 @@ fun ConfirmDialog(
                     Spacer(Modifier.width(14.dp))
                     Column(Modifier.weight(1f)) {
                         Text(
-                            text = "Includes",
+                            text = stringResource(R.string.dialog_includes),
                             style = MaterialTheme.typography.labelMedium,
                             color = cs.onSurfaceVariant,
                         )
@@ -380,8 +377,9 @@ fun ConfirmDialog(
                         }
                         if (items.size > 3) {
                             val moreCount = items.size - displayed.size
+                            val formattedMore = NumberFormat.getIntegerInstance().format(moreCount)
                             Text(
-                                text = "+${String.format(Locale.US, "%,d", moreCount)} more",
+                                text = stringResource(R.string.dialog_more_items, formattedMore),
                                 style = MaterialTheme.typography.bodyMedium.copy(
                                     fontWeight = FontWeight.SemiBold,
                                     fontSize = 14.sp,
@@ -409,13 +407,13 @@ fun ConfirmDialog(
                     Spacer(Modifier.width(14.dp))
                     Column(Modifier.weight(1f)) {
                         Text(
-                            text = if (isTrash) "Restore" else "Warning",
+                            text = stringResource(if (isTrash) R.string.dialog_restore_title else R.string.dialog_warning_title),
                             style = MaterialTheme.typography.labelMedium,
                             color = cs.onSurfaceVariant,
                         )
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            text = if (isTrash) "You can restore them from Trash." else message,
+                            text = if (isTrash) stringResource(R.string.dialog_restore_message) else message,
                             style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
                             color = cs.onSurface,
                         )
@@ -453,18 +451,18 @@ fun PasswordDialog(
         icon = Icons.Rounded.Lock,
         iconContainerColor = cs.primaryContainer,
         iconContentColor = cs.primary,
-        title = "Password required",
+        title = stringResource(R.string.dialog_password_required),
         subtitle = archiveName,
-        confirmLabel = "Unlock",
+        confirmLabel = stringResource(R.string.dialog_unlock),
         confirmEnabled = passwordState.text.isNotEmpty(),
         onConfirm = { onConfirm(passwordState.text.toString()) },
     ) {
         OutlinedSecureTextField(
             state = passwordState,
-            label = { Text("Password") },
+            label = { Text(stringResource(R.string.dialog_password_label)) },
             shape = RoundedCornerShape(16.dp),
             isError = wrong,
-            supportingText = if (wrong) ({ Text("Wrong password") }) else null,
+            supportingText = if (wrong) ({ Text(stringResource(R.string.dialog_wrong_password)) }) else null,
             modifier = Modifier.fillMaxWidth(),
         )
     }
@@ -544,10 +542,10 @@ fun CrashReportDialog(
         icon = Icons.Rounded.BugReport,
         iconContainerColor = cs.errorContainer,
         iconContentColor = cs.error,
-        title = "Crash Detected",
-        subtitle = "ZibZip crashed in the previous session",
-        confirmLabel = "Copy Report",
-        cancelLabel = "Dismiss",
+        title = stringResource(R.string.crash_dialog_title),
+        subtitle = stringResource(R.string.crash_dialog_subtitle),
+        confirmLabel = stringResource(R.string.crash_dialog_copy),
+        cancelLabel = stringResource(R.string.action_dismiss),
         onConfirm = onCopy,
     ) {
         Column(
@@ -555,7 +553,7 @@ fun CrashReportDialog(
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Text(
-                text = "An unexpected error occurred during your last session. You can copy or export this report to help fix it on GitHub.",
+                text = stringResource(R.string.crash_dialog_body),
                 style = MaterialTheme.typography.bodySmall,
                 color = cs.onSurfaceVariant,
             )
@@ -607,7 +605,7 @@ fun CrashReportDialog(
                             modifier = Modifier.size(18.dp),
                         )
                         Text(
-                            text = "Save to File",
+                            text = stringResource(R.string.crash_dialog_save_to_file),
                             style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
                             color = cs.onSurface,
                         )
@@ -636,7 +634,7 @@ fun CrashReportDialog(
                             modifier = Modifier.size(18.dp),
                         )
                         Text(
-                            text = "Share",
+                            text = stringResource(R.string.action_share),
                             style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
                             color = cs.onSurface,
                         )
@@ -670,7 +668,7 @@ fun CrashReportDialog(
                             modifier = Modifier.size(20.dp),
                         )
                         Text(
-                            text = "Report on GitHub",
+                            text = stringResource(R.string.crash_dialog_report_github),
                             style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
                             color = cs.onSurface,
                         )

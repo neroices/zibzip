@@ -1,5 +1,7 @@
 package dev.neroices.zibzip.ui.components
 
+import dev.neroices.zibzip.R
+import dev.neroices.zibzip.ui.UiText
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -92,15 +94,27 @@ class FloatingChromeTest {
     @Test
     fun `selectionMenuEntries orders actions consistently for archive, single file, and multi-select`() {
         assertEquals(
-            listOf("Extract", "Rename", "Share", "Details"),
+            listOf(
+                UiText.res(R.string.action_extract),
+                UiText.res(R.string.action_rename),
+                UiText.res(R.string.action_share),
+                UiText.res(R.string.action_details),
+            ),
             selectionMenuEntries(single = true, singleIsArchive = true).map { it.label },
         )
         assertEquals(
-            listOf("Rename", "Share", "Details"),
+            listOf(
+                UiText.res(R.string.action_rename),
+                UiText.res(R.string.action_share),
+                UiText.res(R.string.action_details),
+            ),
             selectionMenuEntries(single = true, singleIsArchive = false).map { it.label },
         )
         assertEquals(
-            listOf("Share", "Details"),
+            listOf(
+                UiText.res(R.string.action_share),
+                UiText.res(R.string.action_details),
+            ),
             selectionMenuEntries(single = false, singleIsArchive = false).map { it.label },
         )
     }
@@ -108,7 +122,12 @@ class FloatingChromeTest {
     @Test
     fun `selectionMenuEntries includes pin and unpin actions only for single directories`() {
         assertEquals(
-            listOf("Rename", "Pin shortcut", "Share", "Details"),
+            listOf(
+                UiText.res(R.string.action_rename),
+                UiText.res(R.string.action_pin_shortcut),
+                UiText.res(R.string.action_share),
+                UiText.res(R.string.action_details),
+            ),
             selectionMenuEntries(
                 single = true,
                 singleIsArchive = false,
@@ -118,7 +137,12 @@ class FloatingChromeTest {
             ).map { it.label },
         )
         assertEquals(
-            listOf("Rename", "Unpin shortcut", "Share", "Details"),
+            listOf(
+                UiText.res(R.string.action_rename),
+                UiText.res(R.string.action_unpin_shortcut),
+                UiText.res(R.string.action_share),
+                UiText.res(R.string.action_details),
+            ),
             selectionMenuEntries(
                 single = true,
                 singleIsArchive = false,
@@ -132,7 +156,12 @@ class FloatingChromeTest {
     @Test
     fun `selectionMenuEntries includes Open location only for single item when provided`() {
         assertEquals(
-            listOf("Open location", "Rename", "Share", "Details"),
+            listOf(
+                UiText.res(R.string.action_open_location),
+                UiText.res(R.string.action_rename),
+                UiText.res(R.string.action_share),
+                UiText.res(R.string.action_details),
+            ),
             selectionMenuEntries(
                 single = true,
                 singleIsArchive = false,
@@ -140,7 +169,13 @@ class FloatingChromeTest {
             ).map { it.label },
         )
         assertEquals(
-            listOf("Extract", "Open location", "Rename", "Share", "Details"),
+            listOf(
+                UiText.res(R.string.action_extract),
+                UiText.res(R.string.action_open_location),
+                UiText.res(R.string.action_rename),
+                UiText.res(R.string.action_share),
+                UiText.res(R.string.action_details),
+            ),
             selectionMenuEntries(
                 single = true,
                 singleIsArchive = true,
@@ -148,7 +183,10 @@ class FloatingChromeTest {
             ).map { it.label },
         )
         assertEquals(
-            listOf("Share", "Details"),
+            listOf(
+                UiText.res(R.string.action_share),
+                UiText.res(R.string.action_details),
+            ),
             selectionMenuEntries(
                 single = false,
                 singleIsArchive = false,
@@ -160,7 +198,12 @@ class FloatingChromeTest {
     @Test
     fun `folderActionMenuEntries tracks pinned label and optional actions`() {
         assertEquals(
-            listOf("Select all", "Pin shortcut", "Refresh", "Details"),
+            listOf(
+                UiText.res(R.string.action_select_all),
+                UiText.res(R.string.action_pin_shortcut),
+                UiText.res(R.string.action_refresh),
+                UiText.res(R.string.action_details),
+            ),
             folderActionMenuEntries(
                 pinned = false,
                 onSelectAll = {},
@@ -170,7 +213,11 @@ class FloatingChromeTest {
             ).map { it.label },
         )
         assertEquals(
-            listOf("Select all", "Unpin shortcut", "Details"),
+            listOf(
+                UiText.res(R.string.action_select_all),
+                UiText.res(R.string.action_unpin_shortcut),
+                UiText.res(R.string.action_details),
+            ),
             folderActionMenuEntries(
                 pinned = true,
                 onSelectAll = {},

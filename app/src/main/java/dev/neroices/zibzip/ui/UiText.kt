@@ -12,6 +12,7 @@ import androidx.compose.ui.res.stringResource
 import dev.neroices.zibzip.R
 import dev.neroices.zibzip.domain.FileCategory
 import dev.neroices.zibzip.domain.ShizukuAccessReason
+import dev.neroices.zibzip.domain.SortField
 import dev.neroices.zibzip.domain.ZibZipException
 import dev.neroices.zibzip.domain.formatSize
 
@@ -133,6 +134,15 @@ fun FileCategory.label(context: Context): String = context.getString(titleRes)
 @Composable
 @ReadOnlyComposable
 fun FileCategory.label(): String = stringResource(titleRes)
+
+@get:StringRes
+val SortField.labelRes: Int
+    get() = when (this) {
+        SortField.Name -> R.string.sort_field_name
+        SortField.Size -> R.string.sort_field_size
+        SortField.Date -> R.string.sort_field_date
+        SortField.Type -> R.string.sort_field_type
+    }
 
 private fun UiText.resolveWith(resources: Resources): String = when (this) {
     is UiText.Dynamic -> value

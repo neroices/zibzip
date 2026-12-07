@@ -39,11 +39,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.neroices.zibzip.BuildConfig
+import dev.neroices.zibzip.R
 import dev.neroices.zibzip.data.UpdateRelease
 import dev.neroices.zibzip.data.UpdateState
 import dev.neroices.zibzip.domain.formatSize
@@ -59,9 +62,10 @@ internal fun formatVersionLabel(version: String): String {
 internal fun formatReleaseMeta(
     currentVersion: String,
     release: UpdateRelease,
+    preReleaseLabel: String = "Pre-release",
 ): String = buildList {
     add("${formatVersionLabel(currentVersion)} → ${formatVersionLabel(release.versionName)}")
-    if (release.preRelease) add("Pre-release")
+    if (release.preRelease) add(preReleaseLabel)
     if (release.sizeBytes > 0L) add(formatSize(release.sizeBytes))
 }.joinToString(" · ")
 
@@ -118,6 +122,7 @@ fun UpdateBottomSheet(
 ) {
     val cs = MaterialTheme.colorScheme
     val context = LocalContext.current
+    val resources = LocalResources.current
     val uriHandler = LocalUriHandler.current
     val sheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden)
     val isDark = cs.background.luminance() < 0.5f || isSystemInDarkTheme()
@@ -127,11 +132,13 @@ fun UpdateBottomSheet(
     val matchingReady = (state as? UpdateState.ReadyToInstall)?.takeIf { it.release.tagName == release.tagName }
     val matchingError = state as? UpdateState.Error
 
-    val headerTitle = when {
-        matchingDownload != null -> "Downloading update"
-        matchingReady != null -> "Ready to install"
-        else -> "Update available"
-    }
+    val headerTitle = stringResource(
+        when {
+            matchingDownload != null -> R.string.update_downloading_title
+            matchingReady != null -> R.string.update_ready_title
+            else -> R.string.update_available_title
+        },
+    )
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -171,7 +178,11 @@ fun UpdateBottomSheet(
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
-                        text = formatReleaseMeta(BuildConfig.VERSION_NAME, release),
+                        text = formatReleaseMeta(
+                            currentVersion = BuildConfig.VERSION_NAME,
+                            release = release,
+                            preReleaseLabel = stringResource(R.string.update_pre_release),
+                        ),
                         style = MaterialTheme.typography.bodySmall,
                         color = cs.onSurfaceVariant,
                         maxLines = 2,
@@ -184,13 +195,13 @@ fun UpdateBottomSheet(
                             try {
                                 uriHandler.openUri(release.releaseUrl)
                             } catch (_: Exception) {
-                                context.zibZipApp.toast("No app found to open link")
+                                context.zibZipApp.toast(resources.getString(R.string.intent_no_app_open_link))
                             }
                         },
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Outlined.OpenInNew,
-                            contentDescription = "View release on GitHub",
+                            contentDescription = stringResource(R.string.update_view_github),
                             tint = cs.onSurfaceVariant,
                         )
                     }
@@ -199,7 +210,7 @@ fun UpdateBottomSheet(
 
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    text = "What's new",
+                    text = stringResource(R.string.update_whats_new),
                     style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
                     color = cs.primary,
                 )
@@ -212,7 +223,7 @@ fun UpdateBottomSheet(
                 ) {
                     if (release.notes.isBlank()) {
                         Text(
-                            text = "No release notes",
+                            text = stringResource(R.string.update_no_release_notes),
                             style = MaterialTheme.typography.bodySmall,
                             color = cs.onSurfaceVariant,
                             modifier = Modifier.padding(16.dp),
@@ -240,7 +251,7 @@ fun UpdateBottomSheet(
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Text(
-                                    text = "Downloading",
+                                    text = stringResource(R.string.update_downloading_label),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = cs.onSurfaceVariant,
                                 )
@@ -267,14 +278,14 @@ fun UpdateBottomSheet(
                                 shape = RoundedCornerShape(8.dp),
                                 modifier = Modifier.weight(1f),
                             ) {
-                                Text("Cancel")
+                                Text(stringResource(R.string.action_cancel))
                             }
                             FilledTonalButton(
                                 onClick = onDismiss,
                                 shape = RoundedCornerShape(8.dp),
                                 modifier = Modifier.weight(1f),
                             ) {
-                                Text("Hide")
+                                Text(stringResource(R.string.action_hide))
                             }
                         }
                     }
@@ -290,14 +301,14 @@ fun UpdateBottomSheet(
                             shape = RoundedCornerShape(8.dp),
                             modifier = Modifier.weight(1f),
                         ) {
-                            Text("Later")
+                            Text(stringResource(R.string.action_later))
                         }
                         Button(
                             onClick = { onInstall(matchingReady.apkPath) },
                             shape = RoundedCornerShape(8.dp),
                             modifier = Modifier.weight(1f),
                         ) {
-                            Text("Install update")
+                            Text(stringResource(R.string.update_install))
                         }
                     }
                 }
@@ -320,14 +331,14 @@ fun UpdateBottomSheet(
                                 shape = RoundedCornerShape(8.dp),
                                 modifier = Modifier.weight(1f),
                             ) {
-                                Text("Later")
+                                Text(stringResource(R.string.action_later))
                             }
                             Button(
                                 onClick = { onDownload(release) },
                                 shape = RoundedCornerShape(8.dp),
                                 modifier = Modifier.weight(1f),
                             ) {
-                                Text(if (matchingError != null) "Retry" else "Download")
+                                Text(stringResource(if (matchingError != null) R.string.action_retry else R.string.action_download))
                             }
                         }
                     }

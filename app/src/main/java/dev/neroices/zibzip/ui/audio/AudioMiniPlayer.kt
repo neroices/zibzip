@@ -101,6 +101,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.ui.res.stringResource
+import dev.neroices.zibzip.R
 import dev.neroices.zibzip.audio.AudioPlaybackState
 import dev.neroices.zibzip.audio.AudioPlayerController
 import dev.neroices.zibzip.ui.components.FloatingBlurSurface
@@ -605,7 +607,7 @@ private fun PersistentArtworkTile(
         if (state.track.albumArt != null) {
             Image(
                 bitmap = state.track.albumArt.asImageBitmap(),
-                contentDescription = "Album art",
+                contentDescription = stringResource(R.string.audio_album_art),
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
             )
@@ -628,7 +630,7 @@ private fun PersistentArtworkTile(
             ) {
                 Icon(
                     imageVector = Icons.Rounded.PlayArrow,
-                    contentDescription = "Paused",
+                    contentDescription = stringResource(R.string.audio_paused),
                     tint = Color.White,
                     modifier = Modifier.size(18.dp),
                 )
@@ -725,7 +727,8 @@ private fun ExpandedControlsPanel(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    val displaySubtitle = state.track.artist?.takeIf { it.isNotBlank() } ?: "Unknown artist"
+                    val displaySubtitle = state.track.artist?.takeIf { it.isNotBlank() }
+                        ?: stringResource(R.string.audio_unknown_artist)
                     Text(
                         text = displaySubtitle,
                         style = MaterialTheme.typography.bodySmall,
@@ -774,7 +777,7 @@ private fun ExpandedControlsPanel(
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.SkipPrevious,
-                        contentDescription = "Previous track",
+                        contentDescription = stringResource(R.string.audio_previous_track),
                         tint = if (state.hasPrevious) colorScheme.onSurface else colorScheme.onSurface.copy(alpha = 0.38f),
                         modifier = Modifier.size(24.dp),
                     )
@@ -790,7 +793,7 @@ private fun ExpandedControlsPanel(
                 ) {
                     Icon(
                         imageVector = if (state.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                        contentDescription = if (state.isPlaying) "Pause" else "Play",
+                        contentDescription = stringResource(if (state.isPlaying) R.string.audio_pause else R.string.audio_play),
                         tint = colorScheme.onSurface,
                         modifier = Modifier.size(24.dp),
                     )
@@ -803,7 +806,7 @@ private fun ExpandedControlsPanel(
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.SkipNext,
-                        contentDescription = "Next track",
+                        contentDescription = stringResource(R.string.audio_next_track),
                         tint = if (state.hasNext) colorScheme.onSurface else colorScheme.onSurface.copy(alpha = 0.38f),
                         modifier = Modifier.size(24.dp),
                     )

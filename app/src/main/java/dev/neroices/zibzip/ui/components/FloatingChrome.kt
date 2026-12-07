@@ -97,10 +97,16 @@ import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.blur.HazeBlurStyle
 import dev.chrisbanes.haze.blur.HazeColorEffect
 import dev.chrisbanes.haze.blur.hazeBlur
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import dev.neroices.zibzip.R
 import dev.neroices.zibzip.domain.OpState
 import dev.neroices.zibzip.domain.SortField
 import dev.neroices.zibzip.domain.SortOption
 import dev.neroices.zibzip.domain.formatSize
+import dev.neroices.zibzip.ui.UiText
+import dev.neroices.zibzip.ui.asString
+import dev.neroices.zibzip.ui.labelRes
 
 enum class AppScreen {
     Files,
@@ -304,16 +310,16 @@ fun FilesActionBar(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                BarAction(Icons.Rounded.CreateNewFolder, "New folder", tint = cs.primary, onClick = onNewFolder)
+                BarAction(Icons.Rounded.CreateNewFolder, stringResource(R.string.action_new_folder), tint = cs.primary, onClick = onNewFolder)
             }
             Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                BarAction(Icons.AutoMirrored.Rounded.NoteAdd, "New file", tint = cs.primary, onClick = onNewFile)
+                BarAction(Icons.AutoMirrored.Rounded.NoteAdd, stringResource(R.string.action_new_file), tint = cs.primary, onClick = onNewFile)
             }
             Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                BarAction(Icons.Rounded.Archive, "New archive", tint = cs.primary, onClick = onNewArchive)
+                BarAction(Icons.Rounded.Archive, stringResource(R.string.action_new_archive), tint = cs.primary, onClick = onNewArchive)
             }
             Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                BarAction(Icons.Rounded.Search, "Search", tint = cs.primary, onClick = onSearch)
+                BarAction(Icons.Rounded.Search, stringResource(R.string.action_search), tint = cs.primary, onClick = onSearch)
             }
             if (menuEntries.isNotEmpty()) {
                 Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
@@ -490,7 +496,7 @@ fun SortMenuButton(
     sort: SortOption,
     onSelectField: (SortField) -> Unit,
     modifier: Modifier = Modifier,
-    contentDescription: String = "Sort",
+    contentDescription: String? = null,
     dismissOnFieldClick: Boolean = false,
     extraItems: (@Composable ColumnScope.(dismiss: () -> Unit) -> Unit)? = null,
 ) {
@@ -500,7 +506,7 @@ fun SortMenuButton(
     Box(modifier = modifier) {
         ToolbarIconButton(
             icon = Icons.AutoMirrored.Rounded.Sort,
-            description = contentDescription,
+            description = contentDescription ?: stringResource(R.string.action_sort),
             active = open,
             tint = cs.primary,
             onClick = { open = true },
@@ -514,7 +520,7 @@ fun SortMenuButton(
                 DropdownMenuItem(
                     text = {
                         Text(
-                            text = field.name,
+                            text = stringResource(field.labelRes),
                             style = MaterialTheme.typography.bodyMedium.copy(
                                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                             ),
@@ -525,7 +531,9 @@ fun SortMenuButton(
                         {
                             Icon(
                                 imageVector = if (sort.ascending) Icons.Rounded.ArrowUpward else Icons.Rounded.ArrowDownward,
-                                contentDescription = if (sort.ascending) "Ascending" else "Descending",
+                                contentDescription = stringResource(
+                                    if (sort.ascending) R.string.sort_ascending else R.string.sort_descending,
+                                ),
                                 tint = cs.primary,
                                 modifier = Modifier.size(18.dp),
                             )
@@ -603,7 +611,7 @@ private fun BarAction(
 }
 
 internal data class SelectionMenuEntry(
-    val label: String,
+    val label: UiText,
     val icon: ImageVector,
     val onClick: () -> Unit,
 )
@@ -615,18 +623,18 @@ internal fun folderActionMenuEntries(
     onRefresh: (() -> Unit)? = null,
     onDetails: (() -> Unit)? = null,
 ): List<SelectionMenuEntry> = buildList {
-    if (onSelectAll != null) add(SelectionMenuEntry("Select all", Icons.Rounded.SelectAll, onSelectAll))
+    if (onSelectAll != null) add(SelectionMenuEntry(UiText.res(R.string.action_select_all), Icons.Rounded.SelectAll, onSelectAll))
     if (onTogglePin != null) {
         add(
             SelectionMenuEntry(
-                label = if (pinned) "Unpin shortcut" else "Pin shortcut",
+                label = UiText.res(if (pinned) R.string.action_unpin_shortcut else R.string.action_pin_shortcut),
                 icon = if (pinned) Icons.Rounded.PushPin else Icons.Outlined.PushPin,
                 onClick = onTogglePin,
             ),
         )
     }
-    if (onRefresh != null) add(SelectionMenuEntry("Refresh", Icons.Rounded.Refresh, onRefresh))
-    if (onDetails != null) add(SelectionMenuEntry("Details", Icons.Rounded.Info, onDetails))
+    if (onRefresh != null) add(SelectionMenuEntry(UiText.res(R.string.action_refresh), Icons.Rounded.Refresh, onRefresh))
+    if (onDetails != null) add(SelectionMenuEntry(UiText.res(R.string.action_details), Icons.Rounded.Info, onDetails))
 }
 
 internal fun selectionMenuEntries(
@@ -641,22 +649,22 @@ internal fun selectionMenuEntries(
     onShare: () -> Unit = {},
     onDetails: () -> Unit = {},
 ): List<SelectionMenuEntry> = buildList {
-    if (singleIsArchive) add(SelectionMenuEntry("Extract", Icons.Rounded.Unarchive, onExtract))
+    if (singleIsArchive) add(SelectionMenuEntry(UiText.res(R.string.action_extract), Icons.Rounded.Unarchive, onExtract))
     if (single && onOpenLocation != null) {
-        add(SelectionMenuEntry("Open location", Icons.Rounded.FolderOpen, onOpenLocation))
+        add(SelectionMenuEntry(UiText.res(R.string.action_open_location), Icons.Rounded.FolderOpen, onOpenLocation))
     }
-    if (single) add(SelectionMenuEntry("Rename", Icons.Rounded.DriveFileRenameOutline, onRename))
+    if (single) add(SelectionMenuEntry(UiText.res(R.string.action_rename), Icons.Rounded.DriveFileRenameOutline, onRename))
     if (singleIsDirectory && onTogglePin != null) {
         add(
             SelectionMenuEntry(
-                label = if (singlePinned) "Unpin shortcut" else "Pin shortcut",
+                label = UiText.res(if (singlePinned) R.string.action_unpin_shortcut else R.string.action_pin_shortcut),
                 icon = if (singlePinned) Icons.Rounded.PushPin else Icons.Outlined.PushPin,
                 onClick = onTogglePin,
             ),
         )
     }
-    add(SelectionMenuEntry("Share", Icons.Rounded.Share, onShare))
-    add(SelectionMenuEntry("Details", Icons.Rounded.Info, onDetails))
+    add(SelectionMenuEntry(UiText.res(R.string.action_share), Icons.Rounded.Share, onShare))
+    add(SelectionMenuEntry(UiText.res(R.string.action_details), Icons.Rounded.Info, onDetails))
 }
 
 @Composable
@@ -668,7 +676,7 @@ private fun BarMoreMenu(
     Box {
         BarAction(
             icon = Icons.Rounded.MoreVert,
-            description = "More",
+            description = stringResource(R.string.action_more),
             tint = tint,
             selected = menu,
             onClick = { menu = true },
@@ -680,7 +688,7 @@ private fun BarMoreMenu(
         ) {
             entries.forEach { entry ->
                 FloatingMenuItem(
-                    text = entry.label,
+                    text = entry.label.asString(),
                     icon = entry.icon,
                     onClick = {
                         menu = false
@@ -733,16 +741,16 @@ fun SelectionBar(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                BarAction(Icons.Rounded.ContentCopy, "Copy", tint = cs.primary, onClick = onCopy)
+                BarAction(Icons.Rounded.ContentCopy, stringResource(R.string.action_copy), tint = cs.primary, onClick = onCopy)
             }
             Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                BarAction(Icons.Rounded.ContentCut, "Move", tint = cs.primary, onClick = onCut)
+                BarAction(Icons.Rounded.ContentCut, stringResource(R.string.action_move), tint = cs.primary, onClick = onCut)
             }
             Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                BarAction(Icons.Rounded.Archive, "Compress", tint = cs.primary, onClick = onCompress)
+                BarAction(Icons.Rounded.Archive, stringResource(R.string.action_compress), tint = cs.primary, onClick = onCompress)
             }
             Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                BarAction(Icons.Rounded.Delete, "Delete", tint = cs.error, onClick = onDelete)
+                BarAction(Icons.Rounded.Delete, stringResource(R.string.action_delete), tint = cs.error, onClick = onDelete)
             }
             Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                 BarMoreMenu(entries = menuEntries, tint = cs.primary)
@@ -768,13 +776,13 @@ fun ArchiveSelectionBar(onExtract: () -> Unit, onClear: () -> Unit, modifier: Mo
                     tint = cs.primary,
                 )
                 Text(
-                    "Extract selected",
+                    stringResource(R.string.action_extract_selected),
                     modifier = Modifier.padding(start = 8.dp),
                     color = cs.primary,
                     style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
                 )
             }
-            BarAction(Icons.Rounded.Close, "Clear selection", tint = cs.onSurfaceVariant, onClick = onClear)
+            BarAction(Icons.Rounded.Close, stringResource(R.string.action_clear_selection), tint = cs.onSurfaceVariant, onClick = onClear)
         }
     }
 }
@@ -795,19 +803,19 @@ fun PasteBar(count: Int, cut: Boolean, onPaste: () -> Unit, onCancel: () -> Unit
                 tint = cs.primary,
             )
             Text(
-                text = (if (cut) "Move " else "Copy ") + count + if (count == 1) " item" else " items",
+                text = pluralStringResource(if (cut) R.plurals.paste_move_items else R.plurals.paste_copy_items, count, count),
                 modifier = Modifier.padding(horizontal = 12.dp),
                 style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
                 color = cs.onSurface,
             )
             TextButton(onClick = onPaste) {
                 Text(
-                    "Paste here",
+                    stringResource(R.string.action_paste_here),
                     color = cs.primary,
                     fontWeight = FontWeight.SemiBold,
                 )
             }
-            BarAction(Icons.Rounded.Close, "Cancel", tint = cs.onSurfaceVariant, onClick = onCancel)
+            BarAction(Icons.Rounded.Close, stringResource(R.string.action_cancel), tint = cs.onSurfaceVariant, onClick = onCancel)
         }
     }
 }
@@ -847,7 +855,7 @@ fun OperationCard(state: OpState.Running, onCancel: () -> Unit, modifier: Modifi
                 }
                 TextButton(onClick = onCancel) {
                     Text(
-                        "Cancel",
+                        stringResource(R.string.action_cancel),
                         color = cs.error,
                         fontWeight = FontWeight.SemiBold,
                     )
@@ -940,7 +948,7 @@ fun MultiOperationCard(
                     .padding(bottom = 6.dp),
             ) {
                 Text(
-                    text = "${tasks.size} active tasks",
+                    text = pluralStringResource(R.plurals.active_tasks, tasks.size, tasks.size),
                     style = MaterialTheme.typography.titleSmall.copy(
                         fontWeight = FontWeight.SemiBold,
                         fontFeatureSettings = "tnum",
@@ -953,7 +961,7 @@ fun MultiOperationCard(
                     contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
                 ) {
                     Text(
-                        "Cancel all",
+                        stringResource(R.string.action_cancel_all),
                         color = cs.error,
                         style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
                     )
@@ -1016,7 +1024,7 @@ private fun OperationTaskRow(task: OpState.Running, onCancel: () -> Unit) {
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Close,
-                    contentDescription = "Cancel task",
+                    contentDescription = stringResource(R.string.action_cancel_task),
                     tint = cs.error,
                     modifier = Modifier.size(16.dp),
                 )
