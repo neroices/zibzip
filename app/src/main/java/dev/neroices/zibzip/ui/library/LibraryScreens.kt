@@ -61,11 +61,13 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.neroices.zibzip.R
 import dev.neroices.zibzip.data.AppSettings
 import dev.neroices.zibzip.domain.FileCategory
 import dev.neroices.zibzip.domain.FileItem
@@ -152,9 +154,9 @@ fun LibraryScreen(
         LibrarySubpage.AllRecents -> {
             val visibleItems = remember(ui.recents, ui.query) { filterLibraryItems(ui.recents, ui.query) }
             LibraryFileListScreen(
-                title = "Recents",
+                title = stringResource(R.string.library_recents),
                 subtitle = when {
-                    ui.scanning && ui.recents.isEmpty() -> "Scanning..."
+                    ui.scanning && ui.recents.isEmpty() -> stringResource(R.string.library_scanning)
                     else -> itemsLabel(visibleItems.size)
                 },
                 items = visibleItems,
@@ -162,8 +164,8 @@ fun LibraryScreen(
                 ui = ui,
                 settings = settings,
                 emptyIcon = Icons.Rounded.Schedule,
-                emptyTitle = "No recent files",
-                emptyMessage = "Recently added or modified files across storage appear here",
+                emptyTitle = stringResource(R.string.library_no_recent_title),
+                emptyMessage = stringResource(R.string.library_no_recent_message),
                 showBack = true,
                 sortOption = null,
                 onSortChange = {},
@@ -190,7 +192,7 @@ fun LibraryScreen(
             LibraryFileListScreen(
                 title = category.label(),
                 subtitle = when {
-                    ui.scanning && rawItems.isEmpty() -> "Scanning..."
+                    ui.scanning && rawItems.isEmpty() -> stringResource(R.string.library_scanning)
                     else -> "${itemsLabel(visibleItems.size)} · ${formatSize(totalBytes)}"
                 },
                 items = visibleItems,
@@ -267,6 +269,7 @@ private fun LibraryHub(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val app = context.zibZipApp
     val cs = MaterialTheme.colorScheme
     val primary = remember { app.storage.primaryRoot.path }
@@ -282,8 +285,8 @@ private fun LibraryHub(
     val totalCount = remember(ui.summaries) { ui.summaries.values.sumOf { it.count } }
     val totalBytes = remember(ui.summaries) { ui.summaries.values.sumOf { it.totalBytes } }
     val subtitle = when {
-        ui.scanning && !ui.scanned && totalCount == 0 -> "Scanning storage..."
-        totalCount == 0 -> "Recents, categories, and storage"
+        ui.scanning && !ui.scanned && totalCount == 0 -> stringResource(R.string.library_scanning_storage)
+        totalCount == 0 -> stringResource(R.string.library_hub_empty_subtitle)
         else -> "${itemsLabel(totalCount)} · ${formatSize(totalBytes)}"
     }
 
@@ -297,7 +300,7 @@ private fun LibraryHub(
                 )
             } else {
                 LibraryHeaderBar(
-                    title = "Library",
+                    title = stringResource(R.string.nav_library),
                     subtitle = subtitle,
                     showBack = true,
                     onBack = onBack,
@@ -340,7 +343,7 @@ private fun LibraryHub(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
-                                text = "Recents",
+                                text = stringResource(R.string.library_recents),
                                 style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
                                 color = cs.primary,
                             )
@@ -351,7 +354,7 @@ private fun LibraryHub(
                                     modifier = Modifier.heightIn(min = 44.dp),
                                 ) {
                                     Text(
-                                        text = "See all",
+                                        text = stringResource(R.string.action_see_all),
                                         style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
                                         color = cs.primary,
                                     )
@@ -378,7 +381,7 @@ private fun LibraryHub(
                                             color = cs.primary,
                                         )
                                         Text(
-                                            text = "Scanning recent files...",
+                                            text = stringResource(R.string.library_scanning_recent),
                                             style = MaterialTheme.typography.bodySmall,
                                             color = cs.onSurfaceVariant,
                                         )
@@ -394,7 +397,7 @@ private fun LibraryHub(
                                     modifier = Modifier.fillMaxWidth(),
                                 ) {
                                     Text(
-                                        text = "No recent files yet",
+                                        text = stringResource(R.string.library_no_recent_yet),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = cs.onSurfaceVariant,
                                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 14.dp),
@@ -435,7 +438,7 @@ private fun LibraryHub(
 
                 item(span = { GridItemSpan(maxLineSpan) }, key = "header_categories") {
                     Text(
-                        text = "Categories",
+                        text = stringResource(R.string.library_categories_header),
                         style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
                         color = cs.primary,
                         modifier = Modifier.padding(start = 4.dp, top = 6.dp),
@@ -460,7 +463,7 @@ private fun LibraryHub(
                             onOpen = onOpenFolder,
                             onUnpinShortcut = { path ->
                                 onTogglePin(path)
-                                app.toast("Removed \"${File(path).name}\" from shortcuts")
+                                app.toast(resources.getString(R.string.files_removed_shortcut_toast, File(path).name))
                             },
                             chipContainerColor = cs.surfaceContainerLow,
                             modifier = Modifier.padding(top = 6.dp),
@@ -471,7 +474,7 @@ private fun LibraryHub(
                 if (volumes.isNotEmpty() || settings.useTrash) {
                     item(span = { GridItemSpan(maxLineSpan) }, key = "header_storage") {
                         Text(
-                            text = "Storage",
+                            text = stringResource(R.string.nav_storage),
                             style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
                             color = cs.primary,
                             modifier = Modifier.padding(start = 4.dp, top = 6.dp),
@@ -611,8 +614,8 @@ private fun CategoryTile(
     val cs = MaterialTheme.colorScheme
     val visual = kindVisual(category.fileKind())
     val countLabel = when {
-        scanning && summary.count == 0 -> "Scanning..."
-        summary.count == 0 -> "Empty"
+        scanning && summary.count == 0 -> stringResource(R.string.library_scanning)
+        summary.count == 0 -> stringResource(R.string.trash_subtitle_empty)
         else -> "${summary.count} · ${formatSize(summary.totalBytes)}"
     }
 
@@ -680,10 +683,10 @@ private fun LibrarySelectionHeader(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         IconButton(onClick = onClear) {
-            Icon(Icons.Rounded.Close, contentDescription = "Clear selection", tint = cs.primary)
+            Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.action_clear_selection), tint = cs.primary)
         }
         Text(
-            text = "$selectedCount selected",
+            text = stringResource(R.string.selection_count, selectedCount),
             style = MaterialTheme.typography.titleMedium.copy(
                 fontWeight = FontWeight.SemiBold,
                 fontFeatureSettings = "tnum",
@@ -694,7 +697,7 @@ private fun LibrarySelectionHeader(
                 .padding(horizontal = 4.dp),
         )
         IconButton(onClick = onSelectAll) {
-            Icon(Icons.Rounded.SelectAll, contentDescription = "Select all", tint = cs.primary)
+            Icon(Icons.Rounded.SelectAll, contentDescription = stringResource(R.string.action_select_all), tint = cs.primary)
         }
     }
 }
@@ -724,6 +727,7 @@ private fun LibraryFileListScreen(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val app = context.zibZipApp
 
     Box(modifier = modifier.fillMaxSize()) {
@@ -750,15 +754,14 @@ private fun LibraryFileListScreen(
                 when {
                     ui.scanning && !ui.scanned && items.isEmpty() -> LoadingState()
                     ui.error != null && items.isEmpty() -> {
-                        val denied = ui.error.contains("denied", ignoreCase = true) ||
-                            ui.error.contains("permission", ignoreCase = true)
+                        val denied = ui.errorDenied
                         ScrollableEmptyContainer { height ->
                             EmptyState(
                                 icon = emptyIcon,
                                 mascot = if (denied) MascotExpression.Locked else MascotExpression.Sad,
-                                title = "Couldn't load files",
+                                title = stringResource(R.string.library_load_failed_title),
                                 message = ui.error,
-                                actionLabel = "Try again",
+                                actionLabel = stringResource(R.string.action_try_again),
                                 onAction = vm::scan,
                                 modifier = Modifier.fillMaxWidth().height(height),
                             )
@@ -768,9 +771,9 @@ private fun LibraryFileListScreen(
                     items.isEmpty() && ui.query.isNotBlank() -> ScrollableEmptyContainer { height ->
                         EmptyState(
                             icon = Icons.Rounded.SearchOff,
-                            title = "No matches",
-                            message = "No files match \"${ui.query}\"",
-                            actionLabel = "Clear search",
+                            title = stringResource(R.string.files_no_matches_title),
+                            message = stringResource(R.string.library_no_matches_message, ui.query),
+                            actionLabel = stringResource(R.string.action_clear_search),
                             onAction = vm::closeSearch,
                             modifier = Modifier.fillMaxWidth().height(height),
                         )
@@ -781,7 +784,7 @@ private fun LibraryFileListScreen(
                             icon = emptyIcon,
                             title = emptyTitle,
                             message = emptyMessage,
-                            actionLabel = "Refresh",
+                            actionLabel = stringResource(R.string.action_refresh),
                             onAction = vm::scan,
                             modifier = Modifier.fillMaxWidth().height(height),
                         )
@@ -870,10 +873,10 @@ private fun LibraryTopSection(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 IconButton(onClick = vm::clearSelection) {
-                    Icon(Icons.Rounded.Close, contentDescription = "Clear selection", tint = cs.primary)
+                    Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.action_clear_selection), tint = cs.primary)
                 }
                 Text(
-                    text = "${ui.selection.size} selected",
+                    text = stringResource(R.string.selection_count, ui.selection.size),
                     style = MaterialTheme.typography.titleMedium.copy(
                         fontWeight = FontWeight.SemiBold,
                         fontFeatureSettings = "tnum",
@@ -884,7 +887,7 @@ private fun LibraryTopSection(
                         .padding(horizontal = 4.dp),
                 )
                 IconButton(onClick = { vm.selectAll(visibleItems) }) {
-                    Icon(Icons.Rounded.SelectAll, contentDescription = "Select all", tint = cs.primary)
+                    Icon(Icons.Rounded.SelectAll, contentDescription = stringResource(R.string.action_select_all), tint = cs.primary)
                 }
             }
         }
@@ -902,12 +905,12 @@ private fun LibraryTopSection(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 IconButton(onClick = vm::closeSearch) {
-                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Close search", tint = cs.primary)
+                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.action_close_search), tint = cs.primary)
                 }
                 TextField(
                     value = ui.query,
                     onValueChange = vm::setQuery,
-                    placeholder = { Text("Search $title") },
+                    placeholder = { Text(stringResource(R.string.library_search_placeholder, title)) },
                     singleLine = true,
                     colors = TextFieldDefaults.colors(
                         focusedContainerColor = Color.Transparent,
@@ -922,7 +925,7 @@ private fun LibraryTopSection(
                 )
                 if (ui.query.isNotEmpty()) {
                     IconButton(onClick = { vm.setQuery("") }) {
-                        Icon(Icons.Rounded.Close, contentDescription = "Clear", tint = cs.onSurfaceVariant)
+                        Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.action_clear), tint = cs.onSurfaceVariant)
                     }
                 }
             }
@@ -978,7 +981,7 @@ private fun LibraryHeaderBar(
             IconButton(onClick = onBack) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                    contentDescription = "Back",
+                    contentDescription = stringResource(R.string.action_back),
                     tint = cs.primary,
                 )
             }
@@ -1001,7 +1004,7 @@ private fun LibraryHeaderBar(
         }
         if (searchEnabled) {
             IconButton(onClick = onSearch) {
-                Icon(Icons.Rounded.Search, contentDescription = "Search", tint = cs.primary)
+                Icon(Icons.Rounded.Search, contentDescription = stringResource(R.string.action_search), tint = cs.primary)
             }
         }
         if (sortOption != null) {

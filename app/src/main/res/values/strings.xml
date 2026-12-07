@@ -341,6 +341,18 @@
     <string name="details_sha256_copied">SHA-256 copied to clipboard</string>
     <string name="details_copy_sha256">Copy SHA-256</string>
     <string name="details_unavailable">Unavailable</string>
+    <string name="library_recents">Recents</string>
+    <string name="library_scanning">Scanning...</string>
+    <string name="library_no_recent_title">No recent files</string>
+    <string name="library_no_recent_message">Recently added or modified files across storage appear here</string>
+    <string name="library_scanning_storage">Scanning storage...</string>
+    <string name="library_hub_empty_subtitle">Recents, categories, and storage</string>
+    <string name="library_scanning_recent">Scanning recent files...</string>
+    <string name="library_no_recent_yet">No recent files yet</string>
+    <string name="library_categories_header">Categories</string>
+    <string name="library_load_failed_title">Couldn\u2019t load files</string>
+    <string name="library_no_matches_message">No files match \u201C%1$s\u201D</string>
+    <string name="library_search_placeholder">Search %1$s</string>
 
     <!-- Library file categories -->
     <string name="category_archives">Archives</string>

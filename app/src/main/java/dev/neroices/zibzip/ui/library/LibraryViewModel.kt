@@ -4,6 +4,7 @@ import android.app.Application
 import android.provider.MediaStore
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import dev.neroices.zibzip.R
 import dev.neroices.zibzip.ZibZipApp
 import dev.neroices.zibzip.data.IoSupport
 import dev.neroices.zibzip.data.TrashManager
@@ -16,9 +17,9 @@ import dev.neroices.zibzip.domain.FileTypes
 import dev.neroices.zibzip.domain.ProgressListener
 import dev.neroices.zibzip.domain.SortField
 import dev.neroices.zibzip.domain.SortOption
+import dev.neroices.zibzip.domain.ZibZipException
 import dev.neroices.zibzip.ui.files.FileDialog
 import dev.neroices.zibzip.ui.files.suggestedArchiveName
-import dev.neroices.zibzip.ui.itemsLabel
 import dev.neroices.zibzip.ui.label
 import dev.neroices.zibzip.ui.userMessage
 import java.io.File
@@ -60,6 +61,7 @@ data class LibraryUiState(
     val scanning: Boolean = false,
     val scanned: Boolean = false,
     val error: String? = null,
+    val errorDenied: Boolean = false,
     val dialog: FileDialog? = null,
 )
 
@@ -188,11 +190,14 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                         sort = sort,
                     ),
                 )
-                _ui.update { it.copy(scanning = false, scanned = true) }
+                _ui.update { it.copy(scanning = false, scanned = true, errorDenied = false) }
             } catch (e: CancellationException) {
                 throw e
             } catch (t: Throwable) {
-                _ui.update { it.copy(scanning = false, scanned = true, error = t.userMessage(app)) }
+                val denied = t is ZibZipException.PermissionDenied ||
+                    t is ZibZipException.ShizukuRequired ||
+                    t is SecurityException
+                _ui.update { it.copy(scanning = false, scanned = true, error = t.userMessage(app), errorDenied = denied) }
             }
         }
     }
@@ -400,12 +405,19 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         dismissDialog()
         val files = items.map { File(it.path) }
         val useTrash = app.settings.settings.value.useTrash && !files.any { app.trash.isInsideTrash(it) }
-        val actionTitle = if (useTrash) "Moving to trash" else "Deleting ${app.itemsLabel(files.size)}"
+        val res = app.resources
+        val actionTitle = if (useTrash) {
+            res.getString(R.string.op_moving_to_trash)
+        } else {
+            res.getQuantityString(R.plurals.op_deleting_items, files.size, files.size)
+        }
         if (startOp(actionTitle, trackSpeed = false) { p ->
                 if (useTrash) {
-                    "Moved ${app.itemsLabel(app.trash.moveToTrash(files, p))} to trash"
+                    val count = app.trash.moveToTrash(files, p)
+                    res.getQuantityString(R.plurals.op_moved_to_trash, count, count)
                 } else {
-                    "Deleted ${app.itemsLabel(app.fileOps.delete(files, p))}"
+                    val count = app.fileOps.delete(files, p)
+                    res.getQuantityString(R.plurals.op_deleted_items, count, count)
                 }
             }
         ) clearSelection()
@@ -422,13 +434,13 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         dismissDialog()
         app.settings.update { it.copy(keepScreenOn = keepScreenOn) }
         val dir = items.firstOrNull()?.let { File(it.path).parentFile } ?: app.storage.primaryRoot
-        val clean = baseName.trim().ifEmpty { "Archive" }
+        val clean = baseName.trim().ifEmpty { app.getString(R.string.default_archive_name) }
         val fileName = if (clean.lowercase().endsWith(format.primarySuffix)) clean else clean + format.primarySuffix
         val files = items.map { File(it.path) }
-        if (startOp("Compressing to $fileName", keepScreenOn = keepScreenOn) { p ->
+        if (startOp(app.getString(R.string.op_compressing_to, fileName), keepScreenOn = keepScreenOn) { p ->
                 val out = IoSupport.uniqueChild(dir, fileName)
                 app.archives.create(files, out, format, level, password?.takeIf { it.isNotEmpty() }, p)
-                "Created ${out.name}"
+                app.getString(R.string.op_created_named, out.name)
             }
         ) clearSelection()
     }
@@ -444,7 +456,8 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         app.settings.update { it.copy(keepScreenOn = keepScreenOn) }
         val file = File(archive.path)
         val dest = File(destPath)
-        if (startOp("Extracting ${file.name}", keepScreenOn = keepScreenOn) { p ->
+        val res = app.resources
+        if (startOp(res.getString(R.string.op_extracting_named, file.name), keepScreenOn = keepScreenOn) { p ->
                 val count = app.archives.extract(
                     archive = file,
                     destDir = dest,
@@ -452,7 +465,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                     conflict = conflict,
                     progress = p,
                 )
-                "Extracted $count ${if (count == 1) "file" else "files"} to ${dest.name}"
+                res.getQuantityString(R.plurals.op_extracted_files_to, count, count, dest.name)
             }
         ) clearSelection()
     }
@@ -467,7 +480,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         block: suspend (ProgressListener) -> String,
     ): Boolean {
         val started = app.runner.start(title, keepScreenOn, trackSpeed, block)
-        if (!started) app.toast("Too many operations running")
+        if (!started) app.toast(app.getString(R.string.op_too_many_running))
         return started
     }
 }
