@@ -495,6 +495,7 @@ private fun LibraryHub(
                             TrashLocationCard(
                                 onClick = onOpenTrash,
                                 compact = true,
+                                totalBytes = volumes.firstOrNull()?.totalBytes ?: 0L,
                                 containerColor = cs.surfaceContainerLow,
                             )
                         }

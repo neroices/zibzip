@@ -168,6 +168,7 @@ fun StorageNavigationContent(
         if (useTrash) {
             TrashLocationCard(
                 onClick = onOpenTrash,
+                totalBytes = volumes.firstOrNull()?.totalBytes ?: 0L,
                 containerColor = cs.surfaceContainerHigh,
             )
         }
@@ -193,6 +194,7 @@ internal fun TrashLocationCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     compact: Boolean = false,
+    totalBytes: Long = 0L,
     containerColor: Color = MaterialTheme.colorScheme.surfaceContainerLow,
 ) {
     val context = LocalContext.current
@@ -201,6 +203,8 @@ internal fun TrashLocationCard(
     LaunchedEffect(Unit) {
         trashStats = context.zibZipApp.trash.getTrashStats()
     }
+    val usedBytes = trashStats?.totalBytes ?: 0L
+    val fraction = if (totalBytes > 0L) (usedBytes.toFloat() / totalBytes).coerceIn(0f, 1f) else 0f
 
     Surface(
         onClick = onClick,
@@ -209,59 +213,66 @@ internal fun TrashLocationCard(
         border = BorderStroke(1.dp, cs.outlineVariant.copy(alpha = 0.25f)),
         modifier = modifier.fillMaxWidth(),
     ) {
-        Row(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(if (compact) 12.dp else 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Surface(
-                shape = CircleShape,
-                color = cs.primaryContainer,
-                modifier = Modifier.size(if (compact) 36.dp else 40.dp),
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(
-                    imageVector = Icons.Rounded.Delete,
-                    contentDescription = null,
-                    tint = cs.onPrimaryContainer,
-                    modifier = Modifier
-                        .padding(8.dp)
-                        .fillMaxSize(),
-                )
+                Surface(
+                    shape = CircleShape,
+                    color = cs.primaryContainer,
+                    modifier = Modifier.size(if (compact) 36.dp else 40.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Delete,
+                        contentDescription = null,
+                        tint = cs.onPrimaryContainer,
+                        modifier = Modifier
+                            .padding(8.dp)
+                            .fillMaxSize(),
+                    )
+                }
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = "Trash",
+                        style = (
+                            if (compact) MaterialTheme.typography.titleSmall
+                            else MaterialTheme.typography.titleMedium
+                            ).copy(fontWeight = FontWeight.SemiBold),
+                        color = cs.onSurface,
+                    )
+                    val stats = trashStats
+                    Text(
+                        text = when {
+                            stats == null -> "Restore or permanently delete items"
+                            stats.count == 0 -> "Empty"
+                            else -> {
+                                val unit = if (stats.count == 1) "item" else "items"
+                                "${countLabel(stats.count, unit)} · ${formatSize(stats.totalBytes)}"
+                            }
+                        },
+                        style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                        color = cs.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                if (!compact) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                        contentDescription = null,
+                        tint = cs.onSurfaceVariant.copy(alpha = 0.5f),
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
             }
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(
-                    text = "Trash",
-                    style = (
-                        if (compact) MaterialTheme.typography.titleSmall
-                        else MaterialTheme.typography.titleMedium
-                        ).copy(fontWeight = FontWeight.SemiBold),
-                    color = cs.onSurface,
-                )
-                val stats = trashStats
-                Text(
-                    text = when {
-                        stats == null -> "Restore or permanently delete items"
-                        stats.count == 0 -> "Empty"
-                        else -> {
-                            val unit = if (stats.count == 1) "item" else "items"
-                            "${countLabel(stats.count, unit)} · ${formatSize(stats.totalBytes)}"
-                        }
-                    },
-                    style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
-                    color = cs.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            if (!compact) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                    contentDescription = null,
-                    tint = cs.onSurfaceVariant.copy(alpha = 0.5f),
-                    modifier = Modifier.size(20.dp),
-                )
+            if (totalBytes > 0L) {
+                StorageUsageBar(fraction = fraction, compact = compact)
             }
         }
     }
@@ -415,19 +426,27 @@ internal fun StorageVolumeCard(
             }
 
             if (volume.totalBytes > 0) {
-                LinearProgressIndicator(
-                    progress = { fraction },
-                    modifier = Modifier
-                        .padding(top = if (compact) 8.dp else 12.dp)
-                        .fillMaxWidth()
-                        .height(4.dp)
-                        .clip(RoundedCornerShape(4.dp)),
-                    color = cs.primary,
-                    trackColor = cs.surfaceContainerHighest,
-                )
+                StorageUsageBar(fraction = fraction, compact = compact)
             }
         }
     }
+}
+
+@Composable
+private fun StorageUsageBar(fraction: Float, compact: Boolean) {
+    val cs = MaterialTheme.colorScheme
+    LinearProgressIndicator(
+        progress = { fraction },
+        modifier = Modifier
+            .padding(top = if (compact) 8.dp else 12.dp)
+            .fillMaxWidth()
+            .height(4.dp)
+            .clip(RoundedCornerShape(4.dp)),
+        color = cs.primary,
+        trackColor = cs.surfaceContainerHighest,
+        gapSize = 0.dp,
+        drawStopIndicator = {},
+    )
 }
 
 @Composable
