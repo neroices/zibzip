@@ -156,4 +156,27 @@ class FloatingChromeTest {
             ).map { it.label },
         )
     }
+
+    @Test
+    fun `folderActionMenuEntries tracks pinned label and optional actions`() {
+        assertEquals(
+            listOf("Select all", "Pin shortcut", "Refresh", "Details"),
+            folderActionMenuEntries(
+                pinned = false,
+                onSelectAll = {},
+                onTogglePin = {},
+                onRefresh = {},
+                onDetails = {},
+            ).map { it.label },
+        )
+        assertEquals(
+            listOf("Select all", "Unpin shortcut", "Details"),
+            folderActionMenuEntries(
+                pinned = true,
+                onSelectAll = {},
+                onTogglePin = {},
+                onDetails = {},
+            ).map { it.label },
+        )
+    }
 }

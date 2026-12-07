@@ -11,9 +11,61 @@ import dev.neroices.zibzip.data.isShortcutPinned
 import dev.neroices.zibzip.data.withToggledPinnedShortcut
 import dev.neroices.zibzip.domain.FileItem
 import dev.neroices.zibzip.domain.FileKind
+import dev.neroices.zibzip.ui.components.FilesActionBar
 import dev.neroices.zibzip.ui.components.SelectionBar
 import dev.neroices.zibzip.ui.shareFiles
 import dev.neroices.zibzip.zibZipApp
+import java.io.File
+
+@Composable
+internal fun FilesWorkspaceActionBar(vm: FilesViewModel, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val app = context.zibZipApp
+    val ui by vm.ui.collectAsStateWithLifecycle()
+    val appSettings by app.settings.settings.collectAsStateWithLifecycle()
+    val currentPath = ui.path
+    val isPinned = currentPath != null && appSettings.isShortcutPinned(currentPath)
+
+    FilesActionBar(
+        onNewFolder = { vm.showDialog(FileDialog.NewFolder) },
+        onNewFile = { vm.showDialog(FileDialog.NewFile) },
+        onNewArchive = { vm.showDialog(FileDialog.Compress(emptyList())) },
+        onSearch = vm::openSearch,
+        modifier = modifier,
+        currentFolderPinned = isPinned,
+        onSelectAll = vm::selectAll,
+        onTogglePin = currentPath?.let { path ->
+            {
+                val label = File(path).name.ifEmpty { "Storage" }
+                app.settings.update { it.withToggledPinnedShortcut(path) }
+                app.toast(if (isPinned) "Unpinned \"$label\"" else "Pinned \"$label\" to shortcuts")
+            }
+        },
+        onRefresh = { vm.refresh(silent = false) },
+        onDetails = currentPath?.let { path ->
+            {
+                val dir = File(path)
+                val label = dir.name.ifEmpty {
+                    ui.volumes.firstOrNull { it.path == path }?.label ?: "Storage"
+                }
+                vm.showDialog(
+                    FileDialog.Details(
+                        listOf(
+                            FileItem(
+                                path = path,
+                                name = label,
+                                isDirectory = true,
+                                size = 0L,
+                                lastModified = dir.lastModified(),
+                                isHidden = label.startsWith("."),
+                            ),
+                        ),
+                    ),
+                )
+            }
+        },
+    )
+}
 
 /** The floating action pill that replaces the action bar while items are selected. */
 @Composable

@@ -96,7 +96,6 @@ import dev.neroices.zibzip.ui.components.AppScreen
 import dev.neroices.zibzip.ui.components.ArchiveSelectionBar
 import dev.neroices.zibzip.ui.components.BlurConfig
 import dev.neroices.zibzip.ui.components.CrashReportDialog
-import dev.neroices.zibzip.ui.components.FilesActionBar
 import dev.neroices.zibzip.ui.components.FloatingBottomBarMode
 import dev.neroices.zibzip.ui.components.FloatingPillTransition
 import dev.neroices.zibzip.ui.components.resolveBottomBarMode
@@ -108,6 +107,7 @@ import dev.neroices.zibzip.ui.files.FileDialog
 import dev.neroices.zibzip.ui.files.FilesScreen
 import dev.neroices.zibzip.ui.files.FilesSelectionBar
 import dev.neroices.zibzip.ui.files.FilesViewModel
+import dev.neroices.zibzip.ui.files.FilesWorkspaceActionBar
 import dev.neroices.zibzip.ui.files.TrashScreen
 import dev.neroices.zibzip.ui.files.resolveActiveVolumePath
 import dev.neroices.zibzip.ui.editor.TextEditorArgs
@@ -550,12 +550,7 @@ fun ZibZipRoot() {
                                             .fillMaxWidth(),
                                     ) { mode ->
                                         when (mode) {
-                                            FloatingBottomBarMode.FilesActions -> FilesActionBar(
-                                                onNewFolder = { filesVm.showDialog(FileDialog.NewFolder) },
-                                                onNewFile = { filesVm.showDialog(FileDialog.NewFile) },
-                                                onNewArchive = { filesVm.showDialog(FileDialog.Compress(emptyList())) },
-                                                onSearch = filesVm::openSearch,
-                                            )
+                                            FloatingBottomBarMode.FilesActions -> FilesWorkspaceActionBar(filesVm)
                                             FloatingBottomBarMode.FilesSelection -> FilesSelectionBar(filesVm)
                                             FloatingBottomBarMode.LibrarySelection -> LibrarySelectionBar(
                                                 vm = libraryVm,

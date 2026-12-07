@@ -51,7 +51,9 @@ import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.PushPin
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.SelectAll
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Unarchive
 import androidx.compose.material3.DropdownMenu
@@ -272,7 +274,7 @@ fun <T> FloatingPillTransition(
     }
 }
 
-/** Floating action pill for folder creation and search on the Files workspace. */
+/** Floating action pill for folder actions and search on the Files workspace. */
 @Composable
 fun FilesActionBar(
     onNewFolder: () -> Unit,
@@ -280,8 +282,20 @@ fun FilesActionBar(
     onNewArchive: () -> Unit,
     onSearch: () -> Unit,
     modifier: Modifier = Modifier,
+    currentFolderPinned: Boolean = false,
+    onSelectAll: (() -> Unit)? = null,
+    onTogglePin: (() -> Unit)? = null,
+    onRefresh: (() -> Unit)? = null,
+    onDetails: (() -> Unit)? = null,
 ) {
     val cs = MaterialTheme.colorScheme
+    val menuEntries = folderActionMenuEntries(
+        pinned = currentFolderPinned,
+        onSelectAll = onSelectAll,
+        onTogglePin = onTogglePin,
+        onRefresh = onRefresh,
+        onDetails = onDetails,
+    )
     PillShellIfNeeded(modifier.widthIn(max = 352.dp).fillMaxWidth()) {
         Row(
             modifier = Modifier
@@ -300,6 +314,11 @@ fun FilesActionBar(
             }
             Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                 BarAction(Icons.Rounded.Search, "Search", tint = cs.primary, onClick = onSearch)
+            }
+            if (menuEntries.isNotEmpty()) {
+                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                    BarMoreMenu(entries = menuEntries, tint = cs.primary)
+                }
             }
         }
     }
@@ -589,6 +608,27 @@ internal data class SelectionMenuEntry(
     val onClick: () -> Unit,
 )
 
+internal fun folderActionMenuEntries(
+    pinned: Boolean = false,
+    onSelectAll: (() -> Unit)? = null,
+    onTogglePin: (() -> Unit)? = null,
+    onRefresh: (() -> Unit)? = null,
+    onDetails: (() -> Unit)? = null,
+): List<SelectionMenuEntry> = buildList {
+    if (onSelectAll != null) add(SelectionMenuEntry("Select all", Icons.Rounded.SelectAll, onSelectAll))
+    if (onTogglePin != null) {
+        add(
+            SelectionMenuEntry(
+                label = if (pinned) "Unpin shortcut" else "Pin shortcut",
+                icon = if (pinned) Icons.Rounded.PushPin else Icons.Outlined.PushPin,
+                onClick = onTogglePin,
+            ),
+        )
+    }
+    if (onRefresh != null) add(SelectionMenuEntry("Refresh", Icons.Rounded.Refresh, onRefresh))
+    if (onDetails != null) add(SelectionMenuEntry("Details", Icons.Rounded.Info, onDetails))
+}
+
 internal fun selectionMenuEntries(
     single: Boolean,
     singleIsArchive: Boolean,
@@ -619,6 +659,39 @@ internal fun selectionMenuEntries(
     add(SelectionMenuEntry("Details", Icons.Rounded.Info, onDetails))
 }
 
+@Composable
+private fun BarMoreMenu(
+    entries: List<SelectionMenuEntry>,
+    tint: Color,
+) {
+    var menu by remember { mutableStateOf(false) }
+    Box {
+        BarAction(
+            icon = Icons.Rounded.MoreVert,
+            description = "More",
+            tint = tint,
+            selected = menu,
+            onClick = { menu = true },
+        )
+        FloatingDropdownMenu(
+            expanded = menu,
+            onDismissRequest = { menu = false },
+            offset = DpOffset(x = (-8).dp, y = (-10).dp),
+        ) {
+            entries.forEach { entry ->
+                FloatingMenuItem(
+                    text = entry.label,
+                    icon = entry.icon,
+                    onClick = {
+                        menu = false
+                        entry.onClick()
+                    },
+                )
+            }
+        }
+    }
+}
+
 /** Replaces the navigation pill while items are selected, matching the main nav footprint. */
 @Composable
 fun SelectionBar(
@@ -638,7 +711,6 @@ fun SelectionBar(
     onOpenLocation: (() -> Unit)? = null,
     onTogglePin: (() -> Unit)? = null,
 ) {
-    var menu by remember { mutableStateOf(false) }
     val cs = MaterialTheme.colorScheme
     val menuEntries = selectionMenuEntries(
         single = single,
@@ -673,31 +745,7 @@ fun SelectionBar(
                 BarAction(Icons.Rounded.Delete, "Delete", tint = cs.error, onClick = onDelete)
             }
             Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                Box {
-                    BarAction(
-                        icon = Icons.Rounded.MoreVert,
-                        description = "More",
-                        tint = cs.primary,
-                        selected = menu,
-                        onClick = { menu = true },
-                    )
-                    FloatingDropdownMenu(
-                        expanded = menu,
-                        onDismissRequest = { menu = false },
-                        offset = DpOffset(x = (-8).dp, y = (-10).dp),
-                    ) {
-                        menuEntries.forEach { entry ->
-                            FloatingMenuItem(
-                                text = entry.label,
-                                icon = entry.icon,
-                                onClick = {
-                                    menu = false
-                                    entry.onClick()
-                                },
-                            )
-                        }
-                    }
-                }
+                BarMoreMenu(entries = menuEntries, tint = cs.primary)
             }
         }
     }
