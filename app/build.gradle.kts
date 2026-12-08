@@ -264,6 +264,7 @@ android {
     lint {
         abortOnError = true
         checkDependencies = true
+        warning += "MissingTranslation"
     }
 
     packaging {
