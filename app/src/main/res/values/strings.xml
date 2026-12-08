@@ -130,6 +130,11 @@
         <item quantity="other">%1$d pages · %2$s</item>
     </plurals>
 
+    <plurals name="editor_lines">
+        <item quantity="one">%d line</item>
+        <item quantity="other">%d lines</item>
+    </plurals>
+
     <!-- Common actions & labels -->
     <string name="action_cancel">Cancel</string>
     <string name="action_cancel_all">Cancel all</string>
@@ -479,4 +484,71 @@
     <string name="pdf_page_of">Page %1$d of %2$d</string>
     <string name="pdf_go_to_page_title">Go to Page</string>
     <string name="pdf_page_range_label">Page (1 - %1$d)</string>
+
+    <!-- Text editor & Markdown viewer -->
+    <string name="lang_shell_script">Shell Script</string>
+    <string name="lang_properties_ini">Properties / INI</string>
+    <string name="lang_lyrics_lrc">Lyrics (LRC)</string>
+    <string name="lang_diff_patch">Diff / Patch</string>
+    <string name="lang_plain_text">Plain Text</string>
+    <string name="markdown_code_clip_label">Code snippet</string>
+    <string name="markdown_code_copied">Copied code to clipboard</string>
+    <string name="markdown_task_completed">Completed</string>
+    <string name="markdown_task_incomplete">Incomplete</string>
+    <string name="markdown_plain_code_tag">TEXT</string>
+    <string name="markdown_copy_code">Copy code</string>
+    <string name="editor_mode_read_only">Read-Only</string>
+    <string name="editor_mode_locked">Locked</string>
+    <string name="editor_mode_preview">Preview</string>
+    <string name="editor_mode_editing">Editing</string>
+    <string name="editor_topbar_subtitle">%1$s • %2$s • %3$s • %4$s</string>
+    <string name="editor_undo">Undo</string>
+    <string name="editor_redo">Redo</string>
+    <string name="editor_view_markdown_source">View markdown source</string>
+    <string name="editor_view_markdown_preview">View markdown preview</string>
+    <string name="editor_word_wrap_on">Word wrap ON</string>
+    <string name="editor_word_wrap_off">Word wrap OFF</string>
+    <string name="editor_save">Save</string>
+    <string name="editor_more_options">More options</string>
+    <string name="editor_hide_line_numbers">Hide line numbers</string>
+    <string name="editor_show_line_numbers">Show line numbers</string>
+    <string name="editor_unlock_editing">Unlock editing</string>
+    <string name="editor_lock_read_only">Lock as read-only</string>
+    <string name="editor_zoom_in">Zoom in (%1$dsp)</string>
+    <string name="editor_zoom_out">Zoom out (%1$dsp)</string>
+    <string name="editor_reset_zoom">Reset zoom (14sp)</string>
+    <string name="editor_copy_all_text">Copy all text</string>
+    <string name="editor_share_file">Share file</string>
+    <string name="editor_discard_changes">Discard changes</string>
+    <string name="editor_find_placeholder">Find in document</string>
+    <string name="editor_previous_match">Previous match</string>
+    <string name="editor_next_match">Next match</string>
+    <string name="editor_selected_chars">(%1$d sel)</string>
+    <string name="editor_read_only_tag">[Read-Only]</string>
+    <string name="editor_status_bar">Ln %1$d, Col %2$d%3$s • %4$s%5$s</string>
+    <string name="editor_font_size_sp" translatable="false">%1$dsp</string>
+    <string name="editor_wrap_on">Wrap: ON</string>
+    <string name="editor_wrap_off">Wrap: OFF</string>
+    <string name="editor_encoding_utf8" translatable="false">UTF-8</string>
+    <string name="editor_unable_to_read">Unable to read file</string>
+    <string name="editor_save_changes_title">Save changes?</string>
+    <string name="editor_save_confirm_message">Are you sure you want to save changes to \"%1$s\"?</string>
+    <string name="editor_unsaved_message">You have unsaved edits in \"%1$s\". Do you want to save your changes before closing?</string>
+    <string name="editor_save_and_exit">Save &amp; Exit</string>
+    <string name="editor_discard">Discard</string>
+    <string name="editor_large_file_warning_title">Large file warning</string>
+    <string name="editor_large_file_warning_message">This file is %1$s (%2$s). Editing very large files in the editor may cause lag or high memory usage.\n\nWould you like to edit directly or open in an external editor?</string>
+    <string name="editor_edit_anyway">Edit anyway</string>
+    <string name="editor_open_external">Open external</string>
+    <string name="editor_file_too_large_title">File too large</string>
+    <string name="editor_file_too_large_dialog_message">This file is %1$s. Files larger than %2$s cannot be opened in the built-in text editor to prevent memory exhaustion.\n\nWould you like to open it in an external app?</string>
+    <string name="editor_open_large_file_title">Open large file?</string>
+    <string name="editor_open_large_file_message">This file is %1$s. Loading and parsing large files in memory may take a moment.\n\nWould you like to continue or open in an external app?</string>
+    <string name="editor_open_anyway">Open anyway</string>
+    <string name="editor_file_does_not_exist">File does not exist</string>
+    <string name="editor_file_too_large_error">File is too large (%1$s). Maximum supported size is %2$s.</string>
+    <string name="editor_out_of_memory">Out of memory: file is too large (%1$s)</string>
+    <string name="editor_opened_read_only">File is opened in read-only mode</string>
+    <string name="editor_saved_named">Saved %1$s</string>
+    <string name="editor_copied_all_toast">Copied all text to clipboard</string>
 </resources>

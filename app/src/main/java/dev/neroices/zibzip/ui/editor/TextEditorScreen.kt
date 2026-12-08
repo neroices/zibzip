@@ -135,7 +135,7 @@ fun TextEditorScreen(
                 val exists = if (isRestricted) shizuku.exists(path) else file.exists()
                 if (!exists) {
                     withContext(Dispatchers.Main) {
-                        loadError = "File does not exist"
+                        loadError = resources.getString(R.string.editor_file_does_not_exist)
                         isLoading = false
                     }
                     return@launch
@@ -145,7 +145,11 @@ fun TextEditorScreen(
                 if (currentSize > MAX_SUPPORTED_FILE_SIZE) {
                     withContext(Dispatchers.Main) {
                         fileSize = currentSize
-                        loadError = "File is too large (${formatSize(currentSize)}). Maximum supported size is ${formatSize(MAX_SUPPORTED_FILE_SIZE)}."
+                        loadError = resources.getString(
+                            R.string.editor_file_too_large_error,
+                            formatSize(currentSize),
+                            formatSize(MAX_SUPPORTED_FILE_SIZE),
+                        )
                         isLoading = false
                         showFileTooLargeDialog = true
                     }
@@ -170,7 +174,7 @@ fun TextEditorScreen(
             } catch (e: OutOfMemoryError) {
                 System.gc()
                 withContext(Dispatchers.Main) {
-                    loadError = "Out of memory: file is too large (${formatSize(fileSize)})"
+                    loadError = resources.getString(R.string.editor_out_of_memory, formatSize(fileSize))
                     isLoading = false
                     showFileTooLargeDialog = true
                 }
@@ -201,7 +205,11 @@ fun TextEditorScreen(
         when {
             size > MAX_SUPPORTED_FILE_SIZE -> {
                 isLoading = false
-                loadError = "File is too large (${formatSize(size)}). Maximum supported size is ${formatSize(MAX_SUPPORTED_FILE_SIZE)}."
+                loadError = resources.getString(
+                    R.string.editor_file_too_large_error,
+                    formatSize(size),
+                    formatSize(MAX_SUPPORTED_FILE_SIZE),
+                )
                 showFileTooLargeDialog = true
             }
             size > LARGE_FILE_OPEN_WARNING_THRESHOLD -> {
@@ -216,7 +224,7 @@ fun TextEditorScreen(
 
     fun saveContent(onSuccess: () -> Unit = {}) {
         if (isReadOnly) {
-            context.zibZipApp.toast("File is opened in read-only mode")
+            context.zibZipApp.toast(resources.getString(R.string.editor_opened_read_only))
             return
         }
         isSaving = true
@@ -244,7 +252,7 @@ fun TextEditorScreen(
                     fileContent = textToSave
                     isDirty = false
                     isSaving = false
-                    context.zibZipApp.toast("Saved $fileName")
+                    context.zibZipApp.toast(resources.getString(R.string.editor_saved_named, fileName))
                     onSuccess()
                 }
             } catch (e: CancellationException) {
@@ -338,7 +346,7 @@ fun TextEditorScreen(
                     val clipboard = context.getSystemService(ClipboardManager::class.java)
                     val currentText = editorInstance?.text?.toString() ?: fileContent
                     clipboard?.setPrimaryClip(ClipData.newPlainText(fileName, currentText))
-                    context.zibZipApp.toast("Copied all text to clipboard")
+                    context.zibZipApp.toast(resources.getString(R.string.editor_copied_all_toast))
                 },
                 onOpenExternal = { launchExternalAction(share = false) },
                 onShare = { launchExternalAction(share = true) },

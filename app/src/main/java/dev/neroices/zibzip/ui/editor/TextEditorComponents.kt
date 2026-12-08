@@ -71,15 +71,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.neroices.zibzip.R
 import dev.neroices.zibzip.domain.formatSize
-import dev.neroices.zibzip.zibZipApp
 
 internal const val LARGE_FILE_EDIT_WARNING_THRESHOLD = 512L * 1024L
 internal const val LARGE_FILE_OPEN_WARNING_THRESHOLD = 2L * 1024L * 1024L
@@ -144,14 +145,23 @@ internal fun TextEditorTopBar(
                         )
                     }
                 }
-                val modeSubtitle = when {
-                    isReadOnly -> "Read-Only"
-                    isReadOnlyLock -> "Locked"
-                    isMarkdown && showMarkdownPreview -> "Preview"
-                    else -> "Editing"
-                }
+                val modeSubtitle = stringResource(
+                    when {
+                        isReadOnly -> R.string.editor_mode_read_only
+                        isReadOnlyLock -> R.string.editor_mode_locked
+                        isMarkdown && showMarkdownPreview -> R.string.editor_mode_preview
+                        else -> R.string.editor_mode_editing
+                    },
+                )
+                val langName = language.labelRes?.let { stringResource(it) } ?: language.displayName
                 Text(
-                    text = "${language.displayName} • ${formatSize(textLength)} • $totalLines lines • $modeSubtitle",
+                    text = stringResource(
+                        R.string.editor_topbar_subtitle,
+                        langName,
+                        formatSize(textLength),
+                        pluralStringResource(R.plurals.editor_lines, totalLines, totalLines),
+                        modeSubtitle,
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -161,7 +171,7 @@ internal fun TextEditorTopBar(
             IconButton(onClick = onBack) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                    contentDescription = "Back",
+                    contentDescription = stringResource(R.string.action_back),
                 )
             }
         },
@@ -169,7 +179,7 @@ internal fun TextEditorTopBar(
             IconButton(onClick = onToggleSearch) {
                 Icon(
                     imageVector = Icons.Rounded.Search,
-                    contentDescription = "Search",
+                    contentDescription = stringResource(R.string.action_search),
                     tint = if (searchOpen) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                 )
             }
@@ -181,7 +191,7 @@ internal fun TextEditorTopBar(
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.Undo,
-                        contentDescription = "Undo",
+                        contentDescription = stringResource(R.string.editor_undo),
                         tint = if (canUndo) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
                     )
                 }
@@ -192,7 +202,7 @@ internal fun TextEditorTopBar(
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.Redo,
-                        contentDescription = "Redo",
+                        contentDescription = stringResource(R.string.editor_redo),
                         tint = if (canRedo) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
                     )
                 }
@@ -202,7 +212,13 @@ internal fun TextEditorTopBar(
                 IconButton(onClick = onToggleMarkdownPreview) {
                     Icon(
                         imageVector = if (showMarkdownPreview) Icons.Rounded.Code else Icons.AutoMirrored.Rounded.MenuBook,
-                        contentDescription = if (showMarkdownPreview) "View markdown source" else "View markdown preview",
+                        contentDescription = stringResource(
+                            if (showMarkdownPreview) {
+                                R.string.editor_view_markdown_source
+                            } else {
+                                R.string.editor_view_markdown_preview
+                            },
+                        ),
                         tint = if (showMarkdownPreview) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                     )
                 }
@@ -211,7 +227,9 @@ internal fun TextEditorTopBar(
             IconButton(onClick = onToggleWordWrap) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Rounded.WrapText,
-                    contentDescription = if (wordWrap) "Word wrap ON" else "Word wrap OFF",
+                    contentDescription = stringResource(
+                        if (wordWrap) R.string.editor_word_wrap_on else R.string.editor_word_wrap_off,
+                    ),
                     tint = if (wordWrap) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -230,7 +248,7 @@ internal fun TextEditorTopBar(
                     } else {
                         Icon(
                             imageVector = Icons.Rounded.Save,
-                            contentDescription = "Save",
+                            contentDescription = stringResource(R.string.editor_save),
                             tint = if (isDirty) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f),
                         )
                     }
@@ -241,7 +259,7 @@ internal fun TextEditorTopBar(
                 val cs = MaterialTheme.colorScheme
                 ToolbarIconButton(
                     icon = Icons.Rounded.MoreVert,
-                    description = "More options",
+                    description = stringResource(R.string.editor_more_options),
                     active = showMoreMenu,
                     tint = cs.onSurface,
                     onClick = { showMoreMenu = true },
@@ -252,7 +270,9 @@ internal fun TextEditorTopBar(
                 ) {
                     val dividerMod = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
                     FloatingMenuItem(
-                        text = if (showLineNumbers) "Hide line numbers" else "Show line numbers",
+                        text = stringResource(
+                            if (showLineNumbers) R.string.editor_hide_line_numbers else R.string.editor_show_line_numbers,
+                        ),
                         icon = Icons.Rounded.FormatLineSpacing,
                         checked = showLineNumbers,
                         onClick = {
@@ -262,7 +282,9 @@ internal fun TextEditorTopBar(
                     )
                     if (!isReadOnly) {
                         FloatingMenuItem(
-                            text = if (isReadOnlyLock) "Unlock editing" else "Lock as read-only",
+                            text = stringResource(
+                                if (isReadOnlyLock) R.string.editor_unlock_editing else R.string.editor_lock_read_only,
+                            ),
                             icon = if (isReadOnlyLock) Icons.Rounded.LockOpen else Icons.Rounded.Lock,
                             onClick = {
                                 onToggleReadOnlyLock()
@@ -272,7 +294,7 @@ internal fun TextEditorTopBar(
                     }
                     HorizontalDivider(color = cs.outlineVariant.copy(alpha = 0.25f), modifier = dividerMod)
                     FloatingMenuItem(
-                        text = "Zoom in (${fontSizeSp.toInt() + 2}sp)",
+                        text = stringResource(R.string.editor_zoom_in, fontSizeSp.toInt() + 2),
                         icon = Icons.Rounded.ZoomIn,
                         tabularNumbers = true,
                         onClick = {
@@ -281,7 +303,7 @@ internal fun TextEditorTopBar(
                         },
                     )
                     FloatingMenuItem(
-                        text = "Zoom out (${fontSizeSp.toInt() - 2}sp)",
+                        text = stringResource(R.string.editor_zoom_out, fontSizeSp.toInt() - 2),
                         icon = Icons.Rounded.ZoomOut,
                         tabularNumbers = true,
                         onClick = {
@@ -290,7 +312,7 @@ internal fun TextEditorTopBar(
                         },
                     )
                     FloatingMenuItem(
-                        text = "Reset zoom (14sp)",
+                        text = stringResource(R.string.editor_reset_zoom),
                         tabularNumbers = true,
                         onClick = {
                             onResetFontSize()
@@ -299,7 +321,7 @@ internal fun TextEditorTopBar(
                     )
                     HorizontalDivider(color = cs.outlineVariant.copy(alpha = 0.25f), modifier = dividerMod)
                     FloatingMenuItem(
-                        text = "Copy all text",
+                        text = stringResource(R.string.editor_copy_all_text),
                         icon = Icons.Rounded.ContentCopy,
                         onClick = {
                             showMoreMenu = false
@@ -307,7 +329,7 @@ internal fun TextEditorTopBar(
                         },
                     )
                     FloatingMenuItem(
-                        text = "Open in external app",
+                        text = stringResource(R.string.action_open_in_external_app),
                         icon = Icons.AutoMirrored.Rounded.OpenInNew,
                         onClick = {
                             showMoreMenu = false
@@ -315,7 +337,7 @@ internal fun TextEditorTopBar(
                         },
                     )
                     FloatingMenuItem(
-                        text = "Share file",
+                        text = stringResource(R.string.editor_share_file),
                         icon = Icons.Rounded.Share,
                         onClick = {
                             showMoreMenu = false
@@ -325,7 +347,7 @@ internal fun TextEditorTopBar(
                     if (isDirty) {
                         HorizontalDivider(color = cs.outlineVariant.copy(alpha = 0.25f), modifier = dividerMod)
                         FloatingMenuItem(
-                            text = "Discard changes",
+                            text = stringResource(R.string.editor_discard_changes),
                             icon = Icons.Rounded.Close,
                             tint = cs.error,
                             textColor = cs.error,
@@ -379,7 +401,7 @@ internal fun TextEditorSearchBar(
                 OutlinedTextField(
                     value = searchQuery,
                     onValueChange = onSearchQueryChange,
-                    placeholder = { Text("Find in document", fontSize = 14.sp) },
+                    placeholder = { Text(stringResource(R.string.editor_find_placeholder), fontSize = 14.sp) },
                     singleLine = true,
                     textStyle = TextStyle(fontSize = 14.sp),
                     modifier = Modifier
@@ -392,7 +414,11 @@ internal fun TextEditorSearchBar(
                     trailingIcon = {
                         if (searchQuery.isNotEmpty()) {
                             IconButton(onClick = { onSearchQueryChange("") }) {
-                                Icon(Icons.Rounded.Close, contentDescription = "Clear search", modifier = Modifier.size(18.dp))
+                                Icon(
+                                    Icons.Rounded.Close,
+                                    contentDescription = stringResource(R.string.action_clear_search),
+                                    modifier = Modifier.size(18.dp),
+                                )
                             }
                         }
                     },
@@ -421,7 +447,7 @@ internal fun TextEditorSearchBar(
                     enabled = searchMatchesCount > 0,
                     modifier = Modifier.size(36.dp),
                 ) {
-                    Icon(Icons.Rounded.KeyboardArrowUp, contentDescription = "Previous match")
+                    Icon(Icons.Rounded.KeyboardArrowUp, contentDescription = stringResource(R.string.editor_previous_match))
                 }
 
                 IconButton(
@@ -429,14 +455,14 @@ internal fun TextEditorSearchBar(
                     enabled = searchMatchesCount > 0,
                     modifier = Modifier.size(36.dp),
                 ) {
-                    Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = "Next match")
+                    Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = stringResource(R.string.editor_next_match))
                 }
 
                 IconButton(
                     onClick = onCloseSearch,
                     modifier = Modifier.size(36.dp),
                 ) {
-                    Icon(Icons.Rounded.Close, contentDescription = "Close search")
+                    Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.action_close_search))
                 }
             }
         }
@@ -467,8 +493,20 @@ internal fun TextEditorStatusBar(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            val selectionText = if (selectedChars > 0) " ($selectedChars sel)" else ""
-            val statusText = "Ln $cursorLine, Col $cursorCol$selectionText • $totalLines lines${if (isReadOnly) " [Read-Only]" else ""}"
+            val selectionText = if (selectedChars > 0) {
+                " " + stringResource(R.string.editor_selected_chars, selectedChars)
+            } else {
+                ""
+            }
+            val readOnlyText = if (isReadOnly) " " + stringResource(R.string.editor_read_only_tag) else ""
+            val statusText = stringResource(
+                R.string.editor_status_bar,
+                cursorLine,
+                cursorCol,
+                selectionText,
+                pluralStringResource(R.plurals.editor_lines, totalLines, totalLines),
+                readOnlyText,
+            )
             Text(
                 text = statusText,
                 style = MaterialTheme.typography.labelSmall,
@@ -481,18 +519,18 @@ internal fun TextEditorStatusBar(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = "${fontSizeSp.toInt()}sp",
+                    text = stringResource(R.string.editor_font_size_sp, fontSizeSp.toInt()),
                     style = MaterialTheme.typography.labelSmall,
                     color = colors.gutterText,
                     fontFamily = FontFamily.Monospace,
                 )
                 Text(
-                    text = if (wordWrap) "Wrap: ON" else "Wrap: OFF",
+                    text = stringResource(if (wordWrap) R.string.editor_wrap_on else R.string.editor_wrap_off),
                     style = MaterialTheme.typography.labelSmall,
                     color = colors.gutterText,
                 )
                 Text(
-                    text = "UTF-8",
+                    text = stringResource(R.string.editor_encoding_utf8),
                     style = MaterialTheme.typography.labelSmall,
                     color = colors.gutterText,
                 )
@@ -520,7 +558,7 @@ internal fun TextEditorErrorView(
         )
         Spacer(Modifier.height(16.dp))
         Text(
-            text = "Unable to read file",
+            text = stringResource(R.string.editor_unable_to_read),
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold,
         )
@@ -532,7 +570,7 @@ internal fun TextEditorErrorView(
         )
         Spacer(Modifier.height(16.dp))
         Button(onClick = onOpenExternal) {
-            Text("Open in external app")
+            Text(stringResource(R.string.action_open_in_external_app))
         }
     }
 }
@@ -565,16 +603,16 @@ internal fun TextEditorDialogs(
     if (showSaveConfirmDialog) {
         AlertDialog(
             onDismissRequest = onDismissSaveConfirmDialog,
-            title = { Text("Save changes?") },
-            text = { Text("Are you sure you want to save changes to \"$fileName\"?") },
+            title = { Text(stringResource(R.string.editor_save_changes_title)) },
+            text = { Text(stringResource(R.string.editor_save_confirm_message, fileName)) },
             confirmButton = {
                 Button(onClick = onConfirmSave) {
-                    Text("Save")
+                    Text(stringResource(R.string.editor_save))
                 }
             },
             dismissButton = {
                 TextButton(onClick = onDismissSaveConfirmDialog) {
-                    Text("Cancel")
+                    Text(stringResource(R.string.action_cancel))
                 }
             },
         )
@@ -583,20 +621,20 @@ internal fun TextEditorDialogs(
     if (showUnsavedDialog) {
         AlertDialog(
             onDismissRequest = onDismissUnsavedDialog,
-            title = { Text("Save changes?") },
-            text = { Text("You have unsaved edits in \"$fileName\". Do you want to save your changes before closing?") },
+            title = { Text(stringResource(R.string.editor_save_changes_title)) },
+            text = { Text(stringResource(R.string.editor_unsaved_message, fileName)) },
             confirmButton = {
                 Button(onClick = onConfirmSaveAndClose) {
-                    Text("Save & Exit")
+                    Text(stringResource(R.string.editor_save_and_exit))
                 }
             },
             dismissButton = {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     TextButton(onClick = onConfirmDiscard) {
-                        Text("Discard")
+                        Text(stringResource(R.string.editor_discard))
                     }
                     TextButton(onClick = onDismissUnsavedDialog) {
-                        Text("Cancel")
+                        Text(stringResource(R.string.action_cancel))
                     }
                 }
             },
@@ -606,26 +644,28 @@ internal fun TextEditorDialogs(
     if (showLargeFileEditDialog) {
         AlertDialog(
             onDismissRequest = onDismissLargeFileDialog,
-            title = { Text("Large file warning") },
+            title = { Text(stringResource(R.string.editor_large_file_warning_title)) },
             text = {
                 Text(
-                    "This file is ${formatSize(fileLength)} ($totalLines lines). Editing very large files in " +
-                        "the editor may cause lag or high memory usage.\n\n" +
-                        "Would you like to edit directly or open in an external editor?",
+                    stringResource(
+                        R.string.editor_large_file_warning_message,
+                        formatSize(fileLength),
+                        pluralStringResource(R.plurals.editor_lines, totalLines, totalLines),
+                    ),
                 )
             },
             confirmButton = {
                 Button(onClick = onConfirmLargeFileEdit) {
-                    Text("Edit anyway")
+                    Text(stringResource(R.string.editor_edit_anyway))
                 }
             },
             dismissButton = {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = onOpenExternalLargeFile) {
-                        Text("Open external")
+                        Text(stringResource(R.string.editor_open_external))
                     }
                     TextButton(onClick = onDismissLargeFileDialog) {
-                        Text("Cancel")
+                        Text(stringResource(R.string.action_cancel))
                     }
                 }
             },
@@ -635,22 +675,24 @@ internal fun TextEditorDialogs(
     if (showFileTooLargeDialog) {
         AlertDialog(
             onDismissRequest = onDismissFileTooLargeDialog,
-            title = { Text("File too large") },
+            title = { Text(stringResource(R.string.editor_file_too_large_title)) },
             text = {
                 Text(
-                    "This file is ${formatSize(fileSize)}. Files larger than " +
-                        "${formatSize(MAX_SUPPORTED_FILE_SIZE)} cannot be opened in the built-in text editor " +
-                        "to prevent memory exhaustion.\n\nWould you like to open it in an external app?",
+                    stringResource(
+                        R.string.editor_file_too_large_dialog_message,
+                        formatSize(fileSize),
+                        formatSize(MAX_SUPPORTED_FILE_SIZE),
+                    ),
                 )
             },
             confirmButton = {
                 Button(onClick = onOpenExternalFileTooLarge) {
-                    Text("Open external")
+                    Text(stringResource(R.string.editor_open_external))
                 }
             },
             dismissButton = {
                 TextButton(onClick = onDismissFileTooLargeDialog) {
-                    Text("Close")
+                    Text(stringResource(R.string.action_close))
                 }
             },
         )
@@ -659,25 +701,27 @@ internal fun TextEditorDialogs(
     if (showLargeFileOpenDialog) {
         AlertDialog(
             onDismissRequest = onDismissLargeFileOpenDialog,
-            title = { Text("Open large file?") },
+            title = { Text(stringResource(R.string.editor_open_large_file_title)) },
             text = {
                 Text(
-                    "This file is ${formatSize(fileSize)}. Loading and parsing large files in memory " +
-                        "may take a moment.\n\nWould you like to continue or open in an external app?",
+                    stringResource(
+                        R.string.editor_open_large_file_message,
+                        formatSize(fileSize),
+                    ),
                 )
             },
             confirmButton = {
                 Button(onClick = onConfirmLargeFileOpen) {
-                    Text("Open anyway")
+                    Text(stringResource(R.string.editor_open_anyway))
                 }
             },
             dismissButton = {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = onOpenExternalLargeFileOpen) {
-                        Text("Open external")
+                        Text(stringResource(R.string.editor_open_external))
                     }
                     TextButton(onClick = onDismissLargeFileOpenDialog) {
-                        Text("Cancel")
+                        Text(stringResource(R.string.action_cancel))
                     }
                 }
             },

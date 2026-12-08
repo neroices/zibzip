@@ -1,8 +1,13 @@
 package dev.neroices.zibzip.ui.editor
 
+import androidx.annotation.StringRes
+import dev.neroices.zibzip.R
 import java.util.Locale
 
-enum class SyntaxLanguage(val displayName: String) {
+enum class SyntaxLanguage(
+    val displayName: String,
+    @param:StringRes val labelRes: Int? = null,
+) {
     Kotlin("Kotlin"),
     Java("Java"),
     Python("Python"),
@@ -12,7 +17,7 @@ enum class SyntaxLanguage(val displayName: String) {
     C("C"),
     Cpp("C++"),
     Go("Go"),
-    Shell("Shell Script"),
+    Shell("Shell Script", R.string.lang_shell_script),
     Html("HTML"),
     Xml("XML"),
     Css("CSS"),
@@ -21,10 +26,10 @@ enum class SyntaxLanguage(val displayName: String) {
     Toml("TOML"),
     Sql("SQL"),
     Markdown("Markdown"),
-    Properties("Properties / INI"),
-    Lrc("Lyrics (LRC)"),
-    Diff("Diff / Patch"),
-    PlainText("Plain Text");
+    Properties("Properties / INI", R.string.lang_properties_ini),
+    Lrc("Lyrics (LRC)", R.string.lang_lyrics_lrc),
+    Diff("Diff / Patch", R.string.lang_diff_patch),
+    PlainText("Plain Text", R.string.lang_plain_text);
 
     companion object {
         fun detect(fileName: String): SyntaxLanguage {

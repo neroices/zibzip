@@ -46,11 +46,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.neroices.zibzip.R
 import dev.neroices.zibzip.zibZipApp
 
 @Composable
@@ -64,6 +67,7 @@ fun MarkdownViewer(
     contentPadding: PaddingValues = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val colorScheme = MaterialTheme.colorScheme
     val blocks = remember(content) { MarkdownParser.parse(content) }
 
@@ -137,8 +141,9 @@ fun MarkdownViewer(
                             searchCaseSensitive = searchCaseSensitive,
                             onCopy = {
                                 val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                clipboard.setPrimaryClip(ClipData.newPlainText("Code snippet", block.code))
-                                context.zibZipApp.toast("Copied code to clipboard")
+                                val clipLabel = resources.getString(R.string.markdown_code_clip_label)
+                                clipboard.setPrimaryClip(ClipData.newPlainText(clipLabel, block.code))
+                                context.zibZipApp.toast(resources.getString(R.string.markdown_code_copied))
                             },
                         )
                     }
@@ -231,7 +236,9 @@ fun MarkdownViewer(
                         ) {
                             Icon(
                                 imageVector = if (block.checked) Icons.Rounded.CheckBox else Icons.Rounded.CheckBoxOutlineBlank,
-                                contentDescription = if (block.checked) "Completed" else "Incomplete",
+                                contentDescription = stringResource(
+                                    if (block.checked) R.string.markdown_task_completed else R.string.markdown_task_incomplete,
+                                ),
                                 tint = if (block.checked) primaryColor else colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
                                 modifier = Modifier
                                     .size(20.dp)
@@ -409,7 +416,11 @@ private fun CodeBlockView(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = if (block.language.isNotEmpty()) block.language.uppercase() else "TEXT",
+                    text = if (block.language.isNotEmpty()) {
+                        block.language.uppercase()
+                    } else {
+                        stringResource(R.string.markdown_plain_code_tag)
+                    },
                     fontFamily = FontFamily.Monospace,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
@@ -421,7 +432,7 @@ private fun CodeBlockView(
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.ContentCopy,
-                        contentDescription = "Copy code",
+                        contentDescription = stringResource(R.string.markdown_copy_code),
                         tint = colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(16.dp),
                     )
