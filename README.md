@@ -87,6 +87,10 @@ Builds the host Rust library (`cargoBuildHost`) and runs unit tests and Detekt:
 ./gradlew testDebugUnitTest detekt
 ```
 
+## Translations
+
+Community translations are welcome through GitHub pull requests. See [the translation guide](TRANSLATING.md) to add or update a `values-<lang>/strings.xml` file and verify it with `./gradlew lintDebug`.
+
 ## License
 
 Licensed under the [GNU General Public License v3.0](LICENSE).
