@@ -668,7 +668,11 @@
     <string name="lib_sora_purpose">Code editor component with syntax highlighting</string>
     <string name="lib_shizuku_purpose">Privileged IPC service for browsing and managing Android/data and Android/obb</string>
 
-    <!-- Audio playback fallbacks -->
+    <!-- Updates & audio playback fallbacks -->
+    <string name="update_error_check">Unable to check updates</string>
+    <string name="update_error_download">Download failed</string>
+    <string name="update_error_file_missing">Update file not found</string>
+    <string name="update_error_installer">Unable to open package installer</string>
     <string name="audio_error_playing">Error playing %1$s</string>
     <string name="audio_failed_to_play">Failed to play: %1$s</string>
 </resources>

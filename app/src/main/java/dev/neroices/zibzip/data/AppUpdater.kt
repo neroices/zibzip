@@ -7,6 +7,7 @@ import android.provider.Settings
 import androidx.core.content.FileProvider
 import androidx.core.net.toUri
 import dev.neroices.zibzip.BuildConfig
+import dev.neroices.zibzip.R
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -209,7 +210,9 @@ class AppUpdater(
                 throw e
             } catch (e: Exception) {
                 if (!silent) {
-                    _state.value = UpdateState.Error(e.message?.takeIf { it.isNotBlank() } ?: "Unable to check updates")
+                    _state.value = UpdateState.Error(
+                        e.message?.takeIf { it.isNotBlank() } ?: context.getString(R.string.update_error_check),
+                    )
                 }
             }
         }
@@ -234,7 +237,9 @@ class AppUpdater(
                 }
                 throw e
             } catch (e: Exception) {
-                _state.value = UpdateState.Error(e.message?.takeIf { it.isNotBlank() } ?: "Download failed")
+                _state.value = UpdateState.Error(
+                    e.message?.takeIf { it.isNotBlank() } ?: context.getString(R.string.update_error_download),
+                )
             }
         }
     }
@@ -242,7 +247,7 @@ class AppUpdater(
     fun installDownloadedApk(apkPath: String): Boolean {
         val file = File(apkPath)
         if (!file.exists()) {
-            _state.value = UpdateState.Error("Update file not found")
+            _state.value = UpdateState.Error(context.getString(R.string.update_error_file_missing))
             return false
         }
         return installApk(file)
@@ -322,7 +327,9 @@ class AppUpdater(
             _promptRelease.value = null
             true
         } catch (e: Exception) {
-            _state.value = UpdateState.Error(e.message?.takeIf { it.isNotBlank() } ?: "Unable to open package installer")
+            _state.value = UpdateState.Error(
+                e.message?.takeIf { it.isNotBlank() } ?: context.getString(R.string.update_error_installer),
+            )
             false
         }
     }
