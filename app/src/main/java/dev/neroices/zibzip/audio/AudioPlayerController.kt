@@ -10,6 +10,7 @@ import android.media.MediaMetadataRetriever
 import android.media.MediaPlayer
 import android.os.Build
 import androidx.compose.runtime.Immutable
+import dev.neroices.zibzip.R
 import dev.neroices.zibzip.domain.FileTypes
 import dev.neroices.zibzip.domain.formatSize
 import dev.neroices.zibzip.service.AudioPlayerService
@@ -157,7 +158,7 @@ class AudioPlayerController(private val context: Context) {
 
             player.setOnErrorListener { mp, _, _ ->
                 if (mp != mediaPlayer) return@setOnErrorListener true
-                context.zibZipApp.toast("Error playing ${track.name}")
+                context.zibZipApp.toast(context.getString(R.string.audio_error_playing, track.name))
                 stopAndClose()
                 true
             }
@@ -167,7 +168,8 @@ class AudioPlayerController(private val context: Context) {
             loadMetadataAsync(track)
             AudioPlayerService.start(context)
         } catch (e: Exception) {
-            context.zibZipApp.toast("Failed to play: ${e.message}")
+            val reason = e.message?.takeIf { it.isNotBlank() } ?: context.getString(R.string.error_operation_failed)
+            context.zibZipApp.toast(context.getString(R.string.audio_failed_to_play, reason))
             stopAndClose()
         }
     }

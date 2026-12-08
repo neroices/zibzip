@@ -667,4 +667,8 @@
     <string name="lib_haze_purpose">Realtime frosted glass blur effects for floating navigation and toolbars</string>
     <string name="lib_sora_purpose">Code editor component with syntax highlighting</string>
     <string name="lib_shizuku_purpose">Privileged IPC service for browsing and managing Android/data and Android/obb</string>
+
+    <!-- Audio playback fallbacks -->
+    <string name="audio_error_playing">Error playing %1$s</string>
+    <string name="audio_failed_to_play">Failed to play: %1$s</string>
 </resources>
