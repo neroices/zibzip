@@ -1,5 +1,6 @@
 package dev.neroices.zibzip.ui.settings
 
+import dev.neroices.zibzip.R
 import dev.neroices.zibzip.data.AppSettings
 import dev.neroices.zibzip.data.FolderLayout
 import dev.neroices.zibzip.data.ItemSize
@@ -8,6 +9,7 @@ import dev.neroices.zibzip.data.UpdateRelease
 import dev.neroices.zibzip.data.UpdateState
 import dev.neroices.zibzip.domain.SortField
 import dev.neroices.zibzip.domain.SortOption
+import dev.neroices.zibzip.ui.UiText
 import dev.neroices.zibzip.ui.components.formatDownloadProgress
 import dev.neroices.zibzip.ui.components.formatReleaseMeta
 import dev.neroices.zibzip.ui.components.formatVersionLabel
@@ -22,26 +24,32 @@ class SettingsScreenTest {
 
     @Test
     fun `emptyTrashTitle shows size only when loaded trash has positive bytes`() {
-        assertEquals("Empty trash", emptyTrashTitle(TrashUiState.Loading))
-        assertEquals("Empty trash", emptyTrashTitle(TrashUiState.Error))
-        assertEquals("Empty trash", emptyTrashTitle(TrashUiState.Loaded(TrashStats(count = 0, totalBytes = 0L))))
+        assertEquals(UiText.res(R.string.settings_empty_trash), emptyTrashTitle(TrashUiState.Loading))
+        assertEquals(UiText.res(R.string.settings_empty_trash), emptyTrashTitle(TrashUiState.Error))
         assertEquals(
-            "Empty trash (2.0 KB)",
+            UiText.res(R.string.settings_empty_trash),
+            emptyTrashTitle(TrashUiState.Loaded(TrashStats(count = 0, totalBytes = 0L))),
+        )
+        assertEquals(
+            UiText.res(R.string.settings_empty_trash_size, "2.0 KB"),
             emptyTrashTitle(TrashUiState.Loaded(TrashStats(count = 2, totalBytes = 2048L))),
         )
     }
 
     @Test
     fun `emptyTrashSubtitle handles loading, error, empty, singular, and plural states`() {
-        assertEquals("Checking trash...", emptyTrashSubtitle(TrashUiState.Loading))
-        assertEquals("Unable to read trash status", emptyTrashSubtitle(TrashUiState.Error))
-        assertEquals("Trash is empty", emptyTrashSubtitle(TrashUiState.Loaded(TrashStats(count = 0, totalBytes = 0L))))
+        assertEquals(UiText.res(R.string.settings_trash_checking), emptyTrashSubtitle(TrashUiState.Loading))
+        assertEquals(UiText.res(R.string.settings_trash_read_error), emptyTrashSubtitle(TrashUiState.Error))
         assertEquals(
-            "1 item · 512 B in trash",
+            UiText.res(R.string.trash_is_empty),
+            emptyTrashSubtitle(TrashUiState.Loaded(TrashStats(count = 0, totalBytes = 0L))),
+        )
+        assertEquals(
+            UiText.plural(R.plurals.settings_trash_items_summary, 1, 1, "512 B"),
             emptyTrashSubtitle(TrashUiState.Loaded(TrashStats(count = 1, totalBytes = 512L))),
         )
         assertEquals(
-            "3 items · 1.0 KB in trash",
+            UiText.plural(R.plurals.settings_trash_items_summary, 3, 3, "1.0 KB"),
             emptyTrashSubtitle(TrashUiState.Loaded(TrashStats(count = 3, totalBytes = 1024L))),
         )
     }
@@ -49,11 +57,11 @@ class SettingsScreenTest {
     @Test
     fun `emptyTrashConfirmMessage uses consistent casing and optional byte label`() {
         assertEquals(
-            "All items in trash will be permanently deleted.\n\nThis cannot be undone.",
+            UiText.res(R.string.settings_empty_trash_confirm_all),
             emptyTrashConfirmMessage(TrashUiState.Error),
         )
         assertEquals(
-            "All items (1.0 KB) in trash will be permanently deleted.\n\nThis cannot be undone.",
+            UiText.res(R.string.settings_empty_trash_confirm_all_sized, "1.0 KB"),
             emptyTrashConfirmMessage(TrashUiState.Loaded(TrashStats(count = 1, totalBytes = 1024L))),
         )
     }
@@ -75,21 +83,37 @@ class SettingsScreenTest {
     @Test
     fun `filesSettingsSummary reflects layout, item size, and sort field`() {
         val defaults = AppSettings()
-        assertEquals("List · Medium · Sort by name", filesSettingsSummary(defaults))
+        assertEquals(
+            UiText.res(
+                R.string.settings_files_summary,
+                UiText.res(R.string.settings_layout_list),
+                UiText.res(R.string.settings_item_size_medium),
+                UiText.res(R.string.sort_field_name),
+            ),
+            filesSettingsSummary(defaults),
+        )
 
         val custom = defaults.copy(
             folderLayout = FolderLayout.Grid,
             itemSize = ItemSize.Large,
             sort = SortOption(field = SortField.Date),
         )
-        assertEquals("Grid · Large · Sort by date", filesSettingsSummary(custom))
+        assertEquals(
+            UiText.res(
+                R.string.settings_files_summary,
+                UiText.res(R.string.settings_layout_grid),
+                UiText.res(R.string.settings_item_size_large),
+                UiText.res(R.string.sort_field_date),
+            ),
+            filesSettingsSummary(custom),
+        )
     }
 
     @Test
     fun `updateRowSubtitle summarizes every UpdateState`() {
-        assertEquals("Check GitHub for new releases", updateRowSubtitle(UpdateState.Idle))
-        assertEquals("Checking for updates", updateRowSubtitle(UpdateState.Checking))
-        assertEquals("Up to date", updateRowSubtitle(UpdateState.UpToDate))
+        assertEquals(UiText.res(R.string.settings_updates_idle_subtitle), updateRowSubtitle(UpdateState.Idle))
+        assertEquals(UiText.res(R.string.settings_updates_checking), updateRowSubtitle(UpdateState.Checking))
+        assertEquals(UiText.res(R.string.settings_updates_up_to_date), updateRowSubtitle(UpdateState.UpToDate))
         val release = UpdateRelease(
             versionName = "0.2.0-alpha.2",
             tagName = "v0.2.0-alpha.2",
@@ -101,10 +125,19 @@ class SettingsScreenTest {
             sizeBytes = 1024L,
             preRelease = true,
         )
-        assertEquals("Update available: 0.2.0-alpha.2", updateRowSubtitle(UpdateState.Available(release)))
-        assertEquals("Downloading 0.2.0-alpha.2", updateRowSubtitle(UpdateState.Downloading(release, 100L, 1024L)))
-        assertEquals("Ready to install 0.2.0-alpha.2", updateRowSubtitle(UpdateState.ReadyToInstall(release, "/tmp/a.apk")))
-        assertEquals("Update check failed", updateRowSubtitle(UpdateState.Error("HTTP 500")))
+        assertEquals(
+            UiText.res(R.string.settings_updates_available_version, "0.2.0-alpha.2"),
+            updateRowSubtitle(UpdateState.Available(release)),
+        )
+        assertEquals(
+            UiText.res(R.string.settings_updates_downloading_version, "0.2.0-alpha.2"),
+            updateRowSubtitle(UpdateState.Downloading(release, 100L, 1024L)),
+        )
+        assertEquals(
+            UiText.res(R.string.settings_updates_ready_version, "0.2.0-alpha.2"),
+            updateRowSubtitle(UpdateState.ReadyToInstall(release, "/tmp/a.apk")),
+        )
+        assertEquals(UiText.res(R.string.settings_updates_check_failed), updateRowSubtitle(UpdateState.Error("HTTP 500")))
     }
 
     @Test
@@ -148,31 +181,31 @@ class SettingsScreenTest {
             preRelease = false,
         )
         assertEquals(
-            "v0.2.0-alpha.1" to "Check GitHub Releases for newer builds",
+            UiText.Dynamic("v0.2.0-alpha.1") to UiText.res(R.string.settings_updates_idle_detail),
             updateStatusCopy("0.2.0-alpha.1", UpdateState.Idle),
         )
         assertEquals(
-            "Checking for updates" to "v0.2.0-alpha.1",
+            UiText.res(R.string.settings_updates_checking) to UiText.Dynamic("v0.2.0-alpha.1"),
             updateStatusCopy("0.2.0-alpha.1", UpdateState.Checking),
         )
         assertEquals(
-            "Up to date" to "v0.2.0-alpha.1",
+            UiText.res(R.string.settings_updates_up_to_date) to UiText.Dynamic("v0.2.0-alpha.1"),
             updateStatusCopy("0.2.0-alpha.1", UpdateState.UpToDate),
         )
         assertEquals(
-            "Update available" to "v0.2.0-alpha.1 → v0.2.0-alpha.2 · 1.0 KB",
+            UiText.res(R.string.update_available_title) to UiText.Dynamic("v0.2.0-alpha.1 → v0.2.0-alpha.2 · 1.0 KB"),
             updateStatusCopy("0.2.0-alpha.1", UpdateState.Available(release)),
         )
         assertEquals(
-            "Downloading v0.2.0-alpha.2" to "512 B / 1.0 KB",
+            UiText.res(R.string.settings_updates_downloading_version, "v0.2.0-alpha.2") to UiText.Dynamic("512 B / 1.0 KB"),
             updateStatusCopy("0.2.0-alpha.1", UpdateState.Downloading(release, 512L, 1024L)),
         )
         assertEquals(
-            "Ready to install" to "v0.2.0-alpha.1 → v0.2.0-alpha.2 · 1.0 KB",
+            UiText.res(R.string.update_ready_title) to UiText.Dynamic("v0.2.0-alpha.1 → v0.2.0-alpha.2 · 1.0 KB"),
             updateStatusCopy("0.2.0-alpha.1", UpdateState.ReadyToInstall(release, "/tmp/a.apk")),
         )
         assertEquals(
-            "Update check failed" to "HTTP 500",
+            UiText.res(R.string.settings_updates_check_failed) to UiText.Dynamic("HTTP 500"),
             updateStatusCopy("0.2.0-alpha.1", UpdateState.Error("HTTP 500")),
         )
     }

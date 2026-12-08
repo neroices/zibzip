@@ -5,6 +5,7 @@ import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
@@ -91,9 +92,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -117,6 +120,8 @@ import dev.neroices.zibzip.data.TrashStats
 import dev.neroices.zibzip.data.UpdateState
 import dev.neroices.zibzip.domain.SortField
 import dev.neroices.zibzip.domain.formatSize
+import dev.neroices.zibzip.ui.UiText
+import dev.neroices.zibzip.ui.asString
 import dev.neroices.zibzip.ui.components.ConfirmDialog
 import dev.neroices.zibzip.ui.components.FloatingDropdownMenu
 import dev.neroices.zibzip.ui.components.FloatingMenuItem
@@ -128,6 +133,7 @@ import dev.neroices.zibzip.ui.components.formatDownloadProgress
 import dev.neroices.zibzip.ui.components.formatReleaseMeta
 import dev.neroices.zibzip.ui.components.formatVersionLabel
 import dev.neroices.zibzip.ui.files.LocalFloatingBarClearance
+import dev.neroices.zibzip.ui.labelRes
 import dev.neroices.zibzip.ui.shareTextFile
 import dev.neroices.zibzip.zibZipApp
 import java.io.OutputStream
@@ -137,132 +143,137 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** Open-source engine & library credits. */
-data class Library(val name: String, val purpose: String, val license: String, val url: String)
+data class Library(
+    val name: String,
+    @param:StringRes val purposeRes: Int,
+    val license: String,
+    val url: String,
+)
 
 val OpenSourceLibraries = listOf(
     Library(
         "zip (deflate-zlib-ng)",
-        "ZIP compression, extraction, and AES encryption",
+        R.string.lib_zip_purpose,
         "MIT",
         "https://github.com/zip-rs/zip2",
     ),
     Library(
         "sevenz-rust2",
-        "7-Zip LZMA, LZMA2, and AES archive compression and decompression",
+        R.string.lib_sevenz_purpose,
         "Apache-2.0",
         "https://github.com/hasenbanck/sevenz-rust2",
     ),
     Library(
         "rars",
-        "RAR archive creation, extraction, and inspection",
+        R.string.lib_rars_purpose,
         "Apache-2.0",
         "https://github.com/bitplane/rars",
     ),
     Library(
         "rayon",
-        "Parallel multi-threaded file scanning and sorting",
+        R.string.lib_rayon_purpose,
         "MIT / Apache-2.0",
         "https://github.com/rayon-rs/rayon",
     ),
     Library(
         "flate2",
-        "DEFLATE and GZIP compression and decompression",
+        R.string.lib_flate2_purpose,
         "MIT / Apache-2.0",
         "https://github.com/rust-lang/flate2-rs",
     ),
     Library(
         "zstd",
-        "Zstandard compression and decompression codecs",
+        R.string.lib_zstd_purpose,
         "MIT / Apache-2.0",
         "https://github.com/gyscos/zstd-rs",
     ),
     Library(
         "tar",
-        "TAR archive reading, creation, and extraction",
+        R.string.lib_tar_purpose,
         "MIT / Apache-2.0",
         "https://github.com/composefs/tar-rs",
     ),
     Library(
         "bzip2 (libbz2-rs-sys)",
-        "Pure-Rust BZIP2 compression and decompression",
+        R.string.lib_bzip2_purpose,
         "MIT / Apache-2.0",
         "https://github.com/trifectatechfoundation/bzip2-rs",
     ),
     Library(
         "lzma-rust2",
-        "Pure-Rust LZMA, LZMA2, and XZ streaming compression and decompression",
+        R.string.lib_lzma_purpose,
         "Apache-2.0",
         "https://github.com/hasenbanck/lzma-rust2",
     ),
     Library(
         "walkdir",
-        "Fast recursive directory traversal for file scanning and search",
+        R.string.lib_walkdir_purpose,
         "Unlicense / MIT",
         "https://github.com/BurntSushi/walkdir",
     ),
     Library(
         "chrono",
-        "Date and time handling for entry modification timestamps",
+        R.string.lib_chrono_purpose,
         "MIT / Apache-2.0",
         "https://github.com/chronotope/chrono",
     ),
     Library(
         "jni",
-        "Rust JNI bindings for Kotlin and Android runtime interoperability",
+        R.string.lib_jni_purpose,
         "MIT / Apache-2.0",
         "https://github.com/jni-rs/jni-rs",
     ),
     Library(
         "Jetpack Compose",
-        "Declarative UI toolkit for Android",
+        R.string.lib_compose_purpose,
         "Apache-2.0",
         "https://developer.android.com/compose",
     ),
     Library(
         "Material 3",
-        "Material Design 3 components and dynamic theming",
+        R.string.lib_material3_purpose,
         "Apache-2.0",
         "https://m3.material.io",
     ),
     Library(
         "Kotlinx Coroutines",
-        "Asynchronous programming and structured concurrency",
+        R.string.lib_coroutines_purpose,
         "Apache-2.0",
         "https://github.com/Kotlin/kotlinx.coroutines",
     ),
     Library(
         "AndroidX",
-        "Activity Compose, Core KTX, and Lifecycle architecture components",
+        R.string.lib_androidx_purpose,
         "Apache-2.0",
         "https://developer.android.com/jetpack/androidx",
     ),
     Library(
         "AndroidX Media3 (ExoPlayer)",
-        "Video and media playback engine, UI components, and media session integration",
+        R.string.lib_media3_purpose,
         "Apache-2.0",
         "https://developer.android.com/media/media3",
     ),
     Library(
         "Kotlinx Serialization",
-        "Structured JSON serialization for trash metadata and app settings",
+        R.string.lib_serialization_purpose,
         "Apache-2.0",
         "https://github.com/Kotlin/kotlinx.serialization",
     ),
     Library(
         "Haze",
-        "Realtime frosted glass blur effects for floating navigation and toolbars",
+        R.string.lib_haze_purpose,
         "Apache-2.0",
         "https://github.com/chrisbanes/haze",
     ),
     Library(
         "sora-editor",
-        "Code editor component with syntax highlighting",
+        R.string.lib_sora_purpose,
         "LGPL-2.1",
         "https://github.com/Rosemoe/sora-editor",
     ),
     Library(
         "Shizuku API",
-        "Privileged IPC service for browsing and managing Android/data and Android/obb",
+        R.string.lib_shizuku_purpose,
         "Apache-2.0",
         "https://github.com/RikkaApps/Shizuku-API",
     ),
@@ -278,35 +289,67 @@ enum class SettingsSubpage {
     Diagnostics,
 }
 
-internal fun updateRowSubtitle(state: UpdateState): String = when (state) {
-    UpdateState.Idle -> "Check GitHub for new releases"
-    UpdateState.Checking -> "Checking for updates"
-    UpdateState.UpToDate -> "Up to date"
-    is UpdateState.Available -> "Update available: ${state.release.versionName}"
-    is UpdateState.Downloading -> "Downloading ${state.release.versionName}"
-    is UpdateState.ReadyToInstall -> "Ready to install ${state.release.versionName}"
-    is UpdateState.Error -> "Update check failed"
+@get:StringRes
+private val ThemeMode.labelRes: Int
+    get() = when (this) {
+        ThemeMode.System -> R.string.settings_theme_system
+        ThemeMode.Light -> R.string.settings_theme_light
+        ThemeMode.Dark -> R.string.settings_theme_dark
+    }
+
+@get:StringRes
+private val FolderLayout.labelRes: Int
+    get() = when (this) {
+        FolderLayout.List -> R.string.settings_layout_list
+        FolderLayout.Grid -> R.string.settings_layout_grid
+    }
+
+@get:StringRes
+private val ItemSize.labelRes: Int
+    get() = when (this) {
+        ItemSize.Small -> R.string.settings_item_size_small
+        ItemSize.Medium -> R.string.settings_item_size_medium
+        ItemSize.Large -> R.string.settings_item_size_large
+    }
+
+internal fun updateRowSubtitle(state: UpdateState): UiText = when (state) {
+    UpdateState.Idle -> UiText.res(R.string.settings_updates_idle_subtitle)
+    UpdateState.Checking -> UiText.res(R.string.settings_updates_checking)
+    UpdateState.UpToDate -> UiText.res(R.string.settings_updates_up_to_date)
+    is UpdateState.Available -> UiText.res(R.string.settings_updates_available_version, state.release.versionName)
+    is UpdateState.Downloading -> UiText.res(R.string.settings_updates_downloading_version, state.release.versionName)
+    is UpdateState.ReadyToInstall -> UiText.res(R.string.settings_updates_ready_version, state.release.versionName)
+    is UpdateState.Error -> UiText.res(R.string.settings_updates_check_failed)
 }
 
 internal fun updateStatusCopy(
     currentVersion: String,
     state: UpdateState,
-): Pair<String, String> {
+    preReleaseLabel: String = "Pre-release",
+): Pair<UiText, UiText> {
     val currentLabel = formatVersionLabel(currentVersion)
     return when (state) {
-        UpdateState.Idle -> currentLabel to "Check GitHub Releases for newer builds"
-        UpdateState.Checking -> "Checking for updates" to currentLabel
-        UpdateState.UpToDate -> "Up to date" to currentLabel
-        is UpdateState.Available -> "Update available" to formatReleaseMeta(currentVersion, state.release)
-        is UpdateState.Downloading -> "Downloading ${formatVersionLabel(state.release.versionName)}" to
-            formatDownloadProgress(state.bytesDownloaded, state.totalBytes)
-        is UpdateState.ReadyToInstall -> "Ready to install" to formatReleaseMeta(currentVersion, state.release)
-        is UpdateState.Error -> "Update check failed" to state.message
+        UpdateState.Idle -> UiText.Dynamic(currentLabel) to UiText.res(R.string.settings_updates_idle_detail)
+        UpdateState.Checking -> UiText.res(R.string.settings_updates_checking) to UiText.Dynamic(currentLabel)
+        UpdateState.UpToDate -> UiText.res(R.string.settings_updates_up_to_date) to UiText.Dynamic(currentLabel)
+        is UpdateState.Available -> UiText.res(R.string.update_available_title) to
+            UiText.Dynamic(formatReleaseMeta(currentVersion, state.release, preReleaseLabel))
+        is UpdateState.Downloading -> UiText.res(
+            R.string.settings_updates_downloading_version,
+            formatVersionLabel(state.release.versionName),
+        ) to UiText.Dynamic(formatDownloadProgress(state.bytesDownloaded, state.totalBytes))
+        is UpdateState.ReadyToInstall -> UiText.res(R.string.update_ready_title) to
+            UiText.Dynamic(formatReleaseMeta(currentVersion, state.release, preReleaseLabel))
+        is UpdateState.Error -> UiText.res(R.string.settings_updates_check_failed) to UiText.Dynamic(state.message)
     }
 }
 
-internal fun filesSettingsSummary(settings: AppSettings): String =
-    "${settings.folderLayout.name} · ${settings.itemSize.name} · Sort by ${settings.sort.field.name.lowercase()}"
+internal fun filesSettingsSummary(settings: AppSettings): UiText = UiText.res(
+    R.string.settings_files_summary,
+    UiText.res(settings.folderLayout.labelRes),
+    UiText.res(settings.itemSize.labelRes),
+    UiText.res(settings.sort.field.labelRes),
+)
 
 internal sealed interface TrashUiState {
     data object Loading : TrashUiState
@@ -314,34 +357,36 @@ internal sealed interface TrashUiState {
     data object Error : TrashUiState
 }
 
-internal fun emptyTrashTitle(state: TrashUiState): String =
+internal fun emptyTrashTitle(state: TrashUiState): UiText =
     if (state is TrashUiState.Loaded && state.stats.totalBytes > 0L) {
-        "Empty trash (${formatSize(state.stats.totalBytes)})"
+        UiText.res(R.string.settings_empty_trash_size, formatSize(state.stats.totalBytes))
     } else {
-        "Empty trash"
+        UiText.res(R.string.settings_empty_trash)
     }
 
-internal fun emptyTrashSubtitle(state: TrashUiState): String = when (state) {
-    TrashUiState.Loading -> "Checking trash..."
-    TrashUiState.Error -> "Unable to read trash status"
+internal fun emptyTrashSubtitle(state: TrashUiState): UiText = when (state) {
+    TrashUiState.Loading -> UiText.res(R.string.settings_trash_checking)
+    TrashUiState.Error -> UiText.res(R.string.settings_trash_read_error)
     is TrashUiState.Loaded -> {
         if (state.stats.count == 0) {
-            "Trash is empty"
+            UiText.res(R.string.trash_is_empty)
         } else {
-            val unit = if (state.stats.count == 1) "item" else "items"
-            "${state.stats.count} $unit · ${formatSize(state.stats.totalBytes)} in trash"
+            UiText.plural(
+                R.plurals.settings_trash_items_summary,
+                state.stats.count,
+                state.stats.count,
+                formatSize(state.stats.totalBytes),
+            )
         }
     }
 }
 
-internal fun emptyTrashConfirmMessage(state: TrashUiState): String {
-    val sizeLabel = if (state is TrashUiState.Loaded && state.stats.totalBytes > 0L) {
-        " (${formatSize(state.stats.totalBytes)})"
+internal fun emptyTrashConfirmMessage(state: TrashUiState): UiText =
+    if (state is TrashUiState.Loaded && state.stats.totalBytes > 0L) {
+        UiText.res(R.string.settings_empty_trash_confirm_all_sized, formatSize(state.stats.totalBytes))
     } else {
-        ""
+        UiText.res(R.string.settings_empty_trash_confirm_all)
     }
-    return "All items$sizeLabel in trash will be permanently deleted.\n\nThis cannot be undone."
-}
 
 internal fun writeUtf8Text(openStream: () -> OutputStream?, content: String) {
     val stream = openStream() ?: error("Unable to open output stream")
@@ -352,7 +397,7 @@ private fun openExternalUri(context: Context, uriHandler: UriHandler, url: Strin
     try {
         uriHandler.openUri(url)
     } catch (_: Exception) {
-        context.zibZipApp.toast("No app found to open link")
+        context.zibZipApp.toast(context.getString(R.string.intent_no_app_open_link))
     }
 }
 
@@ -466,19 +511,20 @@ private fun MainSettingsPage(
     onNavigateToAbout: () -> Unit,
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val cs = MaterialTheme.colorScheme
     val updateState by context.zibZipApp.updater.state.collectAsStateWithLifecycle()
 
-    SettingsPageContainer(title = "Settings", onBack = onBack) {
-        SectionHeader(title = "Appearance")
+    SettingsPageContainer(title = stringResource(R.string.settings_title), onBack = onBack) {
+        SectionHeader(title = stringResource(R.string.settings_section_appearance))
         SettingsCard {
             SettingsDropdownRow(
                 icon = Icons.Outlined.SettingsBrightness,
-                title = "Theme",
-                subtitle = "App color mode",
+                title = stringResource(R.string.settings_theme_title),
+                subtitle = stringResource(R.string.settings_theme_subtitle),
                 options = ThemeMode.entries,
                 selected = settings.theme,
-                optionLabel = { if (it == ThemeMode.System) "System" else it.name },
+                optionLabel = { mode -> resources.getString(mode.labelRes) },
                 optionIcon = { mode ->
                     when (mode) {
                         ThemeMode.System -> Icons.Outlined.SettingsBrightness
@@ -493,8 +539,8 @@ private fun MainSettingsPage(
                 CardDivider()
                 SettingsSwitchRow(
                     icon = Icons.Outlined.ColorLens,
-                    title = "Dynamic color",
-                    subtitle = "Use colors from your wallpaper",
+                    title = stringResource(R.string.settings_dynamic_color_title),
+                    subtitle = stringResource(R.string.settings_dynamic_color_subtitle),
                     checked = settings.dynamicColor,
                     onCheckedChange = { onUpdate { s -> s.copy(dynamicColor = it) } },
                 )
@@ -503,30 +549,30 @@ private fun MainSettingsPage(
             CardDivider()
             SettingsSwitchRow(
                 icon = Icons.Outlined.BlurOn,
-                title = "Blur",
-                subtitle = "Translucent background on floating bars and media controls",
+                title = stringResource(R.string.settings_blur_title),
+                subtitle = stringResource(R.string.settings_blur_subtitle),
                 checked = settings.blur,
                 onCheckedChange = { onUpdate { s -> s.copy(blur = it) } },
             )
         }
 
-        SectionHeader(title = "Files")
+        SectionHeader(title = stringResource(R.string.settings_section_files))
         SettingsCard {
             SettingsActionRow(
-                title = "Files & display",
-                subtitle = filesSettingsSummary(settings),
+                title = stringResource(R.string.settings_files_title),
+                subtitle = filesSettingsSummary(settings).asString(),
                 icon = Icons.Outlined.Tune,
                 trailing = { ChevronTrailingIcon() },
                 onClick = onNavigateToFiles,
             )
         }
 
-        SectionHeader(title = "Storage")
+        SectionHeader(title = stringResource(R.string.settings_section_storage))
         SettingsCard {
             SettingsSwitchRow(
                 icon = Icons.Outlined.Delete,
-                title = "Trash",
-                subtitle = "Move deleted files to trash before permanent deletion",
+                title = stringResource(R.string.settings_trash_title),
+                subtitle = stringResource(R.string.settings_trash_subtitle),
                 checked = settings.useTrash,
                 onCheckedChange = { onUpdate { s -> s.copy(useTrash = it) } },
             )
@@ -555,8 +601,8 @@ private fun MainSettingsPage(
                         (trashState as? TrashUiState.Loaded)?.stats?.count != 0
 
                     SettingsActionRow(
-                        title = emptyTrashTitle(trashState),
-                        subtitle = emptyTrashSubtitle(trashState),
+                        title = emptyTrashTitle(trashState).asString(),
+                        subtitle = emptyTrashSubtitle(trashState).asString(),
                         icon = Icons.Outlined.DeleteSweep,
                         iconTint = cs.error,
                         enabled = canEmptyTrash,
@@ -566,14 +612,14 @@ private fun MainSettingsPage(
 
                     if (showEmptyConfirm) {
                         ConfirmDialog(
-                            title = "Empty trash?",
-                            message = emptyTrashConfirmMessage(trashState),
-                            confirmLabel = "Empty",
+                            title = stringResource(R.string.settings_empty_trash_confirm_title),
+                            message = emptyTrashConfirmMessage(trashState).asString(),
+                            confirmLabel = stringResource(R.string.action_empty),
                             onDismiss = { showEmptyConfirm = false },
                             onConfirm = {
                                 showEmptyConfirm = false
                                 val app = context.zibZipApp
-                                val started = app.runner.start("Emptying trash", trackSpeed = false) { p ->
+                                val started = app.runner.start(resources.getString(R.string.op_emptying_trash), trackSpeed = false) { p ->
                                     val count = app.trash.emptyTrash(p)
                                     trashState = try {
                                         TrashUiState.Loaded(app.trash.getTrashStats())
@@ -582,9 +628,13 @@ private fun MainSettingsPage(
                                     } catch (_: Exception) {
                                         TrashUiState.Error
                                     }
-                                    if (count > 0) "Emptied $count items from trash" else "Trash is already empty"
+                                    if (count > 0) {
+                                        resources.getQuantityString(R.plurals.op_emptied_trash, count, count)
+                                    } else {
+                                        resources.getString(R.string.settings_trash_already_empty)
+                                    }
                                 }
-                                if (!started) app.toast("Too many operations running")
+                                if (!started) app.toast(resources.getString(R.string.op_too_many_running))
                             },
                             isTrash = true,
                         )
@@ -593,11 +643,11 @@ private fun MainSettingsPage(
             }
         }
 
-        SectionHeader(title = "About")
+        SectionHeader(title = stringResource(R.string.settings_section_about))
         SettingsCard {
             SettingsActionRow(
-                title = "Updates",
-                subtitle = updateRowSubtitle(updateState),
+                title = stringResource(R.string.settings_updates_title),
+                subtitle = updateRowSubtitle(updateState).asString(),
                 icon = Icons.Outlined.SystemUpdate,
                 trailing = { ChevronTrailingIcon() },
                 onClick = onNavigateToUpdates,
@@ -605,8 +655,8 @@ private fun MainSettingsPage(
 
             CardDivider()
             SettingsActionRow(
-                title = "ZibZip",
-                subtitle = "Version ${BuildConfig.VERSION_NAME}",
+                title = stringResource(R.string.app_name),
+                subtitle = stringResource(R.string.settings_version_label, BuildConfig.VERSION_NAME),
                 leading = {
                     Image(
                         painter = painterResource(R.drawable.ic_app_logo),
@@ -645,8 +695,8 @@ private fun UpdatesPage(
         if (activeRelease == null) showWhatsNew = false
     }
 
-    SettingsPageContainer(title = "Updates", onBack = onBack) {
-        SectionHeader(title = "Status")
+    SettingsPageContainer(title = stringResource(R.string.settings_updates_title), onBack = onBack) {
+        SectionHeader(title = stringResource(R.string.settings_updates_status_section))
         SettingsCard {
             UpdateStatusCard(
                 state = state,
@@ -659,11 +709,11 @@ private fun UpdatesPage(
             )
         }
 
-        SectionHeader(title = "Preferences")
+        SectionHeader(title = stringResource(R.string.settings_updates_preferences_section))
         SettingsCard {
             SettingsSwitchRow(
-                title = "Check automatically",
-                subtitle = "Check GitHub Releases when opening ZibZip",
+                title = stringResource(R.string.settings_updates_auto_title),
+                subtitle = stringResource(R.string.settings_updates_auto_subtitle),
                 checked = settings.autoCheckUpdates,
                 onCheckedChange = { onUpdate { s -> s.copy(autoCheckUpdates = it) } },
             )
@@ -692,7 +742,13 @@ private fun UpdateStatusCard(
     onShowWhatsNew: () -> Unit,
     cs: androidx.compose.material3.ColorScheme,
 ) {
-    val (statusTitle, statusSubtitle) = updateStatusCopy(BuildConfig.VERSION_NAME, state)
+    val (statusTitleUi, statusSubtitleUi) = updateStatusCopy(
+        BuildConfig.VERSION_NAME,
+        state,
+        preReleaseLabel = stringResource(R.string.update_pre_release),
+    )
+    val statusTitle = statusTitleUi.asString()
+    val statusSubtitle = statusSubtitleUi.asString()
     val actionShape = RoundedCornerShape(8.dp)
 
     Column(
@@ -762,7 +818,7 @@ private fun UpdateStatusCard(
                 shape = actionShape,
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Text("Check for updates")
+                Text(stringResource(R.string.settings_updates_check_action))
             }
 
             UpdateState.Checking -> Unit
@@ -772,7 +828,7 @@ private fun UpdateStatusCard(
                 shape = actionShape,
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Text("Check again")
+                Text(stringResource(R.string.settings_updates_check_again))
             }
 
             is UpdateState.Error -> Button(
@@ -780,7 +836,7 @@ private fun UpdateStatusCard(
                 shape = actionShape,
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Text("Try again")
+                Text(stringResource(R.string.action_try_again))
             }
 
             is UpdateState.Available,
@@ -794,7 +850,7 @@ private fun UpdateStatusCard(
                     shape = actionShape,
                     modifier = Modifier.weight(1f),
                 ) {
-                    Text("What's new")
+                    Text(stringResource(R.string.update_whats_new))
                 }
                 when (state) {
                     is UpdateState.Available -> Button(
@@ -802,7 +858,7 @@ private fun UpdateStatusCard(
                         shape = actionShape,
                         modifier = Modifier.weight(1f),
                     ) {
-                        Text("Download")
+                        Text(stringResource(R.string.action_download))
                     }
 
                     is UpdateState.Downloading -> OutlinedButton(
@@ -810,7 +866,7 @@ private fun UpdateStatusCard(
                         shape = actionShape,
                         modifier = Modifier.weight(1f),
                     ) {
-                        Text("Cancel")
+                        Text(stringResource(R.string.action_cancel))
                     }
 
                     is UpdateState.ReadyToInstall -> Button(
@@ -818,7 +874,7 @@ private fun UpdateStatusCard(
                         shape = actionShape,
                         modifier = Modifier.weight(1f),
                     ) {
-                        Text("Install update")
+                        Text(stringResource(R.string.update_install))
                     }
                 }
             }
@@ -832,69 +888,74 @@ private fun FilesSettingsPage(
     onUpdate: ((AppSettings) -> AppSettings) -> Unit,
     onBack: () -> Unit,
 ) {
-    SettingsPageContainer(title = "Files & display", onBack = onBack) {
-        SectionHeader(title = "View")
+    val resources = LocalResources.current
+    SettingsPageContainer(title = stringResource(R.string.settings_files_title), onBack = onBack) {
+        SectionHeader(title = stringResource(R.string.settings_files_view_section))
         SettingsCard {
             SettingsSegmentedSelector(
-                label = "Layout",
+                label = stringResource(R.string.settings_layout_label),
                 options = FolderLayout.entries,
                 selected = settings.folderLayout,
-                optionLabel = { it.name },
+                optionLabel = { layout -> resources.getString(layout.labelRes) },
                 onSelect = { layout -> onUpdate { it.copy(folderLayout = layout) } },
             )
 
             CardDivider()
             SettingsSegmentedSelector(
-                label = "Item size",
+                label = stringResource(R.string.settings_item_size_label),
                 options = ItemSize.entries,
                 selected = settings.itemSize,
-                optionLabel = { it.name },
+                optionLabel = { size -> resources.getString(size.labelRes) },
                 onSelect = { size -> onUpdate { it.copy(itemSize = size) } },
             )
             Spacer(Modifier.height(8.dp))
         }
 
-        SectionHeader(title = "Default sort")
+        SectionHeader(title = stringResource(R.string.settings_default_sort_section))
         SettingsCard {
             SettingsDropdownRow(
-                title = "Sort by",
+                title = stringResource(R.string.settings_sort_by),
                 options = SortField.entries,
                 selected = settings.sort.field,
-                optionLabel = { it.name },
+                optionLabel = { field -> resources.getString(field.labelRes) },
                 onSelect = { field -> onUpdate { it.copy(sort = it.sort.copy(field = field)) } },
             )
 
             CardDivider()
             SettingsDropdownRow(
-                title = "Sort order",
+                title = stringResource(R.string.settings_sort_order),
                 options = listOf(true, false),
                 selected = settings.sort.ascending,
-                optionLabel = { if (it) "Ascending" else "Descending" },
+                optionLabel = { ascending ->
+                    resources.getString(
+                        if (ascending) R.string.sort_ascending else R.string.sort_descending,
+                    )
+                },
                 onSelect = { asc -> onUpdate { s -> s.copy(sort = s.sort.copy(ascending = asc)) } },
             )
 
             CardDivider()
             SettingsSwitchRow(
-                title = "Folders first",
+                title = stringResource(R.string.settings_folders_first),
                 subtitle = null,
                 checked = settings.sort.foldersFirst,
                 onCheckedChange = { onUpdate { s -> s.copy(sort = s.sort.copy(foldersFirst = it)) } },
             )
         }
 
-        SectionHeader(title = "Browsing")
+        SectionHeader(title = stringResource(R.string.settings_browsing_section))
         SettingsCard {
             SettingsSwitchRow(
-                title = "Show hidden files",
-                subtitle = "Files and folders starting with a dot",
+                title = stringResource(R.string.files_menu_show_hidden),
+                subtitle = stringResource(R.string.settings_show_hidden_subtitle),
                 checked = settings.showHidden,
                 onCheckedChange = { onUpdate { s -> s.copy(showHidden = it) } },
             )
 
             CardDivider()
             SettingsSwitchRow(
-                title = "Show \"..\" folder",
-                subtitle = "Navigate up to parent directory",
+                title = stringResource(R.string.files_menu_show_parent),
+                subtitle = stringResource(R.string.settings_show_parent_subtitle),
                 checked = settings.showParentFolder,
                 onCheckedChange = { onUpdate { s -> s.copy(showParentFolder = it) } },
             )
@@ -914,7 +975,7 @@ private fun AboutDeveloperPage(
     val uriHandler = LocalUriHandler.current
     val cs = MaterialTheme.colorScheme
 
-    SettingsPageContainer(title = "About", onBack = onBack) {
+    SettingsPageContainer(title = stringResource(R.string.settings_section_about), onBack = onBack) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -929,7 +990,7 @@ private fun AboutDeveloperPage(
                     .clip(CircleShape),
             )
             Text(
-                text = "ZibZip",
+                text = stringResource(R.string.app_name),
                 style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.SemiBold),
                 color = cs.onSurface,
                 modifier = Modifier.padding(top = 12.dp),
@@ -943,13 +1004,13 @@ private fun AboutDeveloperPage(
                     .padding(horizontal = 12.dp),
             ) {
                 Text(
-                    text = "Version ${BuildConfig.VERSION_NAME}",
+                    text = stringResource(R.string.settings_version_label, BuildConfig.VERSION_NAME),
                     style = MaterialTheme.typography.labelMedium,
                     color = cs.primary,
                 )
             }
             Text(
-                text = "An archive and file manager for Android, built with Jetpack Compose, Material 3, and a native Rust core",
+                text = stringResource(R.string.settings_about_tagline),
                 style = MaterialTheme.typography.bodySmall,
                 color = cs.onSurfaceVariant,
                 textAlign = TextAlign.Center,
@@ -967,14 +1028,14 @@ private fun AboutDeveloperPage(
                     .padding(horizontal = 12.dp),
             ) {
                 Text(
-                    text = "Licensed under GPL-3.0",
+                    text = stringResource(R.string.settings_about_license_badge),
                     style = MaterialTheme.typography.labelSmall,
                     color = cs.onSurfaceVariant,
                 )
             }
         }
 
-        SectionHeader(title = "Developer")
+        SectionHeader(title = stringResource(R.string.settings_developer_section))
         SettingsCard {
             Row(
                 modifier = Modifier
@@ -996,12 +1057,12 @@ private fun AboutDeveloperPage(
                         .padding(horizontal = 16.dp),
                 ) {
                     Text(
-                        text = "neroices",
+                        text = stringResource(R.string.settings_developer_name),
                         style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
                         color = cs.onSurface,
                     )
                     Text(
-                        text = "Developer & Maintainer",
+                        text = stringResource(R.string.settings_developer_role),
                         style = MaterialTheme.typography.bodySmall,
                         color = cs.onSurfaceVariant,
                     )
@@ -1010,8 +1071,8 @@ private fun AboutDeveloperPage(
 
             CardDivider()
             SettingsActionRow(
-                title = "GitHub",
-                subtitle = "@neroices",
+                title = stringResource(R.string.settings_github_label),
+                subtitle = stringResource(R.string.settings_github_handle),
                 leading = {
                     Icon(
                         painter = painterResource(R.drawable.ic_github),
@@ -1026,8 +1087,8 @@ private fun AboutDeveloperPage(
 
             CardDivider()
             SettingsActionRow(
-                title = "X",
-                subtitle = "@xeroices",
+                title = stringResource(R.string.settings_x_label),
+                subtitle = stringResource(R.string.settings_x_handle),
                 leading = {
                     Icon(
                         painter = painterResource(R.drawable.ic_x),
@@ -1042,19 +1103,19 @@ private fun AboutDeveloperPage(
 
             CardDivider()
             SettingsActionRow(
-                title = "Website",
-                subtitle = "Visit developer site",
+                title = stringResource(R.string.settings_website_title),
+                subtitle = stringResource(R.string.settings_website_subtitle),
                 icon = Icons.Outlined.Language,
                 trailing = { ExternalLinkTrailingIcon() },
                 onClick = { openExternalUri(context, uriHandler, "https://neroices.github.io") },
             )
         }
 
-        SectionHeader(title = "Resources")
+        SectionHeader(title = stringResource(R.string.settings_resources_section))
         SettingsCard {
             SettingsActionRow(
-                title = "Open source libraries",
-                subtitle = "Third-party components & licenses",
+                title = stringResource(R.string.settings_libraries_title),
+                subtitle = stringResource(R.string.settings_libraries_subtitle),
                 icon = Icons.Outlined.Description,
                 trailing = { ChevronTrailingIcon() },
                 onClick = onNavigateToLibraries,
@@ -1062,8 +1123,8 @@ private fun AboutDeveloperPage(
 
             CardDivider()
             SettingsActionRow(
-                title = "Diagnostics & logs",
-                subtitle = "Save logs, share diagnostics, or report issues",
+                title = stringResource(R.string.settings_diagnostics_title),
+                subtitle = stringResource(R.string.settings_diagnostics_subtitle),
                 icon = Icons.Outlined.BugReport,
                 trailing = { ChevronTrailingIcon() },
                 onClick = onNavigateToDiagnostics,
@@ -1077,6 +1138,7 @@ private fun DiagnosticsPage(
     onBack: () -> Unit,
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val uriHandler = LocalUriHandler.current
     val scope = rememberCoroutineScope()
     val logFileName = remember { CrashReportManager.getLogFileName() }
@@ -1093,11 +1155,11 @@ private fun DiagnosticsPage(
                         val report = CrashReportManager.buildFullDiagnosticReport()
                         writeUtf8Text({ context.contentResolver.openOutputStream(uri) }, report)
                     }
-                    context.zibZipApp.toast("Log saved successfully")
+                    context.zibZipApp.toast(resources.getString(R.string.settings_log_saved_toast))
                 } catch (e: CancellationException) {
                     throw e
                 } catch (_: Exception) {
-                    context.zibZipApp.toast("Failed to save log file")
+                    context.zibZipApp.toast(resources.getString(R.string.settings_log_save_failed_toast))
                 } finally {
                     isExporting = false
                 }
@@ -1105,12 +1167,12 @@ private fun DiagnosticsPage(
         }
     }
 
-    SettingsPageContainer(title = "Diagnostics", onBack = onBack) {
-        SectionHeader(title = "Logs")
+    SettingsPageContainer(title = stringResource(R.string.settings_diagnostics_page_title), onBack = onBack) {
+        SectionHeader(title = stringResource(R.string.settings_logs_section))
         SettingsCard {
             SettingsActionRow(
-                title = "Save log to file",
-                subtitle = "Choose folder to save $logFileName",
+                title = stringResource(R.string.settings_save_log_title),
+                subtitle = stringResource(R.string.settings_save_log_subtitle, logFileName),
                 icon = Icons.Outlined.FileDownload,
                 enabled = !isExporting,
                 tabularNumbers = true,
@@ -1119,8 +1181,8 @@ private fun DiagnosticsPage(
 
             CardDivider()
             SettingsActionRow(
-                title = "Share log",
-                subtitle = "Send log to other apps or nearby devices",
+                title = stringResource(R.string.settings_share_log_title),
+                subtitle = stringResource(R.string.settings_share_log_subtitle),
                 icon = Icons.Outlined.Share,
                 enabled = !isExporting,
                 trailing = { ExternalLinkTrailingIcon() },
@@ -1135,7 +1197,7 @@ private fun DiagnosticsPage(
                         } catch (e: CancellationException) {
                             throw e
                         } catch (_: Exception) {
-                            context.zibZipApp.toast("Failed to share log file")
+                            context.zibZipApp.toast(resources.getString(R.string.settings_log_share_failed_toast))
                         } finally {
                             isExporting = false
                         }
@@ -1144,11 +1206,11 @@ private fun DiagnosticsPage(
             )
         }
 
-        SectionHeader(title = "Support")
+        SectionHeader(title = stringResource(R.string.settings_support_section))
         SettingsCard {
             SettingsActionRow(
-                title = "Report an issue on GitHub",
-                subtitle = "Open issue tracker in browser",
+                title = stringResource(R.string.settings_report_issue_title),
+                subtitle = stringResource(R.string.settings_report_issue_subtitle),
                 leading = {
                     Icon(
                         painter = painterResource(R.drawable.ic_github),
@@ -1174,7 +1236,7 @@ private fun OpenSourceLibrariesPage(
     val uriHandler = LocalUriHandler.current
     val cs = MaterialTheme.colorScheme
 
-    SettingsPageContainer(title = "Open source libraries", onBack = onBack, verticalSpacing = 12.dp) {
+    SettingsPageContainer(title = stringResource(R.string.settings_libraries_title), onBack = onBack, verticalSpacing = 12.dp) {
         OpenSourceLibraries.forEach { lib ->
             Surface(
                 shape = RoundedCornerShape(16.dp),
@@ -1222,7 +1284,7 @@ private fun OpenSourceLibrariesPage(
                         }
                     }
                     Text(
-                        text = lib.purpose,
+                        text = stringResource(lib.purposeRes),
                         style = MaterialTheme.typography.bodySmall,
                         color = cs.onSurfaceVariant,
                         modifier = Modifier.padding(top = 8.dp),
@@ -1284,7 +1346,7 @@ private fun LicensePage(onBack: () -> Unit) {
         }
     }
 
-    SettingsPageFrame(title = "GPL-3.0 License", onBack = onBack) {
+    SettingsPageFrame(title = stringResource(R.string.settings_license_title), onBack = onBack) {
         SelectionContainer {
             LazyColumn(
                 modifier = Modifier
@@ -1300,14 +1362,14 @@ private fun LicensePage(onBack: () -> Unit) {
                 when {
                     blocks == null -> item {
                         Text(
-                            text = "Loading license",
+                            text = stringResource(R.string.settings_license_loading),
                             style = MaterialTheme.typography.bodySmall,
                             color = cs.onSurfaceVariant,
                         )
                     }
                     blocks.isEmpty() -> item {
                         Text(
-                            text = "Unable to load license text",
+                            text = stringResource(R.string.settings_license_load_failed),
                             style = MaterialTheme.typography.bodySmall,
                             color = cs.error,
                         )
@@ -1389,7 +1451,7 @@ private fun SubpageTopBar(title: String, onBack: () -> Unit) {
         IconButton(onClick = onBack) {
             Icon(
                 imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                contentDescription = "Back",
+                contentDescription = stringResource(R.string.action_back),
                 tint = cs.onSurface,
             )
         }

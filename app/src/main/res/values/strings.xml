@@ -135,6 +135,11 @@
         <item quantity="other">%d lines</item>
     </plurals>
 
+    <plurals name="settings_trash_items_summary">
+        <item quantity="one">%1$d item · %2$s in trash</item>
+        <item quantity="other">%1$d items · %2$s in trash</item>
+    </plurals>
+
     <!-- Common actions & labels -->
     <string name="action_cancel">Cancel</string>
     <string name="action_cancel_all">Cancel all</string>
@@ -551,4 +556,115 @@
     <string name="editor_opened_read_only">File is opened in read-only mode</string>
     <string name="editor_saved_named">Saved %1$s</string>
     <string name="editor_copied_all_toast">Copied all text to clipboard</string>
+
+    <!-- Settings, About, Diagnostics, and Libraries -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_section_appearance">Appearance</string>
+    <string name="settings_theme_title">Theme</string>
+    <string name="settings_theme_subtitle">App color mode</string>
+    <string name="settings_theme_system">System</string>
+    <string name="settings_theme_light">Light</string>
+    <string name="settings_theme_dark">Dark</string>
+    <string name="settings_dynamic_color_title">Dynamic color</string>
+    <string name="settings_dynamic_color_subtitle">Use colors from your wallpaper</string>
+    <string name="settings_blur_title">Blur</string>
+    <string name="settings_blur_subtitle">Translucent background on floating bars and media controls</string>
+    <string name="settings_section_files">Files</string>
+    <string name="settings_files_title">Files &amp; display</string>
+    <string name="settings_files_summary">%1$s · %2$s · Sort by %3$s</string>
+    <string name="settings_section_storage">Storage</string>
+    <string name="settings_trash_title">Trash</string>
+    <string name="settings_trash_subtitle">Move deleted files to trash before permanent deletion</string>
+    <string name="settings_empty_trash">Empty trash</string>
+    <string name="settings_empty_trash_size">Empty trash (%1$s)</string>
+    <string name="settings_trash_checking">Checking trash...</string>
+    <string name="settings_trash_read_error">Unable to read trash status</string>
+    <string name="settings_empty_trash_confirm_title">Empty trash?</string>
+    <string name="settings_empty_trash_confirm_all">All items in trash will be permanently deleted.\n\nThis cannot be undone.</string>
+    <string name="settings_empty_trash_confirm_all_sized">All items (%1$s) in trash will be permanently deleted.\n\nThis cannot be undone.</string>
+    <string name="settings_trash_already_empty">Trash is already empty</string>
+    <string name="settings_section_about">About</string>
+    <string name="settings_updates_title">Updates</string>
+    <string name="settings_updates_idle_subtitle">Check GitHub for new releases</string>
+    <string name="settings_updates_idle_detail">Check GitHub Releases for newer builds</string>
+    <string name="settings_updates_checking">Checking for updates</string>
+    <string name="settings_updates_up_to_date">Up to date</string>
+    <string name="settings_updates_available_version">Update available: %1$s</string>
+    <string name="settings_updates_downloading_version">Downloading %1$s</string>
+    <string name="settings_updates_ready_version">Ready to install %1$s</string>
+    <string name="settings_updates_check_failed">Update check failed</string>
+    <string name="settings_version_label">Version %1$s</string>
+    <string name="settings_updates_status_section">Status</string>
+    <string name="settings_updates_preferences_section">Preferences</string>
+    <string name="settings_updates_auto_title">Check automatically</string>
+    <string name="settings_updates_auto_subtitle">Check GitHub Releases when opening ZibZip</string>
+    <string name="settings_updates_check_action">Check for updates</string>
+    <string name="settings_updates_check_again">Check again</string>
+    <string name="settings_files_view_section">View</string>
+    <string name="settings_layout_label">Layout</string>
+    <string name="settings_layout_list">List</string>
+    <string name="settings_layout_grid">Grid</string>
+    <string name="settings_item_size_label">Item size</string>
+    <string name="settings_item_size_small">Small</string>
+    <string name="settings_item_size_medium">Medium</string>
+    <string name="settings_item_size_large">Large</string>
+    <string name="settings_default_sort_section">Default sort</string>
+    <string name="settings_sort_by">Sort by</string>
+    <string name="settings_sort_order">Sort order</string>
+    <string name="settings_folders_first">Folders first</string>
+    <string name="settings_browsing_section">Browsing</string>
+    <string name="settings_show_hidden_subtitle">Files and folders starting with a dot</string>
+    <string name="settings_show_parent_subtitle">Navigate up to parent directory</string>
+    <string name="settings_about_tagline">An archive and file manager for Android, built with Jetpack Compose, Material 3, and a native Rust core</string>
+    <string name="settings_about_license_badge">Licensed under GPL-3.0</string>
+    <string name="settings_developer_section">Developer</string>
+    <string name="settings_developer_name" translatable="false">neroices</string>
+    <string name="settings_developer_role">Developer &amp; Maintainer</string>
+    <string name="settings_github_label" translatable="false">GitHub</string>
+    <string name="settings_github_handle" translatable="false">\@neroices</string>
+    <string name="settings_x_label" translatable="false">X</string>
+    <string name="settings_x_handle" translatable="false">\@xeroices</string>
+    <string name="settings_website_title">Website</string>
+    <string name="settings_website_subtitle">Visit developer site</string>
+    <string name="settings_resources_section">Resources</string>
+    <string name="settings_libraries_title">Open source libraries</string>
+    <string name="settings_libraries_subtitle">Third-party components &amp; licenses</string>
+    <string name="settings_diagnostics_title">Diagnostics &amp; logs</string>
+    <string name="settings_diagnostics_subtitle">Save logs, share diagnostics, or report issues</string>
+    <string name="settings_diagnostics_page_title">Diagnostics</string>
+    <string name="settings_logs_section">Logs</string>
+    <string name="settings_save_log_title">Save log to file</string>
+    <string name="settings_save_log_subtitle">Choose folder to save %1$s</string>
+    <string name="settings_log_saved_toast">Log saved successfully</string>
+    <string name="settings_log_save_failed_toast">Failed to save log file</string>
+    <string name="settings_share_log_title">Share log</string>
+    <string name="settings_share_log_subtitle">Send log to other apps or nearby devices</string>
+    <string name="settings_log_share_failed_toast">Failed to share log file</string>
+    <string name="settings_support_section">Support</string>
+    <string name="settings_report_issue_title">Report an issue on GitHub</string>
+    <string name="settings_report_issue_subtitle">Open issue tracker in browser</string>
+    <string name="settings_license_title">GPL-3.0 License</string>
+    <string name="settings_license_loading">Loading license</string>
+    <string name="settings_license_load_failed">Unable to load license text</string>
+    <string name="lib_zip_purpose">ZIP compression, extraction, and AES encryption</string>
+    <string name="lib_sevenz_purpose">7-Zip LZMA, LZMA2, and AES archive compression and decompression</string>
+    <string name="lib_rars_purpose">RAR archive creation, extraction, and inspection</string>
+    <string name="lib_rayon_purpose">Parallel multi-threaded file scanning and sorting</string>
+    <string name="lib_flate2_purpose">DEFLATE and GZIP compression and decompression</string>
+    <string name="lib_zstd_purpose">Zstandard compression and decompression codecs</string>
+    <string name="lib_tar_purpose">TAR archive reading, creation, and extraction</string>
+    <string name="lib_bzip2_purpose">Pure-Rust BZIP2 compression and decompression</string>
+    <string name="lib_lzma_purpose">Pure-Rust LZMA, LZMA2, and XZ streaming compression and decompression</string>
+    <string name="lib_walkdir_purpose">Fast recursive directory traversal for file scanning and search</string>
+    <string name="lib_chrono_purpose">Date and time handling for entry modification timestamps</string>
+    <string name="lib_jni_purpose">Rust JNI bindings for Kotlin and Android runtime interoperability</string>
+    <string name="lib_compose_purpose">Declarative UI toolkit for Android</string>
+    <string name="lib_material3_purpose">Material Design 3 components and dynamic theming</string>
+    <string name="lib_coroutines_purpose">Asynchronous programming and structured concurrency</string>
+    <string name="lib_androidx_purpose">Activity Compose, Core KTX, and Lifecycle architecture components</string>
+    <string name="lib_media3_purpose">Video and media playback engine, UI components, and media session integration</string>
+    <string name="lib_serialization_purpose">Structured JSON serialization for trash metadata and app settings</string>
+    <string name="lib_haze_purpose">Realtime frosted glass blur effects for floating navigation and toolbars</string>
+    <string name="lib_sora_purpose">Code editor component with syntax highlighting</string>
+    <string name="lib_shizuku_purpose">Privileged IPC service for browsing and managing Android/data and Android/obb</string>
 </resources>
