@@ -565,6 +565,8 @@
     <string name="settings_theme_system">System</string>
     <string name="settings_theme_light">Light</string>
     <string name="settings_theme_dark">Dark</string>
+    <string name="settings_language_title">App language</string>
+    <string name="settings_language_unavailable">Language settings are unavailable on this device</string>
     <string name="settings_dynamic_color_title">Dynamic color</string>
     <string name="settings_dynamic_color_subtitle">Use colors from your wallpaper</string>
     <string name="settings_blur_title">Blur</string>

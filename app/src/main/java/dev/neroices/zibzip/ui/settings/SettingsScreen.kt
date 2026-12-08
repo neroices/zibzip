@@ -1,11 +1,14 @@
 package dev.neroices.zibzip.ui.settings
 
 import android.content.Context
+import android.content.Intent
 import android.os.Build
+import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
+import androidx.core.net.toUri
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
@@ -92,6 +95,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
@@ -554,6 +558,32 @@ private fun MainSettingsPage(
                 checked = settings.blur,
                 onCheckedChange = { onUpdate { s -> s.copy(blur = it) } },
             )
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                val activeLocale = LocalLocale.current.platformLocale
+                val languageLabel = remember(activeLocale) {
+                    activeLocale.getDisplayName(activeLocale).replaceFirstChar { ch ->
+                        if (ch.isLowerCase()) ch.titlecase(activeLocale) else ch.toString()
+                    }
+                }
+                CardDivider()
+                SettingsActionRow(
+                    title = stringResource(R.string.settings_language_title),
+                    subtitle = languageLabel,
+                    icon = Icons.Outlined.Language,
+                    trailing = { ChevronTrailingIcon() },
+                    onClick = {
+                        val intent = Intent(Settings.ACTION_APP_LOCALE_SETTINGS).apply {
+                            data = "package:${context.packageName}".toUri()
+                        }
+                        try {
+                            context.startActivity(intent)
+                        } catch (_: Exception) {
+                            context.zibZipApp.toast(resources.getString(R.string.settings_language_unavailable))
+                        }
+                    },
+                )
+            }
         }
 
         SectionHeader(title = stringResource(R.string.settings_section_files))

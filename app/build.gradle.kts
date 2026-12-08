@@ -257,6 +257,10 @@ android {
         aidl = true
     }
 
+    androidResources {
+        generateLocaleConfig = true
+    }
+
     lint {
         abortOnError = true
         checkDependencies = true
