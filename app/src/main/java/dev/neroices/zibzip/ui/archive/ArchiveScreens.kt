@@ -47,6 +47,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -367,7 +368,11 @@ private fun ViewerTopBar(vm: ArchivesViewModel, state: ViewerState, canAdd: Bool
                             formatSize(state.totalSize),
                         )
                     } else "/${state.dir}",
-                    style = MaterialTheme.typography.labelSmall,
+                    style = if (state.dir.isEmpty()) {
+                        MaterialTheme.typography.labelSmall
+                    } else {
+                        MaterialTheme.typography.labelSmall.copy(textDirection = TextDirection.Ltr)
+                    },
                     color = cs.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,

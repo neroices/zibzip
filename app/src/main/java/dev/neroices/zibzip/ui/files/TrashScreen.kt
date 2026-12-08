@@ -1,5 +1,7 @@
 package dev.neroices.zibzip.ui.files
 
+import android.text.BidiFormatter
+import android.text.TextDirectionHeuristics
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -267,8 +269,12 @@ private fun TrashedItemCard(
                 )
                 val originalParent = item.originalPath.substringBeforeLast('/', "")
                 if (originalParent.isNotEmpty()) {
+                    val ltrParent = BidiFormatter.getInstance().unicodeWrap(
+                        originalParent,
+                        TextDirectionHeuristics.LTR,
+                    )
                     Text(
-                        text = stringResource(R.string.trash_from_parent, originalParent),
+                        text = stringResource(R.string.trash_from_parent, ltrParent),
                         style = MaterialTheme.typography.labelSmall,
                         color = cs.onSurfaceVariant.copy(alpha = 0.75f),
                         maxLines = 1,

@@ -64,6 +64,7 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -304,7 +305,7 @@ fun FolderPickerDialog(
                             )
                             Text(
                                 text = currentDir.absolutePath,
-                                style = MaterialTheme.typography.labelSmall,
+                                style = MaterialTheme.typography.labelSmall.copy(textDirection = TextDirection.Ltr),
                                 color = cs.onSurfaceVariant,
                                 maxLines = 1,
                             )

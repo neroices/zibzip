@@ -63,6 +63,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -388,6 +389,7 @@ fun DetailsBottomSheet(
                         icon = Icons.Rounded.FolderOpen,
                         label = stringResource(R.string.details_label_location),
                         value = single.parentPath.ifEmpty { "/" },
+                        valueTextDirection = TextDirection.Ltr,
                     )
                 }
 
@@ -402,6 +404,7 @@ fun DetailsBottomSheet(
                         icon = Icons.Rounded.Description,
                         label = stringResource(R.string.details_label_path),
                         value = single.path,
+                        valueTextDirection = TextDirection.Ltr,
                         trailingContent = {
                             IconButton(
                                 onClick = copyPathAction,
@@ -512,6 +515,7 @@ private fun PropertyItem(
     icon: ImageVector,
     label: String,
     value: String? = null,
+    valueTextDirection: TextDirection = TextDirection.Content,
     trailingContent: (@Composable () -> Unit)? = null,
     onClick: (() -> Unit)? = null,
     content: (@Composable () -> Unit)? = null,
@@ -542,7 +546,7 @@ private fun PropertyItem(
             } else if (value != null) {
                 Text(
                     text = value,
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodyMedium.copy(textDirection = valueTextDirection),
                     color = cs.onSurface,
                 )
             }
