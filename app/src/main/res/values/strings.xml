@@ -125,6 +125,11 @@
         <item quantity="other">Remove %d items from archive?</item>
     </plurals>
 
+    <plurals name="pdf_page_count_and_size">
+        <item quantity="one">%1$d page · %2$s</item>
+        <item quantity="other">%1$d pages · %2$s</item>
+    </plurals>
+
     <!-- Common actions & labels -->
     <string name="action_cancel">Cancel</string>
     <string name="action_cancel_all">Cancel all</string>
@@ -438,4 +443,40 @@
     <string name="op_opening_named">Opening %1$s</string>
     <string name="op_removing_from_named">Removing from %1$s</string>
     <string name="op_adding_to_named">Adding to %1$s</string>
+
+    <!-- Media viewers (Image, Video, PDF) -->
+    <string name="action_open_external_app">Open with external app</string>
+    <string name="action_open_in_external_app">Open in external app</string>
+    <string name="action_go">Go</string>
+    <string name="media_open_with">Open with</string>
+    <string name="media_dimensions_and_size">%1$d × %2$d • %3$s</string>
+    <string name="image_page_of">%1$d of %2$d</string>
+    <string name="image_rotate_90">Rotate 90°</string>
+    <string name="image_unable_to_preview">Unable to preview image</string>
+    <string name="video_playback_error">Playback error</string>
+    <string name="video_skip_backward_short">-10s</string>
+    <string name="video_skip_forward_short">+10s</string>
+    <string name="video_unable_to_play">Unable to play video</string>
+    <string name="video_unsupported_codec">The codec or format might not be supported by your device hardware.</string>
+    <string name="video_playback_speed">Playback speed</string>
+    <string name="video_speed_multiplier">%1$sx</string>
+    <string name="video_open_external_player">Open with external player</string>
+    <string name="video_fit_screen">Fit to screen</string>
+    <string name="video_fill_screen">Fill screen</string>
+    <string name="video_rewind_10s">Rewind 10 seconds</string>
+    <string name="video_forward_10s">Fast forward 10 seconds</string>
+    <string name="pdf_file_unreadable">File does not exist or cannot be read.</string>
+    <string name="pdf_empty_document">This PDF document contains no pages.</string>
+    <string name="pdf_password_protected_message">This PDF is password protected. You can open it in an external PDF app with password support.</string>
+    <string name="pdf_open_failed_message">Failed to open PDF document.</string>
+    <string name="pdf_loading">Loading PDF…</string>
+    <string name="pdf_password_protected_title">Password Protected</string>
+    <string name="pdf_open_external_viewer">Open in external viewer</string>
+    <string name="pdf_unable_to_open">Unable to open PDF</string>
+    <string name="pdf_toggle_night_mode">Toggle Night Mode</string>
+    <string name="pdf_jump_to_page">Jump to page</string>
+    <string name="pdf_page_number">Page %1$d</string>
+    <string name="pdf_page_of">Page %1$d of %2$d</string>
+    <string name="pdf_go_to_page_title">Go to Page</string>
+    <string name="pdf_page_range_label">Page (1 - %1$d)</string>
 </resources>

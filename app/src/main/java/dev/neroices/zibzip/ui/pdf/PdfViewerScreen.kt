@@ -94,12 +94,16 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import dev.neroices.zibzip.R
 import dev.neroices.zibzip.domain.formatSize
 import dev.neroices.zibzip.ui.openFile
 import dev.neroices.zibzip.ui.shareFiles
@@ -141,6 +145,7 @@ fun PdfViewerScreen(
     BackHandler(enabled = true) { onClose() }
 
     val context = LocalContext.current
+    val resources = LocalResources.current
     val scope = rememberCoroutineScope()
     val file = remember(path) { File(path) }
 
@@ -163,7 +168,7 @@ fun PdfViewerScreen(
         withContext(pdfDispatcher) {
             try {
                 if (!file.exists() || !file.canRead()) {
-                    loadState = PdfLoadState.Error("File does not exist or cannot be read.")
+                    loadState = PdfLoadState.Error(resources.getString(R.string.pdf_file_unreadable))
                     return@withContext
                 }
 
@@ -174,7 +179,7 @@ fun PdfViewerScreen(
 
                 val count = renderer.pageCount
                 if (count == 0) {
-                    loadState = PdfLoadState.Error("This PDF document contains no pages.")
+                    loadState = PdfLoadState.Error(resources.getString(R.string.pdf_empty_document))
                     return@withContext
                 }
 
@@ -200,10 +205,10 @@ fun PdfViewerScreen(
                 loadState = PdfLoadState.Success(count, dims)
             } catch (e: SecurityException) {
                 loadState = PdfLoadState.PasswordProtected(
-                    "This PDF is password protected. You can open it in an external PDF app with password support."
+                    resources.getString(R.string.pdf_password_protected_message),
                 )
             } catch (e: Exception) {
-                loadState = PdfLoadState.Error(e.message ?: "Failed to open PDF document.")
+                loadState = PdfLoadState.Error(e.message ?: resources.getString(R.string.pdf_open_failed_message))
             }
         }
     }
@@ -295,7 +300,7 @@ fun PdfViewerScreen(
                         modifier = Modifier.size(44.dp),
                     )
                     Text(
-                        text = "Loading PDF…",
+                        text = stringResource(R.string.pdf_loading),
                         color = Color.White.copy(alpha = 0.7f),
                         style = MaterialTheme.typography.bodyMedium,
                     )
@@ -317,7 +322,7 @@ fun PdfViewerScreen(
                     )
 
                     Text(
-                        text = "Password Protected",
+                        text = stringResource(R.string.pdf_password_protected_title),
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
                         color = Color.White,
@@ -335,7 +340,7 @@ fun PdfViewerScreen(
                     Button(onClick = { context.openFile(path) }) {
                         Icon(Icons.AutoMirrored.Outlined.OpenInNew, null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text("Open in external viewer")
+                        Text(stringResource(R.string.pdf_open_external_viewer))
                     }
                 }
             }
@@ -355,7 +360,7 @@ fun PdfViewerScreen(
                     )
 
                     Text(
-                        text = "Unable to open PDF",
+                        text = stringResource(R.string.pdf_unable_to_open),
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
                         color = Color.White,
@@ -373,7 +378,7 @@ fun PdfViewerScreen(
                     Button(onClick = { context.openFile(path) }) {
                         Icon(Icons.AutoMirrored.Outlined.OpenInNew, null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text("Open in external app")
+                        Text(stringResource(R.string.action_open_in_external_app))
                     }
                 }
             }
@@ -547,7 +552,7 @@ fun PdfViewerScreen(
                     IconButton(onClick = onClose) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                            contentDescription = "Back",
+                            contentDescription = stringResource(R.string.action_back),
                             tint = Color.White,
                         )
                     }
@@ -566,7 +571,12 @@ fun PdfViewerScreen(
                             overflow = TextOverflow.Ellipsis,
                         )
                         val subtitle = when (val s = loadState) {
-                            is PdfLoadState.Success -> "${s.pageCount} pages · ${formatSize(file.length())}"
+                            is PdfLoadState.Success -> pluralStringResource(
+                                R.plurals.pdf_page_count_and_size,
+                                s.pageCount,
+                                s.pageCount,
+                                formatSize(file.length()),
+                            )
                             else -> formatSize(file.length())
                         }
                         Text(
@@ -579,7 +589,7 @@ fun PdfViewerScreen(
                     IconButton(onClick = { nightMode = !nightMode }) {
                         Icon(
                             imageVector = if (nightMode) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
-                            contentDescription = "Toggle Night Mode",
+                            contentDescription = stringResource(R.string.pdf_toggle_night_mode),
                             tint = Color.White,
                         )
                     }
@@ -588,7 +598,7 @@ fun PdfViewerScreen(
                         IconButton(onClick = { showJumpDialog = true }) {
                             Icon(
                                 imageVector = Icons.Rounded.FormatListNumbered,
-                                contentDescription = "Jump to page",
+                                contentDescription = stringResource(R.string.pdf_jump_to_page),
                                 tint = Color.White,
                             )
                         }
@@ -597,7 +607,7 @@ fun PdfViewerScreen(
                     IconButton(onClick = { context.shareFiles(listOf(path)) }) {
                         Icon(
                             imageVector = Icons.Outlined.Share,
-                            contentDescription = "Share",
+                            contentDescription = stringResource(R.string.action_share),
                             tint = Color.White,
                         )
                     }
@@ -605,7 +615,7 @@ fun PdfViewerScreen(
                     IconButton(onClick = { context.openFile(path) }) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Outlined.OpenInNew,
-                            contentDescription = "Open in external app",
+                            contentDescription = stringResource(R.string.action_open_in_external_app),
                             tint = Color.White,
                         )
                     }
@@ -712,7 +722,7 @@ private fun PdfPageItem(
         if (bmp != null) {
             Image(
                 bitmap = bmp.asImageBitmap(),
-                contentDescription = "Page ${pageIndex + 1}",
+                contentDescription = stringResource(R.string.pdf_page_number, pageIndex + 1),
                 contentScale = ContentScale.FillWidth,
                 colorFilter = if (nightMode) InvertNightColorMatrix else null,
                 modifier = Modifier.fillMaxSize(),
@@ -767,7 +777,7 @@ private fun PageIndicatorPill(
                 )
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    text = "Page $currentPage of $pageCount",
+                    text = stringResource(R.string.pdf_page_of, currentPage, pageCount),
                     color = Color.White,
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Medium,
@@ -794,7 +804,7 @@ private fun JumpToPageDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Go to Page") },
+        title = { Text(stringResource(R.string.pdf_go_to_page_title)) },
         text = {
             Column(
                 modifier = Modifier.fillMaxWidth(),
@@ -809,7 +819,7 @@ private fun JumpToPageDialog(
                             sliderState.value = it.coerceIn(1, pageCount).toFloat()
                         }
                     },
-                    label = { Text("Page (1 - $pageCount)") },
+                    label = { Text(stringResource(R.string.pdf_page_range_label, pageCount)) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.fillMaxWidth(),
@@ -834,12 +844,12 @@ private fun JumpToPageDialog(
                     onJump(page.coerceIn(1, pageCount))
                 },
             ) {
-                Text("Go")
+                Text(stringResource(R.string.action_go))
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel")
+                Text(stringResource(R.string.action_cancel))
             }
         },
     )

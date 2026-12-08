@@ -75,11 +75,13 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.neroices.zibzip.R
 import dev.neroices.zibzip.domain.formatSize
 import dev.neroices.zibzip.ui.openFile
 import dev.neroices.zibzip.ui.shareFiles
@@ -330,7 +332,7 @@ fun ImageViewerScreen(
                     IconButton(onClick = onClose) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                            contentDescription = "Back",
+                            contentDescription = stringResource(R.string.action_back),
                             tint = Color.White,
                         )
                     }
@@ -349,7 +351,7 @@ fun ImageViewerScreen(
                             overflow = TextOverflow.Ellipsis,
                         )
                         Text(
-                            text = "${pagerState.currentPage + 1} of ${images.size}",
+                            text = stringResource(R.string.image_page_of, pagerState.currentPage + 1, images.size),
                             style = MaterialTheme.typography.bodySmall,
                             color = Color.White.copy(alpha = 0.7f),
                         )
@@ -359,7 +361,7 @@ fun ImageViewerScreen(
                     IconButton(onClick = { context.shareFiles(listOf(currentPath)) }) {
                         Icon(
                             imageVector = Icons.Outlined.Share,
-                            contentDescription = "Share",
+                            contentDescription = stringResource(R.string.action_share),
                             tint = Color.White,
                         )
                     }
@@ -368,7 +370,7 @@ fun ImageViewerScreen(
                     IconButton(onClick = { context.openFile(currentPath) }) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Outlined.OpenInNew,
-                            contentDescription = "Open with",
+                            contentDescription = stringResource(R.string.media_open_with),
                             tint = Color.White,
                         )
                     }
@@ -405,7 +407,12 @@ fun ImageViewerScreen(
                     ) {
                         if (currentMeta != null && currentMeta.width > 0 && currentMeta.height > 0) {
                             Text(
-                                text = "${currentMeta.width} × ${currentMeta.height} • ${formatSize(currentMeta.size)}",
+                                text = stringResource(
+                                    R.string.media_dimensions_and_size,
+                                    currentMeta.width,
+                                    currentMeta.height,
+                                    formatSize(currentMeta.size),
+                                ),
                                 style = MaterialTheme.typography.bodyMedium,
                                 fontWeight = FontWeight.Medium,
                                 color = Color.White,
@@ -447,7 +454,7 @@ fun ImageViewerScreen(
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Outlined.RotateRight,
-                            contentDescription = "Rotate 90°",
+                            contentDescription = stringResource(R.string.image_rotate_90),
                         )
                     }
                 }
@@ -594,14 +601,14 @@ private fun ImageViewerPage(
                         modifier = Modifier.size(84.dp),
                     )
                     Text(
-                        text = "Unable to preview image",
+                        text = stringResource(R.string.image_unable_to_preview),
                         style = MaterialTheme.typography.titleSmall,
                         color = Color.White.copy(alpha = 0.85f),
                     )
                     Button(onClick = onOpenExternal) {
                         Icon(Icons.AutoMirrored.Outlined.OpenInNew, null, Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text("Open with external app")
+                        Text(stringResource(R.string.action_open_external_app))
                     }
                 }
             }

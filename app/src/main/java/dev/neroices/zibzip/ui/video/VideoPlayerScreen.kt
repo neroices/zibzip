@@ -79,7 +79,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -94,6 +96,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
+import dev.neroices.zibzip.R
 import dev.neroices.zibzip.domain.formatSize
 import dev.neroices.zibzip.ui.openFile
 import dev.neroices.zibzip.ui.shareFiles
@@ -113,6 +116,7 @@ fun VideoPlayerScreen(
     onClose: () -> Unit,
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val file = remember(path) { File(path) }
 
     // Pause audio if background music is playing
@@ -176,7 +180,7 @@ fun VideoPlayerScreen(
             }
 
             override fun onPlayerError(error: PlaybackException) {
-                playbackError = error.localizedMessage ?: "Playback error"
+                playbackError = error.localizedMessage ?: resources.getString(R.string.video_playback_error)
             }
         }
         exoPlayer.addListener(listener)
@@ -229,12 +233,12 @@ fun VideoPlayerScreen(
                                 val target = (exoPlayer.currentPosition - 10000L).coerceAtLeast(0L)
                                 exoPlayer.seekTo(target)
                                 currentPosition = target
-                                doubleTapFeedback = "-10s"
+                                doubleTapFeedback = resources.getString(R.string.video_skip_backward_short)
                             } else {
                                 val target = (exoPlayer.currentPosition + 10000L).coerceAtMost(duration)
                                 exoPlayer.seekTo(target)
                                 currentPosition = target
-                                doubleTapFeedback = "+10s"
+                                doubleTapFeedback = resources.getString(R.string.video_skip_forward_short)
                             }
                         },
                     )
@@ -335,13 +339,13 @@ fun VideoPlayerScreen(
                         modifier = Modifier.size(88.dp),
                     )
                     Text(
-                        text = "Unable to play video",
+                        text = stringResource(R.string.video_unable_to_play),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                         color = Color.White,
                     )
                     Text(
-                        text = "The codec or format might not be supported by your device hardware.",
+                        text = stringResource(R.string.video_unsupported_codec),
                         style = MaterialTheme.typography.bodySmall,
                         color = Color.White.copy(alpha = 0.75f),
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center,
@@ -359,7 +363,7 @@ fun VideoPlayerScreen(
                                 modifier = Modifier.size(18.dp),
                             )
                             Spacer(Modifier.width(8.dp))
-                            Text("Open with external app")
+                            Text(stringResource(R.string.action_open_external_app))
                         }
                     }
                 }
@@ -392,7 +396,7 @@ fun VideoPlayerScreen(
                     IconButton(onClick = onClose) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                            contentDescription = "Back",
+                            contentDescription = stringResource(R.string.action_back),
                             tint = Color.White,
                         )
                     }
@@ -410,11 +414,10 @@ fun VideoPlayerScreen(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
-                        val subtitle = buildString {
-                            if (videoWidth > 0 && videoHeight > 0) {
-                                append("${videoWidth}×$videoHeight • ")
-                            }
-                            append(formatSize(file.length()))
+                        val subtitle = if (videoWidth > 0 && videoHeight > 0) {
+                            stringResource(R.string.media_dimensions_and_size, videoWidth, videoHeight, formatSize(file.length()))
+                        } else {
+                            formatSize(file.length())
                         }
                         Text(
                             text = subtitle,
@@ -427,7 +430,7 @@ fun VideoPlayerScreen(
                     Box {
                         ToolbarIconButton(
                             icon = Icons.Rounded.Speed,
-                            description = "Playback speed",
+                            description = stringResource(R.string.video_playback_speed),
                             active = showSpeedMenu,
                             tint = Color.White,
                             onClick = { showSpeedMenu = true },
@@ -443,7 +446,7 @@ fun VideoPlayerScreen(
                                 DropdownMenuItem(
                                     text = {
                                         Text(
-                                            text = "${speed}x",
+                                            text = stringResource(R.string.video_speed_multiplier, speed.toString()),
                                             style = MaterialTheme.typography.bodyMedium.copy(
                                                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                                                 fontFeatureSettings = "tnum",
@@ -475,7 +478,7 @@ fun VideoPlayerScreen(
                     IconButton(onClick = { context.shareFiles(listOf(path)) }) {
                         Icon(
                             imageVector = Icons.Outlined.Share,
-                            contentDescription = "Share",
+                            contentDescription = stringResource(R.string.action_share),
                             tint = Color.White,
                         )
                     }
@@ -484,7 +487,7 @@ fun VideoPlayerScreen(
                     IconButton(onClick = { context.openFile(path) }) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Outlined.OpenInNew,
-                            contentDescription = "Open with external player",
+                            contentDescription = stringResource(R.string.video_open_external_player),
                             tint = Color.White,
                         )
                     }
@@ -583,7 +586,9 @@ fun VideoPlayerScreen(
                         IconButton(onClick = { isFitMode = !isFitMode }) {
                             Icon(
                                 imageVector = if (isFitMode) Icons.Rounded.FitScreen else Icons.Rounded.AspectRatio,
-                                contentDescription = if (isFitMode) "Fit to screen" else "Fill screen",
+                                contentDescription = stringResource(
+                                    if (isFitMode) R.string.video_fit_screen else R.string.video_fill_screen,
+                                ),
                                 tint = Color.White,
                             )
                         }
@@ -600,7 +605,7 @@ fun VideoPlayerScreen(
                             }) {
                                 Icon(
                                     imageVector = Icons.Rounded.Replay10,
-                                    contentDescription = "Rewind 10 seconds",
+                                    contentDescription = stringResource(R.string.video_rewind_10s),
                                     tint = Color.White,
                                     modifier = Modifier.size(30.dp),
                                 )
@@ -631,7 +636,9 @@ fun VideoPlayerScreen(
                                         isPlaying -> Icons.Rounded.Pause
                                         else -> Icons.Rounded.PlayArrow
                                     },
-                                    contentDescription = if (isPlaying) "Pause" else "Play",
+                                    contentDescription = stringResource(
+                                        if (isPlaying) R.string.audio_pause else R.string.audio_play,
+                                    ),
                                     modifier = Modifier.size(30.dp),
                                 )
                             }
@@ -643,7 +650,7 @@ fun VideoPlayerScreen(
                             }) {
                                 Icon(
                                     imageVector = Icons.Rounded.Forward10,
-                                    contentDescription = "Fast forward 10 seconds",
+                                    contentDescription = stringResource(R.string.video_forward_10s),
                                     tint = Color.White,
                                     modifier = Modifier.size(30.dp),
                                 )
@@ -652,7 +659,7 @@ fun VideoPlayerScreen(
 
                         // Speed indicator badge
                         Text(
-                            text = "${playbackSpeed}x",
+                            text = stringResource(R.string.video_speed_multiplier, playbackSpeed.toString()),
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
                             color = Color.White.copy(alpha = 0.8f),
