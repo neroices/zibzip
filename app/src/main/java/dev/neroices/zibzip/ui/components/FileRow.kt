@@ -61,6 +61,7 @@ import dev.neroices.zibzip.domain.FileKind
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 @Immutable
 data class KindVisual(val icon: ImageVector, val container: Color, val content: Color)
@@ -117,11 +118,20 @@ fun kindVisual(kind: FileKind): KindVisual {
     }
 }
 
-private val dateFormat: DateTimeFormatter =
-    DateTimeFormatter.ofPattern("d MMM yyyy, HH:mm").withZone(ZoneId.systemDefault())
+@Volatile
+private var cachedDateFormat: Pair<Locale, DateTimeFormatter>? = null
+
+private fun activeDateFormatter(): DateTimeFormatter {
+    val locale = Locale.getDefault()
+    val cached = cachedDateFormat
+    if (cached != null && cached.first == locale) return cached.second
+    return DateTimeFormatter.ofPattern("d MMM yyyy, HH:mm", locale)
+        .withZone(ZoneId.systemDefault())
+        .also { cachedDateFormat = locale to it }
+}
 
 fun formatDate(epochMillis: Long): String =
-    if (epochMillis <= 0) "—" else dateFormat.format(Instant.ofEpochMilli(epochMillis))
+    if (epochMillis <= 0) "—" else activeDateFormatter().format(Instant.ofEpochMilli(epochMillis))
 
 @Composable
 internal fun BoxScope.FilePreviewContent(
