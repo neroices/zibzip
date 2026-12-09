@@ -84,6 +84,7 @@ import dev.neroices.zibzip.ui.components.FloatingFabSize
 import dev.neroices.zibzip.data.CrashReportManager
 import dev.neroices.zibzip.data.OpResult
 import dev.neroices.zibzip.data.withToggledPinnedShortcut
+import dev.neroices.zibzip.domain.FileItem
 import dev.neroices.zibzip.domain.OpState
 import dev.neroices.zibzip.zibZipApp
 import dev.neroices.zibzip.ui.archive.ArchiveViewerScreen
@@ -102,6 +103,7 @@ import dev.neroices.zibzip.ui.components.FloatingBottomBarMode
 import dev.neroices.zibzip.ui.components.FloatingPillTransition
 import dev.neroices.zibzip.ui.components.resolveBottomBarMode
 import dev.neroices.zibzip.ui.components.LocalBlur
+import dev.neroices.zibzip.ui.components.LoadingState
 import dev.neroices.zibzip.ui.components.OperationsContainer
 import dev.neroices.zibzip.ui.components.PasteBar
 import dev.neroices.zibzip.ui.components.UpdateBottomSheet
@@ -111,6 +113,7 @@ import dev.neroices.zibzip.ui.files.FilesSelectionBar
 import dev.neroices.zibzip.ui.files.FilesViewModel
 import dev.neroices.zibzip.ui.files.FilesWorkspaceActionBar
 import dev.neroices.zibzip.ui.files.TrashScreen
+import dev.neroices.zibzip.ui.files.openFileItem
 import dev.neroices.zibzip.ui.files.resolveActiveVolumePath
 import dev.neroices.zibzip.ui.editor.TextEditorArgs
 import dev.neroices.zibzip.ui.editor.TextEditorScreen
@@ -142,6 +145,8 @@ fun ZibZipRoot() {
     val runningTasks by app.runner.tasks.collectAsStateWithLifecycle()
     val clipboardState by filesVm.clipboard.collectAsStateWithLifecycle()
     val settings by app.settings.settings.collectAsStateWithLifecycle()
+    val importing by app.importing.collectAsStateWithLifecycle()
+    val incomingFile by app.incoming.collectAsStateWithLifecycle()
     val isAudioActive by remember(app.audioPlayer) {
         app.audioPlayer.state.map { it != null }.distinctUntilChanged()
     }.collectAsStateWithLifecycle(initialValue = false)
@@ -173,7 +178,7 @@ fun ZibZipRoot() {
     if (barMode != FloatingBottomBarMode.Hidden) {
         lastVisibleBarMode = barMode
     }
-    val hasBottomBar = viewer == null && (
+    val hasBottomBar = filesUi.hasAccess && viewer == null && (
         (screen == AppScreen.Files && clipboard != null) ||
             barMode != FloatingBottomBarMode.Hidden
         )
@@ -256,23 +261,15 @@ fun ZibZipRoot() {
     val resources = LocalResources.current
     val scope = rememberCoroutineScope()
 
-    val saveCrashLogLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.CreateDocument("text/plain")
-    ) { uri ->
-        val report = pendingCrashReport
-        if (uri != null && report != null) {
-            runCatching {
-                context.contentResolver.openOutputStream(uri)?.use { os ->
-                    os.write(report.toByteArray(Charsets.UTF_8))
-                }
-                app.toast(resources.getString(R.string.crash_log_saved))
-                CrashReportManager.clearPendingCrashReport(context)
-                pendingCrashReport = null
-            }.onFailure {
-                app.toast(resources.getString(R.string.crash_log_save_failed))
-            }
-        }
-    }
+    val saveCrashLog = rememberCrashLogSaver(pendingCrashReport) { pendingCrashReport = null }
+
+    IncomingFileDispatcher(
+        archivesVm = archivesVm,
+        onOpenImage = { images, index -> imageViewerArgs = ImageViewerArgs(images, index) },
+        onOpenVideo = { path -> videoPlayerArgs = VideoPlayerArgs(path) },
+        onOpenText = { path -> textEditorArgs = TextEditorArgs(path, isReadOnly = true) },
+        onOpenPdf = { path -> pdfViewerArgs = PdfViewerArgs(path) },
+    )
 
     LaunchedEffect(Unit) {
         pendingCrashReport = CrashReportManager.getPendingCrashReport(context)
@@ -361,17 +358,6 @@ fun ZibZipRoot() {
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.surface),
     ) {
-        if (!filesUi.hasAccess) {
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
-            ) {
-                PermissionScreen(onPermissionResult = filesVm::onResume)
-            }
-            return@Box
-        }
-
         val hazeState = rememberHazeState()
 
         CompositionLocalProvider(
@@ -396,17 +382,22 @@ fun ZibZipRoot() {
                         modifier = Modifier.fillMaxSize(),
                     ) { targetScreen ->
                         when (targetScreen) {
-                            AppScreen.Files -> FilesScreen(
-                                vm = filesVm,
-                                onOpenArchive = archivesVm::openArchive,
-                                onOpenImage = { imgs, idx -> imageViewerArgs = ImageViewerArgs(imgs, idx) },
-                                onOpenVideo = { path -> videoPlayerArgs = VideoPlayerArgs(path) },
-                                onOpenText = { path, isReadOnly -> textEditorArgs = TextEditorArgs(path, isReadOnly) },
-                                onOpenPdf = { path -> pdfViewerArgs = PdfViewerArgs(path) },
-                                onOpenLibrary = { openScreen(AppScreen.Library) },
-                                onOpenTrash = openTrash,
-                                onOpenSettings = { openScreen(AppScreen.Settings) },
-                            )
+                            AppScreen.Files -> when {
+                                !filesUi.hasAccess && (importing || incomingFile != null) ->
+                                    LoadingState(Modifier.fillMaxSize())
+                                !filesUi.hasAccess -> PermissionScreen(onPermissionResult = filesVm::onResume)
+                                else -> FilesScreen(
+                                    vm = filesVm,
+                                    onOpenArchive = archivesVm::openArchive,
+                                    onOpenImage = { imgs, idx -> imageViewerArgs = ImageViewerArgs(imgs, idx) },
+                                    onOpenVideo = { path -> videoPlayerArgs = VideoPlayerArgs(path) },
+                                    onOpenText = { path, isReadOnly -> textEditorArgs = TextEditorArgs(path, isReadOnly) },
+                                    onOpenPdf = { path -> pdfViewerArgs = PdfViewerArgs(path) },
+                                    onOpenLibrary = { openScreen(AppScreen.Library) },
+                                    onOpenTrash = openTrash,
+                                    onOpenSettings = { openScreen(AppScreen.Settings) },
+                                )
+                            }
 
                             AppScreen.Library -> LibraryScreen(
                                 vm = libraryVm,
@@ -483,7 +474,7 @@ fun ZibZipRoot() {
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp),
                         ) {
-                            if (viewer == null && screen == AppScreen.Files && clipboard != null) {
+                            if (filesUi.hasAccess && viewer == null && screen == AppScreen.Files && clipboard != null) {
                                 PasteBar(
                                     count = clipboard.paths.size,
                                     cut = clipboard.cut,
@@ -493,7 +484,7 @@ fun ZibZipRoot() {
                             }
                             if (viewer != null) {
                                 AnimatedVisibility(
-                                    visible = viewer.selection.isNotEmpty(),
+                                    visible = viewer.selection.isNotEmpty() && !viewer.isExternal,
                                     enter = slideInVertically(
                                         animationSpec = spring(
                                             dampingRatio = Spring.DampingRatioNoBouncy,
@@ -521,7 +512,7 @@ fun ZibZipRoot() {
                                 }
                             } else {
                                 AnimatedVisibility(
-                                    visible = barMode != FloatingBottomBarMode.Hidden,
+                                    visible = filesUi.hasAccess && barMode != FloatingBottomBarMode.Hidden,
                                     enter = slideInVertically(
                                         animationSpec = spring(
                                             dampingRatio = Spring.DampingRatioNoBouncy,
@@ -633,7 +624,7 @@ fun ZibZipRoot() {
         pendingCrashReport?.let { report ->
             PendingCrashReportDialog(
                 report = report,
-                onSaveToFile = { saveCrashLogLauncher.launch(CrashReportManager.getLogFileName()) },
+                onSaveToFile = saveCrashLog,
                 onClear = {
                     CrashReportManager.clearPendingCrashReport(context)
                     pendingCrashReport = null
@@ -645,6 +636,41 @@ fun ZibZipRoot() {
             app = app,
             suppressed = pendingCrashReport != null,
         )
+    }
+}
+
+@Composable
+private fun IncomingFileDispatcher(
+    archivesVm: ArchivesViewModel,
+    onOpenImage: (List<String>, Int) -> Unit,
+    onOpenVideo: (String) -> Unit,
+    onOpenText: (String) -> Unit,
+    onOpenPdf: (String) -> Unit,
+) {
+    val context = LocalContext.current
+    val app = context.zibZipApp
+    val incomingFile by app.incoming.collectAsStateWithLifecycle()
+    val file = incomingFile ?: return
+    LaunchedEffect(file) {
+        val item = FileItem(
+            path = file.absolutePath,
+            name = file.name,
+            isDirectory = false,
+            size = file.length(),
+            lastModified = file.lastModified(),
+            isHidden = false,
+        )
+        openFileItem(
+            context = context,
+            item = item,
+            items = listOf(item),
+            onOpenArchive = { path -> archivesVm.openArchive(path, external = true) },
+            onOpenImage = onOpenImage,
+            onOpenVideo = onOpenVideo,
+            onOpenText = { path, _ -> onOpenText(path) },
+            onOpenPdf = onOpenPdf,
+        )
+        app.consumeIncoming()
     }
 }
 
@@ -686,6 +712,28 @@ private fun UpdatePromptHost(
             )
         }
     }
+}
+
+@Composable
+private fun rememberCrashLogSaver(report: String?, onSaved: () -> Unit): () -> Unit {
+    val context = LocalContext.current
+    val app = context.zibZipApp
+    val resources = LocalResources.current
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
+        if (uri != null && report != null) {
+            runCatching {
+                context.contentResolver.openOutputStream(uri)?.use { os ->
+                    os.write(report.toByteArray(Charsets.UTF_8))
+                }
+                app.toast(resources.getString(R.string.crash_log_saved))
+                CrashReportManager.clearPendingCrashReport(context)
+                onSaved()
+            }.onFailure {
+                app.toast(resources.getString(R.string.crash_log_save_failed))
+            }
+        }
+    }
+    return { launcher.launch(CrashReportManager.getLogFileName()) }
 }
 
 @Composable

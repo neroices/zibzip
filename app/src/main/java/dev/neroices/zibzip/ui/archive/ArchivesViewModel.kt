@@ -61,9 +61,11 @@ data class ViewerState(
     val password: String? = null,
     val selection: Set<String> = emptySet(),
     val dialog: ViewerDialog? = null,
+    /** Opened from another app; the cache copy is temporary and the archive stays read-only. */
+    val isExternal: Boolean = false,
 ) {
     /** Only ZIP archives can be modified in place. */
-    val canEdit: Boolean get() = format == ArchiveFormat.ZIP
+    val canEdit: Boolean get() = format == ArchiveFormat.ZIP && !isExternal
 }
 
 class ArchivesViewModel(application: Application) : AndroidViewModel(application) {
@@ -199,10 +201,15 @@ class ArchivesViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
-    fun openArchive(path: String) {
+    fun openArchive(path: String, external: Boolean = false) {
         val file = File(path)
         tree = null
-        _viewer.value = ViewerState(path = path, name = file.name, format = ArchiveFormat.detect(file.name))
+        _viewer.value = ViewerState(
+            path = path,
+            name = file.name,
+            format = ArchiveFormat.detect(file.name),
+            isExternal = external,
+        )
         load(password = null, keepDir = false)
     }
 

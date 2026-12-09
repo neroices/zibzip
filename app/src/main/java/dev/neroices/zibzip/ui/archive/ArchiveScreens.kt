@@ -380,7 +380,7 @@ private fun ViewerTopBar(vm: ArchivesViewModel, state: ViewerState, canAdd: Bool
             }
             IconButton(
                 onClick = { vm.showDialog(ViewerDialog.Extract(selectionOnly = false)) },
-                enabled = state.error == null && !state.loading,
+                enabled = state.error == null && !state.loading && !state.isExternal,
             ) {
                 Icon(Icons.Rounded.Unarchive, stringResource(R.string.archive_extract_all_cd), tint = cs.primary)
             }
