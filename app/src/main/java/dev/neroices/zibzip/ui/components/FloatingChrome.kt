@@ -34,6 +34,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.NoteAdd
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.rounded.Archive
@@ -647,6 +648,7 @@ internal fun selectionMenuEntries(
     onRename: () -> Unit = {},
     onTogglePin: (() -> Unit)? = null,
     onShare: () -> Unit = {},
+    onOpenWith: (() -> Unit)? = null,
     onDetails: () -> Unit = {},
 ): List<SelectionMenuEntry> = buildList {
     if (singleIsArchive) add(SelectionMenuEntry(UiText.res(R.string.action_extract), Icons.Rounded.Unarchive, onExtract))
@@ -664,6 +666,9 @@ internal fun selectionMenuEntries(
         )
     }
     add(SelectionMenuEntry(UiText.res(R.string.action_share), Icons.Rounded.Share, onShare))
+    if (single && onOpenWith != null) {
+        add(SelectionMenuEntry(UiText.res(R.string.action_open_with), Icons.AutoMirrored.Rounded.OpenInNew, onOpenWith))
+    }
     add(SelectionMenuEntry(UiText.res(R.string.action_details), Icons.Rounded.Info, onDetails))
 }
 
@@ -718,6 +723,7 @@ fun SelectionBar(
     singlePinned: Boolean = false,
     onOpenLocation: (() -> Unit)? = null,
     onTogglePin: (() -> Unit)? = null,
+    onOpenWith: (() -> Unit)? = null,
 ) {
     val cs = MaterialTheme.colorScheme
     val menuEntries = selectionMenuEntries(
@@ -730,6 +736,7 @@ fun SelectionBar(
         onRename = onRename,
         onTogglePin = onTogglePin,
         onShare = onShare,
+        onOpenWith = onOpenWith,
         onDetails = onDetails,
     )
 

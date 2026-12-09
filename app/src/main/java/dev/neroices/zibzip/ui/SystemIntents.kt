@@ -1,12 +1,14 @@
 package dev.neroices.zibzip.ui
 
 import android.content.ActivityNotFoundException
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
 import android.webkit.MimeTypeMap
 import androidx.core.content.FileProvider
+import dev.neroices.zibzip.MainActivity
 import dev.neroices.zibzip.R
 import dev.neroices.zibzip.data.CrashReportManager
 import dev.neroices.zibzip.domain.FileTypes
@@ -83,6 +85,27 @@ fun Context.openFile(path: String) {
     } catch (e: ActivityNotFoundException) {
         zibZipApp.toast(getString(R.string.intent_no_app_open_file))
     } catch (e: IllegalArgumentException) {
+        zibZipApp.toast(getString(R.string.intent_file_cannot_share))
+    }
+}
+
+/** Opens the chooser for [path] without offering ZibZip itself. */
+fun Context.openFileWith(path: String) {
+    val file = File(path)
+    if (!file.exists()) {
+        zibZipApp.toast(getString(R.string.intent_file_missing))
+        return
+    }
+    try {
+        val intent = Intent(Intent.ACTION_VIEW)
+            .setDataAndType(uriFor(file), mimeOf(file))
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        val chooser = Intent.createChooser(intent, null)
+            .putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, arrayOf(ComponentName(this, MainActivity::class.java)))
+        startActivity(chooser)
+    } catch (_: ActivityNotFoundException) {
+        zibZipApp.toast(getString(R.string.intent_no_app_open_file))
+    } catch (_: IllegalArgumentException) {
         zibZipApp.toast(getString(R.string.intent_file_cannot_share))
     }
 }

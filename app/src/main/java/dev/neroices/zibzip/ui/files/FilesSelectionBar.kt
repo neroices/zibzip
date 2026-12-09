@@ -15,6 +15,7 @@ import dev.neroices.zibzip.domain.FileItem
 import dev.neroices.zibzip.domain.FileKind
 import dev.neroices.zibzip.ui.components.FilesActionBar
 import dev.neroices.zibzip.ui.components.SelectionBar
+import dev.neroices.zibzip.ui.openFileWith
 import dev.neroices.zibzip.ui.shareFiles
 import dev.neroices.zibzip.zibZipApp
 import java.io.File
@@ -147,6 +148,9 @@ internal fun ItemsSelectionBar(
         },
         onDetails = { onShowDialog(FileDialog.Details(selected)) },
         onExtract = { single?.let { onShowDialog(FileDialog.Extract(it)) } },
+        onOpenWith = single?.takeIf { !it.isDirectory }?.let { item ->
+            { context.openFileWith(item.path) }
+        },
         modifier = modifier,
     )
 }

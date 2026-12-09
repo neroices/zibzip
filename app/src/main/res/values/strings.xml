@@ -161,6 +161,7 @@
     <string name="action_clear_selection">Clear selection</string>
     <string name="action_paste_here">Paste here</string>
     <string name="action_open_location">Open location</string>
+    <string name="action_open_with">Open with</string>
     <string name="action_rename">Rename</string>
     <string name="action_restore">Restore</string>
     <string name="action_restore_all">Restore all</string>
