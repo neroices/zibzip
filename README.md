@@ -26,6 +26,7 @@ All file, archive, and media operations run offline with no ads, analytics, or t
 - Browse Recent files, file Categories, pinned Quick access shortcuts, and storage volumes from the Library tab.
 - Restore or permanently delete items from a dedicated Trash view.
 - Access internal storage, SD cards, and USB OTG drives (plus optional Shizuku access for `Android/data` and `Android/obb`).
+- Open files shared from other apps or picked with the system file and photo pickers.
 - Track long-running copy, move, compress, and extract jobs in a background operation manager with progress notifications, transfer speed, and cancellation.
 - Cache thumbnails for media files, album art, and APK icons.
 
@@ -34,7 +35,7 @@ All file, archive, and media operations run offline with no ads, analytics, or t
 - Play videos in AndroidX Media3 using touch gestures and adjustable playback speeds.
 - Listen to audio in the background with a drag-to-minimize mini player, album accent colors, and synced `.lrc` lyrics.
 - Read PDF documents with pinch-to-zoom, a page thumbnail strip, and an inverted dark mode.
-- Inspect images with pinch-to-zoom, rotation, and EXIF metadata lookup.
+- Inspect images with pinch-to-zoom, rotation, EXIF metadata lookup, and a 1:1 crop with save or share.
 - Edit code and plain text in Sora Editor with async syntax highlighting, 2D scrolling, word wrap, search, and Markdown preview.
 
 ## Supported formats
