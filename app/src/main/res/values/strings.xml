@@ -469,6 +469,12 @@
     <string name="media_dimensions_and_size">%1$d × %2$d • %3$s</string>
     <string name="image_page_of">%1$d of %2$d</string>
     <string name="image_rotate_90">Rotate 90°</string>
+    <string name="image_crop">Crop</string>
+    <string name="image_crop_title">Crop image</string>
+    <string name="image_crop_failed">Unable to crop image</string>
+    <string name="image_save_as">Save a copy</string>
+    <string name="image_saved">Image saved</string>
+    <string name="image_save_failed">Unable to save image</string>
     <string name="image_unable_to_preview">Unable to preview image</string>
     <string name="video_playback_error">Playback error</string>
     <string name="video_skip_backward_short">-10s</string>

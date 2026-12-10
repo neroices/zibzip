@@ -17,6 +17,7 @@ import dev.neroices.zibzip.data.shizuku.ShizukuFileBridge
 import dev.neroices.zibzip.domain.FileClipboard
 import dev.neroices.zibzip.domain.OpState
 import dev.neroices.zibzip.service.OperationService
+import dev.neroices.zibzip.ui.image.CROP_CACHE_DIR
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -105,6 +106,7 @@ class ZibZipApp : Application() {
         // Files extracted only to be opened externally live in the cache; drop leftovers from last run.
         appScope.launch(Dispatchers.IO) {
             File(cacheDir, OPEN_CACHE_DIR).deleteRecursively()
+            File(cacheDir, CROP_CACHE_DIR).deleteRecursively()
             IncomingFiles.prune(this@ZibZipApp)
             File(cacheDir, AppUpdater.UPDATES_DIR)
                 .listFiles()

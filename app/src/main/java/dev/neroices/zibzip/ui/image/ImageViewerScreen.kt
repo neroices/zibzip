@@ -9,6 +9,8 @@ import android.media.ExifInterface
 import android.os.Build
 import android.util.LruCache
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -44,6 +46,8 @@ import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.automirrored.outlined.RotateRight
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.rounded.Crop
+import androidx.compose.material.icons.rounded.Save
 import dev.neroices.zibzip.ui.components.MascotExpression
 import dev.neroices.zibzip.ui.components.ZibbyMascot
 import androidx.compose.material3.Button
@@ -85,6 +89,7 @@ import dev.neroices.zibzip.R
 import dev.neroices.zibzip.domain.formatSize
 import dev.neroices.zibzip.ui.openFile
 import dev.neroices.zibzip.ui.shareFiles
+import dev.neroices.zibzip.zibZipApp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -243,6 +248,7 @@ fun ImageViewerScreen(
     images: List<String>,
     initialIndex: Int,
     onClose: () -> Unit,
+    onOpenImage: (String) -> Unit,
 ) {
     if (images.isEmpty()) {
         LaunchedEffect(Unit) { onClose() }
@@ -253,14 +259,35 @@ fun ImageViewerScreen(
 
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val imageSavedMessage = stringResource(R.string.image_saved)
+    val imageSaveFailedMessage = stringResource(R.string.image_save_failed)
     val startIndex = initialIndex.coerceIn(0, images.size - 1)
     val pagerState = rememberPagerState(initialPage = startIndex, pageCount = { images.size })
 
     var controlsVisible by remember { mutableStateOf(true) }
     var isCurrentZoomed by remember { mutableStateOf(false) }
+    var cropArgs by remember { mutableStateOf<ImageCropArgs?>(null) }
+    var pendingSavePath by remember { mutableStateOf<String?>(null) }
 
     // Map to remember custom rotation degrees (0, 90, 180, 270) per image path
     var rotationMap by remember { mutableStateOf(mapOf<String, Float>()) }
+
+    val saveLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("image/*")) { uri ->
+        val path = pendingSavePath
+        pendingSavePath = null
+        if (uri != null && path != null) {
+            scope.launch {
+                val saved = withContext(Dispatchers.IO) {
+                    runCatching {
+                        context.contentResolver.openOutputStream(uri)?.use { out ->
+                            File(path).inputStream().use { it.copyTo(out) }
+                        } ?: error("No stream for $uri")
+                    }.isSuccess
+                }
+                context.zibZipApp.toast(if (saved) imageSavedMessage else imageSaveFailedMessage)
+            }
+        }
+    }
 
     val currentPath = images.getOrNull(pagerState.currentPage) ?: ""
     val currentFile = remember(currentPath) { File(currentPath) }
@@ -366,6 +393,19 @@ fun ImageViewerScreen(
                         )
                     }
 
+                    IconButton(
+                        onClick = {
+                            pendingSavePath = currentPath
+                            saveLauncher.launch(currentFile.name)
+                        },
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Save,
+                            contentDescription = stringResource(R.string.image_save_as),
+                            tint = Color.White,
+                        )
+                    }
+
                     // Open With External App
                     IconButton(onClick = { context.openFile(currentPath) }) {
                         Icon(
@@ -441,24 +481,52 @@ fun ImageViewerScreen(
                         }
                     }
 
-                    // Rotate 90 degrees button
-                    FilledTonalIconButton(
-                        onClick = {
-                            val nextRot = (currentRotation + 90f) % 360f
-                            rotationMap = rotationMap + (currentPath to nextRot)
-                        },
-                        colors = IconButtonDefaults.filledTonalIconButtonColors(
-                            containerColor = Color.White.copy(alpha = 0.18f),
-                            contentColor = Color.White,
-                        ),
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Outlined.RotateRight,
-                            contentDescription = stringResource(R.string.image_rotate_90),
-                        )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        // Crop 1:1
+                        FilledTonalIconButton(
+                            onClick = { cropArgs = ImageCropArgs(currentPath, currentRotation) },
+                            colors = IconButtonDefaults.filledTonalIconButtonColors(
+                                containerColor = Color.White.copy(alpha = 0.18f),
+                                contentColor = Color.White,
+                            ),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Crop,
+                                contentDescription = stringResource(R.string.image_crop),
+                            )
+                        }
+
+                        // Rotate 90 degrees button
+                        FilledTonalIconButton(
+                            onClick = {
+                                val nextRot = (currentRotation + 90f) % 360f
+                                rotationMap = rotationMap + (currentPath to nextRot)
+                            },
+                            colors = IconButtonDefaults.filledTonalIconButtonColors(
+                                containerColor = Color.White.copy(alpha = 0.18f),
+                                contentColor = Color.White,
+                            ),
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Outlined.RotateRight,
+                                contentDescription = stringResource(R.string.image_rotate_90),
+                            )
+                        }
                     }
                 }
             }
+        }
+
+        cropArgs?.let { args ->
+            ImageCropScreen(
+                path = args.path,
+                rotation = args.rotation,
+                onCancel = { cropArgs = null },
+                onCropped = { output ->
+                    cropArgs = null
+                    onOpenImage(output)
+                },
+            )
         }
     }
 }

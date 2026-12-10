@@ -54,6 +54,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -600,11 +601,14 @@ fun ZibZipRoot() {
         }
 
         imageViewerArgs?.let { args ->
-            ImageViewerScreen(
-                images = args.images,
-                initialIndex = args.initialIndex,
-                onClose = { imageViewerArgs = null },
-            )
+            key(args) {
+                ImageViewerScreen(
+                    images = args.images,
+                    initialIndex = args.initialIndex,
+                    onClose = { imageViewerArgs = null },
+                    onOpenImage = { path -> imageViewerArgs = ImageViewerArgs(listOf(path), 0) },
+                )
+            }
         }
 
         textEditorArgs?.let { args ->
