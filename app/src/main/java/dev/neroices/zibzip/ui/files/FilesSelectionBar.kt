@@ -21,7 +21,12 @@ import dev.neroices.zibzip.zibZipApp
 import java.io.File
 
 @Composable
-internal fun FilesWorkspaceActionBar(vm: FilesViewModel, modifier: Modifier = Modifier) {
+internal fun FilesWorkspaceActionBar(
+    vm: FilesViewModel,
+    onOpenFile: () -> Unit,
+    onPickPhoto: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val context = LocalContext.current
     val resources = LocalResources.current
     val app = context.zibZipApp
@@ -37,6 +42,8 @@ internal fun FilesWorkspaceActionBar(vm: FilesViewModel, modifier: Modifier = Mo
         onSearch = vm::openSearch,
         modifier = modifier,
         currentFolderPinned = isPinned,
+        onOpenFile = onOpenFile,
+        onPickPhoto = onPickPhoto,
         onSelectAll = vm::selectAll,
         onTogglePin = currentPath?.let { path ->
             {

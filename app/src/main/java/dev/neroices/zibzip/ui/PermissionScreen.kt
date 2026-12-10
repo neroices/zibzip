@@ -3,6 +3,7 @@ package dev.neroices.zibzip.ui
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -17,6 +18,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -34,7 +36,12 @@ import dev.neroices.zibzip.R
  * settings page. When the app resumes, access is automatically re-checked.
  */
 @Composable
-fun PermissionScreen(onPermissionResult: () -> Unit, modifier: Modifier = Modifier) {
+fun PermissionScreen(
+    onPermissionResult: () -> Unit,
+    onOpenFile: () -> Unit,
+    onPickPhoto: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val context = LocalContext.current
     val cs = MaterialTheme.colorScheme
 
@@ -89,6 +96,15 @@ fun PermissionScreen(onPermissionResult: () -> Unit, modifier: Modifier = Modifi
                     text = stringResource(R.string.permission_grant),
                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                 )
+            }
+            Spacer(Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton(onClick = onOpenFile) {
+                    Text(stringResource(R.string.permission_open_file))
+                }
+                TextButton(onClick = onPickPhoto) {
+                    Text(stringResource(R.string.permission_pick_photo))
+                }
             }
         }
     }

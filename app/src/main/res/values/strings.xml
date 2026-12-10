@@ -161,6 +161,8 @@
     <string name="action_clear_selection">Clear selection</string>
     <string name="action_paste_here">Paste here</string>
     <string name="action_open_location">Open location</string>
+    <string name="action_open_file">Open file</string>
+    <string name="action_pick_photo">Pick photo</string>
     <string name="action_open_with">Open with</string>
     <string name="action_rename">Rename</string>
     <string name="action_restore">Restore</string>
@@ -258,6 +260,8 @@
     <string name="permission_storage_title">Storage access required</string>
     <string name="permission_storage_description">ZibZip needs \u201CAll files access\u201D to browse your storage, inspect folders, and manage archive files.</string>
     <string name="permission_grant">Grant permission</string>
+    <string name="permission_open_file">Open a file</string>
+    <string name="permission_pick_photo">Pick a photo</string>
 
     <!-- System intents & crash log feedback -->
     <string name="intent_apk_missing">APK file no longer exists</string>

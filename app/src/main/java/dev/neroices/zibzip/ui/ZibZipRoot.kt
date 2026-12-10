@@ -9,6 +9,7 @@ import android.app.Activity
 import android.view.WindowManager
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -263,6 +264,17 @@ fun ZibZipRoot() {
 
     val saveCrashLog = rememberCrashLogSaver(pendingCrashReport) { pendingCrashReport = null }
 
+    val openFileLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        uri?.let(app::openIncoming)
+    }
+    val photoPickerLauncher = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        uri?.let(app::openIncoming)
+    }
+    val launchOpenFile = { openFileLauncher.launch(arrayOf("*/*")) }
+    val launchPhotoPicker = {
+        photoPickerLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+    }
+
     IncomingFileDispatcher(
         archivesVm = archivesVm,
         onOpenImage = { images, index -> imageViewerArgs = ImageViewerArgs(images, index) },
@@ -385,7 +397,11 @@ fun ZibZipRoot() {
                             AppScreen.Files -> when {
                                 !filesUi.hasAccess && (importing || incomingFile != null) ->
                                     LoadingState(Modifier.fillMaxSize())
-                                !filesUi.hasAccess -> PermissionScreen(onPermissionResult = filesVm::onResume)
+                                !filesUi.hasAccess -> PermissionScreen(
+                                    onPermissionResult = filesVm::onResume,
+                                    onOpenFile = launchOpenFile,
+                                    onPickPhoto = launchPhotoPicker,
+                                )
                                 else -> FilesScreen(
                                     vm = filesVm,
                                     onOpenArchive = archivesVm::openArchive,
@@ -544,7 +560,11 @@ fun ZibZipRoot() {
                                             .fillMaxWidth(),
                                     ) { mode ->
                                         when (mode) {
-                                            FloatingBottomBarMode.FilesActions -> FilesWorkspaceActionBar(filesVm)
+                                            FloatingBottomBarMode.FilesActions -> FilesWorkspaceActionBar(
+                                                vm = filesVm,
+                                                onOpenFile = launchOpenFile,
+                                                onPickPhoto = launchPhotoPicker,
+                                            )
                                             FloatingBottomBarMode.FilesSelection -> FilesSelectionBar(filesVm)
                                             FloatingBottomBarMode.LibrarySelection -> LibrarySelectionBar(
                                                 vm = libraryVm,

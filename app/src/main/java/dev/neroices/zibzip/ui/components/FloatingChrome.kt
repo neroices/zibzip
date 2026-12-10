@@ -49,6 +49,7 @@ import androidx.compose.material.icons.rounded.CreateNewFolder
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.DriveFileRenameOutline
 import androidx.compose.material.icons.rounded.FolderOpen
+import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.PushPin
@@ -290,6 +291,8 @@ fun FilesActionBar(
     onSearch: () -> Unit,
     modifier: Modifier = Modifier,
     currentFolderPinned: Boolean = false,
+    onOpenFile: (() -> Unit)? = null,
+    onPickPhoto: (() -> Unit)? = null,
     onSelectAll: (() -> Unit)? = null,
     onTogglePin: (() -> Unit)? = null,
     onRefresh: (() -> Unit)? = null,
@@ -298,6 +301,8 @@ fun FilesActionBar(
     val cs = MaterialTheme.colorScheme
     val menuEntries = folderActionMenuEntries(
         pinned = currentFolderPinned,
+        onOpenFile = onOpenFile,
+        onPickPhoto = onPickPhoto,
         onSelectAll = onSelectAll,
         onTogglePin = onTogglePin,
         onRefresh = onRefresh,
@@ -619,11 +624,15 @@ internal data class SelectionMenuEntry(
 
 internal fun folderActionMenuEntries(
     pinned: Boolean = false,
+    onOpenFile: (() -> Unit)? = null,
+    onPickPhoto: (() -> Unit)? = null,
     onSelectAll: (() -> Unit)? = null,
     onTogglePin: (() -> Unit)? = null,
     onRefresh: (() -> Unit)? = null,
     onDetails: (() -> Unit)? = null,
 ): List<SelectionMenuEntry> = buildList {
+    if (onOpenFile != null) add(SelectionMenuEntry(UiText.res(R.string.action_open_file), Icons.Rounded.FolderOpen, onOpenFile))
+    if (onPickPhoto != null) add(SelectionMenuEntry(UiText.res(R.string.action_pick_photo), Icons.Rounded.Image, onPickPhoto))
     if (onSelectAll != null) add(SelectionMenuEntry(UiText.res(R.string.action_select_all), Icons.Rounded.SelectAll, onSelectAll))
     if (onTogglePin != null) {
         add(
