@@ -323,8 +323,13 @@ class ShizukuFileBridge(private val context: Context) {
     }
 
     suspend fun stageReadableFile(path: String): File = withContext(Dispatchers.IO) {
-        val pfd = callRemote(path) { it.openFileDescriptor(path, false) }
+        val length = callRemote(path) { it.length(path) }
         val cacheRoot = File(appContext.cacheDir, SHIZUKU_STAGE_DIR).apply { mkdirs() }
+        val free = cacheRoot.usableSpace
+        if (length > 0 && length + FREE_SPACE_MARGIN > free) {
+            throw ZibZipException.InsufficientSpace(length, free)
+        }
+        val pfd = callRemote(path) { it.openFileDescriptor(path, false) }
         val fileName = File(path).name.ifBlank { "file" }
         val staged = File(cacheRoot, "${path.hashCode().toUInt()}_$fileName")
         val buffer = ByteArray(STAGE_BUFFER_SIZE)
@@ -376,5 +381,6 @@ class ShizukuFileBridge(private val context: Context) {
         private const val BIND_TIMEOUT_MS = 10_000L
         private const val STAGE_BUFFER_SIZE = 256 * 1024
         private const val SHIZUKU_STAGE_DIR = "open/shizuku"
+        private const val FREE_SPACE_MARGIN = 64L * 1024 * 1024
     }
 }

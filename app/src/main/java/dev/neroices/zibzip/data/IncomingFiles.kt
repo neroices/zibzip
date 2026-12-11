@@ -6,6 +6,7 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import android.webkit.MimeTypeMap
 import dev.neroices.zibzip.domain.ProgressListener
+import dev.neroices.zibzip.domain.ZibZipException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -21,6 +22,7 @@ object IncomingFiles {
     private const val HEAD_BYTES = 512
     private const val BUFFER_BYTES = 64 * 1024
     private const val MAX_AGE_MS = 24 * 60 * 60 * 1000L
+    private const val FREE_SPACE_MARGIN = 64L * 1024 * 1024
 
     fun directory(context: Context): File = File(context.cacheDir, DIR)
 
@@ -31,6 +33,11 @@ object IncomingFiles {
     ): File = withContext(Dispatchers.IO) {
         val resolver = context.contentResolver
         val total = querySize(resolver, uri)
+        val cacheRoot = directory(context).apply { mkdirs() }
+        val free = cacheRoot.usableSpace
+        if (total > 0 && total + FREE_SPACE_MARGIN > free) {
+            throw ZibZipException.InsufficientSpace(total, free)
+        }
         val input = resolver.openInputStream(uri) ?: throw IOException("No stream for $uri")
         input.use { stream ->
             val head = ByteArray(HEAD_BYTES)
