@@ -137,18 +137,29 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     val ui: StateFlow<LibraryUiState> = _ui.asStateFlow()
 
     private var scanJob: Job? = null
+    private var isActive = false
 
     init {
         viewModelScope.launch {
             app.settings.settings.map { it.showHidden }.distinctUntilChanged().collect {
-                scan()
+                if (isActive) scan() else markScanStale()
             }
         }
         viewModelScope.launch {
             app.runner.results.collect {
-                scan()
+                if (isActive) scan() else markScanStale()
             }
         }
+    }
+
+    /** The Library screen decides when scanning is worth it. */
+    fun setActive(active: Boolean) {
+        isActive = active
+        if (active) scanIfNeeded()
+    }
+
+    private fun markScanStale() {
+        _ui.update { if (it.scanned) it.copy(scanned = false) else it }
     }
 
     fun scanIfNeeded() {
