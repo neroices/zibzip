@@ -65,7 +65,10 @@ class FileOperations(private val shizuku: ShizukuFileBridge? = null) {
         if (ProtectedStoragePaths.isRestrictedAndroidPath(file.absolutePath)) {
             return renameRestricted(file, target, clean)
         }
-        if (target.exists() && !clean.equals(file.name, ignoreCase = true)) {
+        // A case-insensitive filesystem reports the same file for both names; a case-sensitive
+        // one has two different files and renameTo would replace the target.
+        val sameFile = runCatching { target.canonicalPath == file.canonicalPath }.getOrDefault(false)
+        if (target.exists() && !sameFile) {
             throw ZibZipException.AlreadyExists(clean)
         }
         if (!file.renameTo(target)) {
@@ -91,7 +94,8 @@ class FileOperations(private val shizuku: ShizukuFileBridge? = null) {
 
     private suspend fun renameRestricted(file: File, target: File, clean: String): File {
         val bridge = bridgeOrDenied(file.path)
-        if (bridge.exists(target.absolutePath) && !clean.equals(file.name, ignoreCase = true)) {
+        // Without shell-side identity checks, a case-only rename could replace a different file.
+        if (bridge.exists(target.absolutePath)) {
             throw ZibZipException.AlreadyExists(clean)
         }
         if (!bridge.renameTo(file.absolutePath, target.absolutePath)) {

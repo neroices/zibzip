@@ -130,6 +130,21 @@ class FileOperationsTest {
     }
 
     @Test
+    fun rename_rejectsCaseOnlyClashOnCaseSensitiveStorage() {
+        runBlocking {
+            val lower = tmp.newFile("report.txt").apply { writeText("lower") }
+            val upper = tmp.newFile("Report.txt").apply { writeText("upper") }
+            try {
+                ops.rename(lower, "Report.txt")
+                fail("expected AlreadyExists")
+            } catch (e: ZibZipException.AlreadyExists) {
+            }
+            assertEquals("upper", upper.readText())
+            assertEquals("lower", lower.readText())
+        }
+    }
+
+    @Test
     fun createFolder_rejectsDuplicates() {
         runBlocking {
             ops.createFolder(tmp.root, "docs")
