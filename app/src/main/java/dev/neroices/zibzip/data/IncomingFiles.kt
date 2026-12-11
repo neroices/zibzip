@@ -105,41 +105,11 @@ object IncomingFiles {
         val base = sanitizeName(rawName) ?: "file"
         val extension = base.substringAfterLast('.', "").lowercase()
         if (extension.isNotEmpty() && extension != "bin") return base
-        val resolved = sniffExtension(head) ?: mimeExtension(mime) ?: return base
+        val sniffed = FileMagic.sniffExtension(head)
+        if (sniffed == "elf" && extension == "bin") return base
+        val resolved = sniffed ?: mimeExtension(mime) ?: return base
         val stem = if (extension == "bin") base.dropLast(4).trimEnd('.') else base
         return "$stem.$resolved"
-    }
-
-    internal fun sniffExtension(head: ByteArray): String? {
-        fun startsWith(vararg signature: Int): Boolean =
-            head.size >= signature.size &&
-                signature.indices.all { (head[it].toInt() and 0xFF) == signature[it] }
-
-        return when {
-            startsWith(0x50, 0x4B, 0x03, 0x04) ||
-                startsWith(0x50, 0x4B, 0x05, 0x06) ||
-                startsWith(0x50, 0x4B, 0x07, 0x08) -> "zip"
-            startsWith(0x37, 0x7A, 0xBC, 0xAF, 0x27, 0x1C) -> "7z"
-            startsWith(0x52, 0x61, 0x72, 0x21, 0x1A, 0x07) -> "rar"
-            startsWith(0x1F, 0x8B) -> "gz"
-            startsWith(0x42, 0x5A, 0x68) -> "bz2"
-            startsWith(0xFD, 0x37, 0x7A, 0x58, 0x5A, 0x00) -> "xz"
-            startsWith(0x28, 0xB5, 0x2F, 0xFD) -> "zst"
-            startsWith(0x25, 0x50, 0x44, 0x46) -> "pdf"
-            startsWith(0xFF, 0xD8, 0xFF) -> "jpg"
-            startsWith(0x89, 0x50, 0x4E, 0x47) -> "png"
-            startsWith(0x47, 0x49, 0x46, 0x38) -> "gif"
-            startsWith(0x66, 0x4C, 0x61, 0x43) -> "flac"
-            head.hasAsciiAt(257, "ustar") -> "tar"
-            head.hasAsciiAt(0, "RIFF") && head.hasAsciiAt(8, "WEBP") -> "webp"
-            head.hasAsciiAt(4, "ftyp") -> "mp4"
-            else -> null
-        }
-    }
-
-    private fun ByteArray.hasAsciiAt(offset: Int, value: String): Boolean {
-        if (size < offset + value.length) return false
-        return value.indices.all { (this[offset + it].toInt() and 0xFF) == value[it].code }
     }
 
     private fun mimeExtension(mime: String?): String? {
