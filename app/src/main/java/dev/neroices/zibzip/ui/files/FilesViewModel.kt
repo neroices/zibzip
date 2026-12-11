@@ -101,6 +101,7 @@ class FilesViewModel(application: Application) : AndroidViewModel(application) {
 
     private var loadJob: Job? = null
     private var searchJob: Job? = null
+    private var searchGeneration = 0
 
     init {
         if (_ui.value.hasAccess) start()
@@ -276,6 +277,7 @@ class FilesViewModel(application: Application) : AndroidViewModel(application) {
         val path = _ui.value.path ?: return
         val needle = query.trim()
         searchJob?.cancel()
+        val generation = ++searchGeneration
         searchJob = viewModelScope.launch {
             if (!immediately) delay(250) // debounce typing
             _ui.update { it.copy(searchRunning = true) }
@@ -287,11 +289,14 @@ class FilesViewModel(application: Application) : AndroidViewModel(application) {
                     showHidden = settings.value.showHidden,
                     query = needle,
                 ).collect { batch ->
+                    if (generation != searchGeneration) return@collect
                     found += batch
                     raw.value = found.toList()
                 }
             } finally {
-                _ui.update { it.copy(searchRunning = false) }
+                if (generation == searchGeneration) {
+                    _ui.update { it.copy(searchRunning = false) }
+                }
             }
         }
     }
