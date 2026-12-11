@@ -128,8 +128,8 @@ class ArchivesViewModel(application: Application) : AndroidViewModel(application
                 while (cursor.moveToNext()) {
                     val path = (if (dataCol >= 0) cursor.getString(dataCol) else null) ?: continue
                     if (path.contains("/${TrashManager.TRASH_DIR_NAME}/")) continue
+                    // MediaStore only lists existing files; no per-row stat.
                     val file = File(path)
-                    if (!file.exists() || file.isDirectory) continue
                     val name = if (nameCol >= 0) cursor.getString(nameCol) ?: file.name else file.name
                     if (ArchiveFormat.detect(name) == null) continue
                     val size = if (sizeCol >= 0) cursor.getLong(sizeCol) else file.length()

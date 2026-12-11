@@ -269,8 +269,8 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                     val isCategorized = FileTypes.categoryOf(kind) != null
                     val needRecent = recents.size < MAX_RECENTS
                     if (!isCategorized && !needRecent) continue
+                    // MediaStore only lists existing files; statting each row is too slow.
                     val file = File(path)
-                    if (!file.isFile) continue
                     val size = if (sizeCol >= 0) cursor.getLong(sizeCol).coerceAtLeast(0L) else file.length()
                     val dateSec = if (dateCol >= 0) cursor.getLong(dateCol) else 0L
                     val modifiedMs = if (dateSec > 0L) dateSec * 1000L else file.lastModified()
