@@ -183,23 +183,27 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                 val mediaStore = withContext(Dispatchers.IO) { queryMediaStore(showHidden) }
                 if (mediaStore.categoryItems.isNotEmpty() || mediaStore.recents.isNotEmpty()) {
                     applySnapshot(
-                        mergeLibraryItems(
-                            mediaStoreCategoryItems = mediaStore.categoryItems,
-                            mediaStoreRecents = mediaStore.recents,
-                            diskCategoryItems = emptyList(),
-                            sort = sort,
-                        ),
+                        withContext(Dispatchers.Default) {
+                            mergeLibraryItems(
+                                mediaStoreCategoryItems = mediaStore.categoryItems,
+                                mediaStoreRecents = mediaStore.recents,
+                                diskCategoryItems = emptyList(),
+                                sort = sort,
+                            )
+                        },
                     )
                 }
 
                 val diskItems = withContext(Dispatchers.IO) { scanDiskCategories(showHidden) }
                 applySnapshot(
-                    mergeLibraryItems(
-                        mediaStoreCategoryItems = mediaStore.categoryItems,
-                        mediaStoreRecents = mediaStore.recents,
-                        diskCategoryItems = diskItems,
-                        sort = sort,
-                    ),
+                    withContext(Dispatchers.Default) {
+                        mergeLibraryItems(
+                            mediaStoreCategoryItems = mediaStore.categoryItems,
+                            mediaStoreRecents = mediaStore.recents,
+                            diskCategoryItems = diskItems,
+                            sort = sort,
+                        )
+                    },
                 )
                 _ui.update { it.copy(scanning = false, scanned = true, errorDenied = false) }
             } catch (e: CancellationException) {
