@@ -41,7 +41,8 @@ object IncomingFiles {
                 headLength += read
             }
             val name = resolveName(
-                rawName = queryDisplayName(resolver, uri),
+                rawName = queryDisplayName(resolver, uri)
+                    ?: uri.takeIf { it.scheme == "file" }?.lastPathSegment,
                 mime = resolver.getType(uri),
                 head = head.copyOf(headLength),
             )
