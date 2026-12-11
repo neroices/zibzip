@@ -4,6 +4,7 @@ import android.content.ClipData
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -84,17 +85,19 @@ class MainActivity : ComponentActivity() {
             finishPickCanceled()
             return
         }
-        val clip = ClipData.newUri(contentResolver, "files", uris.first()).apply {
-            uris.drop(1).forEach { addItem(ClipData.Item(it)) }
+        if (uris.size < paths.size) {
+            Toast.makeText(this, R.string.pick_some_files_unavailable, Toast.LENGTH_SHORT).show()
+        }
+        val result = buildPickResult(uris)
+        val clip = ClipData.newUri(contentResolver, "files", result.uris.first()).apply {
+            result.uris.drop(1).forEach { addItem(ClipData.Item(it)) }
         }
         setResult(
             RESULT_OK,
             Intent().apply {
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 clipData = clip
-                // Multi-select callers read ClipData; a lone data URI makes some of them
-                // (Chrome) treat the result as a single file.
-                if (uris.size == 1) setData(uris.first())
+                result.data?.let { setData(it) }
             },
         )
         pickRequest = null
@@ -107,3 +110,11 @@ class MainActivity : ComponentActivity() {
         finish()
     }
 }
+
+internal data class PickResult<T>(val uris: List<T>, val data: T?)
+
+/**
+ * Multi-select callers read ClipData; a lone data URI makes some of them (Chrome) treat the
+ * result as a single file.
+ */
+internal fun <T> buildPickResult(uris: List<T>): PickResult<T> = PickResult(uris, uris.singleOrNull())

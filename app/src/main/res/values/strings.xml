@@ -402,6 +402,7 @@
     <string name="pick_filter_hint">Only files matching %1$s can be chosen</string>
     <string name="pick_filter_hint_multiple">Only files matching %1$s can be chosen · long-press to select several</string>
     <string name="pick_single_only">This app accepts one file.</string>
+    <string name="pick_some_files_unavailable">Some selected files are no longer available.</string>
     <string name="library_recents">Recents</string>
     <string name="library_scanning">Scanning...</string>
     <string name="library_no_recent_title">No recent files</string>
