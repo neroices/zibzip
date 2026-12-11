@@ -100,6 +100,7 @@ import dev.neroices.zibzip.data.withToggledPinnedShortcut
 import java.io.File
 import dev.neroices.zibzip.domain.FileItem
 import dev.neroices.zibzip.domain.FileKind
+import dev.neroices.zibzip.domain.FilePickRequest
 import dev.neroices.zibzip.domain.FileTypes
 import dev.neroices.zibzip.domain.ProtectedStoragePaths
 import dev.neroices.zibzip.domain.ShizukuAccessReason
@@ -145,6 +146,9 @@ fun FilesScreen(
     onOpenLibrary: () -> Unit = {},
     onOpenTrash: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
+    pickRequest: FilePickRequest? = null,
+    onPick: (List<String>) -> Unit = {},
+    onCancelPick: () -> Unit = {},
 ) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     val items by vm.items.collectAsStateWithLifecycle()
@@ -155,7 +159,7 @@ fun FilesScreen(
     var showStorageMenu by rememberSaveable { mutableStateOf(false) }
 
     BoxWithConstraints(modifier.fillMaxSize()) {
-        val isWide = maxWidth >= 600.dp || (maxWidth > maxHeight && maxWidth >= 500.dp)
+        val isWide = pickRequest == null && (maxWidth >= 600.dp || (maxWidth > maxHeight && maxWidth >= 500.dp))
 
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
             FilesTopBar(
@@ -169,6 +173,8 @@ fun FilesScreen(
                 onOpenLibrary = onOpenLibrary,
                 onOpenTrash = onOpenTrash,
                 onOpenSettings = onOpenSettings,
+                pickRequest = pickRequest,
+                onCancelPick = onCancelPick,
             )
             Row(Modifier.weight(1f).fillMaxWidth()) {
                 if (isWide) {
@@ -214,7 +220,14 @@ fun FilesScreen(
                             canNavigateUp = vm.canNavigateUp(),
                             onNavigateUp = { vm.navigateUp() },
                             onClick = { item ->
-                                if (ui.selection.isNotEmpty()) {
+                                val pick = pickRequest
+                                if (pick != null) {
+                                    when {
+                                        item.isDirectory -> vm.open(item.path)
+                                        ui.selection.isNotEmpty() -> vm.toggleSelection(item.path)
+                                        pick.canSelect(item) -> onPick(listOf(item.path))
+                                    }
+                                } else if (ui.selection.isNotEmpty()) {
                                     vm.toggleSelection(item.path)
                                 } else if (!item.isDirectory && ProtectedStoragePaths.isRestrictedAndroidPath(item.path)) {
                                     if (item.kind == FileKind.Code || FileTypes.isTextFile(item.name)) {
@@ -266,11 +279,22 @@ fun FilesScreen(
                                     )
                                 }
                             },
-                            onLongClick = { item -> vm.toggleSelection(item.path) },
+                            onLongClick = { item ->
+                                val pick = pickRequest
+                                when {
+                                    pick == null -> vm.toggleSelection(item.path)
+                                    !pick.canSelect(item) -> Unit
+                                    !pick.allowMultiple ->
+                                        context.zibZipApp.toast(resources.getString(R.string.pick_single_only))
+
+                                    else -> vm.toggleSelection(item.path)
+                                }
+                            },
                             onRetry = { vm.refresh(silent = false) },
                             onGrantShizuku = vm::requestShizukuPermission,
                             onOpenShizuku = vm::openShizukuApp,
                             onRefresh = { vm.refresh(silent = false) },
+                            pickRequest = pickRequest,
                         )
                         if (ui.loading || ui.searchRunning) {
                             LinearProgressIndicator(
@@ -299,6 +323,8 @@ private fun FilesTopBar(
     onOpenLibrary: () -> Unit,
     onOpenTrash: () -> Unit,
     onOpenSettings: () -> Unit,
+    pickRequest: FilePickRequest?,
+    onCancelPick: () -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
     Column(Modifier.fillMaxWidth()) {
@@ -323,8 +349,10 @@ private fun FilesTopBar(
                         color = cs.onSurface,
                         modifier = Modifier.weight(1f),
                     )
-                    IconButton(onClick = vm::selectAll) {
-                        Icon(Icons.Rounded.SelectAll, stringResource(R.string.action_select_all), tint = cs.primary)
+                    if (pickRequest == null) {
+                        IconButton(onClick = vm::selectAll) {
+                            Icon(Icons.Rounded.SelectAll, stringResource(R.string.action_select_all), tint = cs.primary)
+                        }
                     }
                 }
 
@@ -375,16 +403,24 @@ private fun FilesTopBar(
                         modifier = Modifier.padding(start = 12.dp),
                     )
                     Spacer(Modifier.weight(1f))
-                    ToolbarIconButton(
-                        icon = Icons.Rounded.GridView,
-                        description = stringResource(R.string.nav_library),
-                        onClick = onOpenLibrary,
-                    )
-                    ToolbarIconButton(
-                        icon = Icons.Outlined.Settings,
-                        description = stringResource(R.string.nav_settings),
-                        onClick = onOpenSettings,
-                    )
+                    if (pickRequest != null) {
+                        ToolbarIconButton(
+                            icon = Icons.Rounded.Close,
+                            description = stringResource(R.string.action_cancel),
+                            onClick = onCancelPick,
+                        )
+                    } else {
+                        ToolbarIconButton(
+                            icon = Icons.Rounded.GridView,
+                            description = stringResource(R.string.nav_library),
+                            onClick = onOpenLibrary,
+                        )
+                        ToolbarIconButton(
+                            icon = Icons.Outlined.Settings,
+                            description = stringResource(R.string.nav_settings),
+                            onClick = onOpenSettings,
+                        )
+                    }
                 }
 
                 else -> {
@@ -395,7 +431,7 @@ private fun FilesTopBar(
                         storageMenuExpanded = storageMenuExpanded,
                         onOpenStorageMenu = { onStorageMenuChange(true) },
                         onDismissStorageMenu = { onStorageMenuChange(false) },
-                        useTrash = settings.useTrash,
+                        useTrash = settings.useTrash && pickRequest == null,
                         pinnedShortcuts = settings.pinnedShortcuts,
                         onNavigate = vm::open,
                         onOpenTrash = onOpenTrash,
@@ -403,43 +439,71 @@ private fun FilesTopBar(
                             .weight(1f)
                             .padding(start = 12.dp, end = 4.dp),
                     )
-                    ToolbarIconButton(
-                        icon = Icons.Rounded.GridView,
-                        description = stringResource(R.string.nav_library),
-                        onClick = onOpenLibrary,
-                    )
+                    if (pickRequest == null) {
+                        ToolbarIconButton(
+                            icon = Icons.Rounded.GridView,
+                            description = stringResource(R.string.nav_library),
+                            onClick = onOpenLibrary,
+                        )
+                    }
                     SortMenu(settings, vm::updateSettings)
-                    ToolbarIconButton(
-                        icon = Icons.Outlined.Settings,
-                        description = stringResource(R.string.nav_settings),
-                        onClick = onOpenSettings,
-                    )
+                    if (pickRequest != null) {
+                        ToolbarIconButton(
+                            icon = Icons.Rounded.Close,
+                            description = stringResource(R.string.action_cancel),
+                            onClick = onCancelPick,
+                        )
+                    } else {
+                        ToolbarIconButton(
+                            icon = Icons.Outlined.Settings,
+                            description = stringResource(R.string.nav_settings),
+                            onClick = onOpenSettings,
+                        )
+                    }
                 }
             }
         }
         if (ui.path != null && ui.selection.isEmpty()) {
-            val sort = settings.sort
-            val caption = if (ui.isSearching) {
-                val resultsLabel = pluralStringResource(R.plurals.search_result_count, count, count)
-                if (ui.searchRunning) {
-                    stringResource(R.string.files_search_results_active, resultsLabel)
-                } else {
-                    resultsLabel
-                }
+            val pick = pickRequest
+            if (pick != null) {
+                Text(
+                    text = when {
+                        !pick.isConstrained && pick.allowMultiple ->
+                            stringResource(R.string.pick_hint_any_multiple)
+                        !pick.isConstrained -> stringResource(R.string.pick_hint_any)
+                        pick.allowMultiple ->
+                            stringResource(R.string.pick_filter_hint_multiple, pick.mimeTypes.joinToString(", "))
+                        else ->
+                            stringResource(R.string.pick_filter_hint, pick.mimeTypes.joinToString(", "))
+                    },
+                    modifier = Modifier.padding(start = 18.dp, bottom = 4.dp),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = cs.onSurfaceVariant,
+                )
             } else {
-                stringResource(
-                    R.string.files_caption_sort,
-                    itemsLabel(count),
-                    stringResource(sort.field.labelRes).lowercase(),
-                    if (sort.ascending) "↑" else "↓",
+                val sort = settings.sort
+                val caption = if (ui.isSearching) {
+                    val resultsLabel = pluralStringResource(R.plurals.search_result_count, count, count)
+                    if (ui.searchRunning) {
+                        stringResource(R.string.files_search_results_active, resultsLabel)
+                    } else {
+                        resultsLabel
+                    }
+                } else {
+                    stringResource(
+                        R.string.files_caption_sort,
+                        itemsLabel(count),
+                        stringResource(sort.field.labelRes).lowercase(),
+                        if (sort.ascending) "↑" else "↓",
+                    )
+                }
+                Text(
+                    caption,
+                    modifier = Modifier.padding(start = 18.dp, bottom = 4.dp),
+                    style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                    color = cs.onSurfaceVariant,
                 )
             }
-            Text(
-                caption,
-                modifier = Modifier.padding(start = 18.dp, bottom = 4.dp),
-                style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                color = cs.onSurfaceVariant,
-            )
         }
     }
 }
@@ -845,6 +909,7 @@ private fun FileList(
     onGrantShizuku: () -> Unit,
     onOpenShizuku: () -> Unit,
     onRefresh: () -> Unit,
+    pickRequest: FilePickRequest?,
 ) {
     val density = LocalDensity.current
     val peekHeight = 76.dp
@@ -1067,6 +1132,10 @@ private fun FileList(
                                     contentType = { it.isDirectory },
                                 ) { item ->
                                     val thisFolderLabel = stringResource(R.string.files_this_folder)
+                                    val pickUnsupported = pickRequest?.let {
+                                        !it.accepts(item) ||
+                                            (!item.isDirectory && ProtectedStoragePaths.isRestrictedAndroidPath(item.path))
+                                    } == true
                                     // Cache format string computations to avoid recalculating during scrolling
                                     val subtitle = remember(
                                         item.path,
@@ -1093,7 +1162,8 @@ private fun FileList(
                                             selected = item.path in ui.selection,
                                             onClick = { onClick(item) },
                                             onLongClick = { onLongClick(item) },
-                                            dimmed = item.isHidden,
+                                            dimmed = item.isHidden || pickUnsupported,
+                                            enabled = !pickUnsupported,
                                             path = item.path,
                                             lastModified = item.lastModified,
                                             itemSize = settings.itemSize,
@@ -1107,7 +1177,8 @@ private fun FileList(
                                             selected = item.path in ui.selection,
                                             onClick = { onClick(item) },
                                             onLongClick = { onLongClick(item) },
-                                            dimmed = item.isHidden,
+                                            dimmed = item.isHidden || pickUnsupported,
+                                            enabled = !pickUnsupported,
                                             path = item.path,
                                             lastModified = item.lastModified,
                                             itemSize = settings.itemSize,

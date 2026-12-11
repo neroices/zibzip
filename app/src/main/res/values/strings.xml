@@ -40,6 +40,11 @@
         <item quantity="other">%d files</item>
     </plurals>
 
+    <plurals name="pick_use_files">
+        <item quantity="one">Use %d file</item>
+        <item quantity="other">Use %d files</item>
+    </plurals>
+
     <plurals name="search_result_count">
         <item quantity="one">%d result</item>
         <item quantity="other">%d results</item>
@@ -392,6 +397,11 @@
     <string name="file_details_elf_shared">ELF shared object</string>
     <string name="file_details_elf_executable">ELF executable</string>
     <string name="file_details_elf_other">ELF binary</string>
+    <string name="pick_hint_any">Tap a file to choose it</string>
+    <string name="pick_hint_any_multiple">Tap a file to choose it, or long-press to select several</string>
+    <string name="pick_filter_hint">Only files matching %1$s can be chosen</string>
+    <string name="pick_filter_hint_multiple">Only files matching %1$s can be chosen · long-press to select several</string>
+    <string name="pick_single_only">This app accepts one file.</string>
     <string name="library_recents">Recents</string>
     <string name="library_scanning">Scanning...</string>
     <string name="library_no_recent_title">No recent files</string>

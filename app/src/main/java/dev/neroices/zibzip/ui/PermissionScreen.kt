@@ -41,6 +41,8 @@ fun PermissionScreen(
     onOpenFile: () -> Unit,
     onPickPhoto: () -> Unit,
     modifier: Modifier = Modifier,
+    showImportActions: Boolean = true,
+    onCancel: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val cs = MaterialTheme.colorScheme
@@ -98,12 +100,18 @@ fun PermissionScreen(
                 )
             }
             Spacer(Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextButton(onClick = onOpenFile) {
-                    Text(stringResource(R.string.permission_open_file))
+            if (showImportActions) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(onClick = onOpenFile) {
+                        Text(stringResource(R.string.permission_open_file))
+                    }
+                    TextButton(onClick = onPickPhoto) {
+                        Text(stringResource(R.string.permission_pick_photo))
+                    }
                 }
-                TextButton(onClick = onPickPhoto) {
-                    Text(stringResource(R.string.permission_pick_photo))
+            } else if (onCancel != null) {
+                TextButton(onClick = onCancel) {
+                    Text(stringResource(R.string.action_cancel))
                 }
             }
         }

@@ -201,6 +201,7 @@ fun FileRow(
     onLongClick: () -> Unit,
     modifier: Modifier = Modifier,
     dimmed: Boolean = false,
+    enabled: Boolean = true,
     path: String? = null,
     lastModified: Long = 0L,
     itemSize: ItemSize = ItemSize.Medium,
@@ -252,7 +253,7 @@ fun FileRow(
             .padding(horizontal = 6.dp)
             .clip(RoundedCornerShape(12.dp))
             .background(if (selected) cs.primaryContainer.copy(alpha = 0.35f) else Color.Transparent)
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+            .combinedClickable(enabled = enabled, onClick = onClick, onLongClick = onLongClick)
             .heightIn(min = rowHeight)
             .padding(horizontal = 8.dp, vertical = verticalPad),
         verticalAlignment = Alignment.CenterVertically,
@@ -323,6 +324,7 @@ fun FileGridTile(
     onLongClick: () -> Unit,
     modifier: Modifier = Modifier,
     dimmed: Boolean = false,
+    enabled: Boolean = true,
     path: String? = null,
     lastModified: Long = 0L,
     itemSize: ItemSize = ItemSize.Medium,
@@ -364,7 +366,7 @@ fun FileGridTile(
             .fillMaxWidth()
             .alpha(if (dimmed) 0.5f else 1f)
             .clip(shape)
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick),
+            .combinedClickable(enabled = enabled, onClick = onClick, onLongClick = onLongClick),
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             Box(

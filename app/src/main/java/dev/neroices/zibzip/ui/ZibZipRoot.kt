@@ -89,6 +89,7 @@ import dev.neroices.zibzip.data.CrashReportManager
 import dev.neroices.zibzip.data.OpResult
 import dev.neroices.zibzip.data.withToggledPinnedShortcut
 import dev.neroices.zibzip.domain.FileItem
+import dev.neroices.zibzip.domain.FilePickRequest
 import dev.neroices.zibzip.domain.OpState
 import dev.neroices.zibzip.zibZipApp
 import dev.neroices.zibzip.ui.archive.ArchiveViewerScreen
@@ -110,6 +111,7 @@ import dev.neroices.zibzip.ui.components.LocalBlur
 import dev.neroices.zibzip.ui.components.LoadingState
 import dev.neroices.zibzip.ui.components.OperationsContainer
 import dev.neroices.zibzip.ui.components.PasteBar
+import dev.neroices.zibzip.ui.components.PickFilesBar
 import dev.neroices.zibzip.ui.components.UpdateBottomSheet
 import dev.neroices.zibzip.ui.files.FileDialog
 import dev.neroices.zibzip.ui.files.FileDetailsScreen
@@ -138,7 +140,11 @@ import kotlinx.coroutines.launch
  * settings), the archive viewer overlay and the floating chrome.
  */
 @Composable
-fun ZibZipRoot() {
+fun ZibZipRoot(
+    pickRequest: FilePickRequest? = null,
+    onPicked: (List<String>) -> Unit = {},
+    onCancelPick: () -> Unit = {},
+) {
     val context = LocalContext.current
     val app = context.zibZipApp
     val filesVm: FilesViewModel = viewModel()
@@ -173,19 +179,23 @@ fun ZibZipRoot() {
     var trashReturnScreen by rememberSaveable { mutableStateOf(AppScreen.Files) }
     val viewer = viewerState
     val clipboard = clipboardState
-    val barMode = resolveBottomBarMode(
-        screen = screen,
-        filesAtFolder = filesUi.path != null,
-        filesSearchOpen = filesUi.searchOpen,
-        filesHasSelection = filesUi.selection.isNotEmpty(),
-        libraryHasSelection = libraryUi.selection.isNotEmpty(),
-    )
+    val barMode = if (pickRequest != null) {
+        if (filesUi.selection.isNotEmpty()) FloatingBottomBarMode.FilesSelection else FloatingBottomBarMode.Hidden
+    } else {
+        resolveBottomBarMode(
+            screen = screen,
+            filesAtFolder = filesUi.path != null,
+            filesSearchOpen = filesUi.searchOpen,
+            filesHasSelection = filesUi.selection.isNotEmpty(),
+            libraryHasSelection = libraryUi.selection.isNotEmpty(),
+        )
+    }
     var lastVisibleBarMode by remember { mutableStateOf(FloatingBottomBarMode.FilesActions) }
     if (barMode != FloatingBottomBarMode.Hidden) {
         lastVisibleBarMode = barMode
     }
     val hasBottomBar = filesUi.hasAccess && viewer == null && (
-        (screen == AppScreen.Files && clipboard != null) ||
+        (screen == AppScreen.Files && clipboard != null && pickRequest == null) ||
             barMode != FloatingBottomBarMode.Hidden
         )
 
@@ -263,6 +273,19 @@ fun ZibZipRoot() {
     var textEditorArgs by remember { mutableStateOf<TextEditorArgs?>(null) }
     var pdfViewerArgs by remember { mutableStateOf<PdfViewerArgs?>(null) }
     var fileDetailsPath by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(pickRequest) {
+        if (pickRequest != null) {
+            screen = AppScreen.Files
+            filesVm.closeSearch()
+            filesVm.clearSelection()
+            imageViewerArgs = null
+            videoPlayerArgs = null
+            textEditorArgs = null
+            pdfViewerArgs = null
+            fileDetailsPath = null
+            archivesVm.back()
+        }
+    }
     var pendingCrashReport by remember { mutableStateOf<String?>(null) }
     val snackbar = remember { SnackbarHostState() }
     val resources = LocalResources.current
@@ -343,6 +366,12 @@ fun ZibZipRoot() {
             textEditorArgs != null -> textEditorArgs = null
             imageViewerArgs != null -> imageViewerArgs = null
             viewer != null -> archivesVm.back()
+            pickRequest != null -> when {
+                filesUi.selection.isNotEmpty() -> filesVm.clearSelection()
+                filesUi.searchOpen -> filesVm.closeSearch()
+                !filesUi.atRoot -> filesVm.back()
+                else -> onCancelPick()
+            }
             screen == AppScreen.Library && libraryVm.handleBack() -> Unit
             screen == AppScreen.Trash -> openScreen(trashReturnScreen)
             screen != AppScreen.Files -> openScreen(AppScreen.Files)
@@ -397,6 +426,8 @@ fun ZibZipRoot() {
                                     onPermissionResult = filesVm::onResume,
                                     onOpenFile = launchOpenFile,
                                     onPickPhoto = launchPhotoPicker,
+                                    showImportActions = pickRequest == null,
+                                    onCancel = if (pickRequest != null) onCancelPick else null,
                                 )
                                 else -> FilesScreen(
                                     vm = filesVm,
@@ -409,6 +440,9 @@ fun ZibZipRoot() {
                                     onOpenLibrary = { openScreen(AppScreen.Library) },
                                     onOpenTrash = openTrash,
                                     onOpenSettings = { openScreen(AppScreen.Settings) },
+                                    pickRequest = pickRequest,
+                                    onPick = onPicked,
+                                    onCancelPick = onCancelPick,
                                 )
                             }
 
@@ -488,7 +522,7 @@ fun ZibZipRoot() {
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp),
                         ) {
-                            if (filesUi.hasAccess && viewer == null && screen == AppScreen.Files && clipboard != null) {
+                            if (filesUi.hasAccess && viewer == null && screen == AppScreen.Files && clipboard != null && pickRequest == null) {
                                 PasteBar(
                                     count = clipboard.paths.size,
                                     cut = clipboard.cut,
@@ -525,56 +559,21 @@ fun ZibZipRoot() {
                                     )
                                 }
                             } else {
-                                AnimatedVisibility(
+                                RootFloatingBar(
                                     visible = filesUi.hasAccess && barMode != FloatingBottomBarMode.Hidden,
-                                    enter = slideInVertically(
-                                        animationSpec = spring(
-                                            dampingRatio = Spring.DampingRatioNoBouncy,
-                                            stiffness = Spring.StiffnessMediumLow,
-                                        ),
-                                    ) { height -> height / 2 } + fadeIn(
-                                        animationSpec = tween(durationMillis = 180),
-                                    ) + scaleIn(
-                                        initialScale = 0.94f,
-                                        animationSpec = tween(durationMillis = 180),
-                                    ),
-                                    exit = slideOutVertically(
-                                        animationSpec = tween(durationMillis = 140, easing = FastOutSlowInEasing),
-                                    ) { height -> height / 2 } + fadeOut(
-                                        animationSpec = tween(durationMillis = 120),
-                                    ) + scaleOut(
-                                        targetScale = 0.94f,
-                                        animationSpec = tween(durationMillis = 120),
-                                    ),
-                                ) {
-                                    FloatingPillTransition(
-                                        targetState = lastVisibleBarMode,
-                                        isEnteringSelection = { _, target ->
-                                            target == FloatingBottomBarMode.FilesSelection ||
-                                                target == FloatingBottomBarMode.LibrarySelection
-                                        },
-                                        modifier = Modifier
-                                            .widthIn(max = 352.dp)
-                                            .fillMaxWidth(),
-                                    ) { mode ->
-                                        when (mode) {
-                                            FloatingBottomBarMode.FilesActions -> FilesWorkspaceActionBar(
-                                                vm = filesVm,
-                                                onOpenFile = launchOpenFile,
-                                                onPickPhoto = launchPhotoPicker,
-                                            )
-                                            FloatingBottomBarMode.FilesSelection -> FilesSelectionBar(filesVm)
-                                            FloatingBottomBarMode.LibrarySelection -> LibrarySelectionBar(
-                                                vm = libraryVm,
-                                                onOpenLocation = { parentPath ->
-                                                    filesVm.open(parentPath)
-                                                    openScreen(AppScreen.Files)
-                                                },
-                                            )
-                                            FloatingBottomBarMode.Hidden -> Unit
-                                        }
-                                    }
-                                }
+                                    targetState = lastVisibleBarMode,
+                                    filesVm = filesVm,
+                                    libraryVm = libraryVm,
+                                    selection = filesUi.selection,
+                                    pickRequest = pickRequest,
+                                    onPicked = onPicked,
+                                    onOpenFile = launchOpenFile,
+                                    onPickPhoto = launchPhotoPicker,
+                                    onOpenLocation = { parentPath ->
+                                        filesVm.open(parentPath)
+                                        openScreen(AppScreen.Files)
+                                    },
+                                )
                             }
                         }
                     }
@@ -686,6 +685,76 @@ private fun RootMessages(
                 OpResult.Cancelled -> resources.getString(R.string.op_cancelled)
             }
             if (message.isNotBlank()) scope.launch { snackbar.showSnackbar(message) }
+        }
+    }
+}
+
+@Composable
+private fun RootFloatingBar(
+    visible: Boolean,
+    targetState: FloatingBottomBarMode,
+    filesVm: FilesViewModel,
+    libraryVm: LibraryViewModel,
+    selection: Set<String>,
+    pickRequest: FilePickRequest?,
+    onPicked: (List<String>) -> Unit,
+    onOpenFile: () -> Unit,
+    onPickPhoto: () -> Unit,
+    onOpenLocation: (String) -> Unit,
+) {
+    AnimatedVisibility(
+        visible = visible,
+        enter = slideInVertically(
+            animationSpec = spring(
+                dampingRatio = Spring.DampingRatioNoBouncy,
+                stiffness = Spring.StiffnessMediumLow,
+            ),
+        ) { height -> height / 2 } + fadeIn(
+            animationSpec = tween(durationMillis = 180),
+        ) + scaleIn(
+            initialScale = 0.94f,
+            animationSpec = tween(durationMillis = 180),
+        ),
+        exit = slideOutVertically(
+            animationSpec = tween(durationMillis = 140, easing = FastOutSlowInEasing),
+        ) { height -> height / 2 } + fadeOut(
+            animationSpec = tween(durationMillis = 120),
+        ) + scaleOut(
+            targetScale = 0.94f,
+            animationSpec = tween(durationMillis = 120),
+        ),
+    ) {
+        FloatingPillTransition(
+            targetState = targetState,
+            isEnteringSelection = { _, target ->
+                target == FloatingBottomBarMode.FilesSelection ||
+                    target == FloatingBottomBarMode.LibrarySelection
+            },
+            modifier = Modifier
+                .widthIn(max = 352.dp)
+                .fillMaxWidth(),
+        ) { mode ->
+            when (mode) {
+                FloatingBottomBarMode.FilesActions -> FilesWorkspaceActionBar(
+                    vm = filesVm,
+                    onOpenFile = onOpenFile,
+                    onPickPhoto = onPickPhoto,
+                )
+                FloatingBottomBarMode.FilesSelection -> if (pickRequest != null) {
+                    PickFilesBar(
+                        count = selection.size,
+                        onUse = { onPicked(selection.toList()) },
+                        onClear = filesVm::clearSelection,
+                    )
+                } else {
+                    FilesSelectionBar(filesVm)
+                }
+                FloatingBottomBarMode.LibrarySelection -> LibrarySelectionBar(
+                    vm = libraryVm,
+                    onOpenLocation = onOpenLocation,
+                )
+                FloatingBottomBarMode.Hidden -> Unit
+            }
         }
     }
 }

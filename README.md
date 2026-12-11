@@ -27,6 +27,8 @@ All file, archive, and media operations run offline with no ads, analytics, or t
 - Restore or permanently delete items from a dedicated Trash view.
 - Access internal storage, SD cards, and USB OTG drives (plus optional Shizuku access for `Android/data` and `Android/obb`).
 - Open files shared from other apps or picked with the system file and photo pickers.
+- Hand files to other apps' upload pickers, honoring single or multiple selection and MIME filters.
+- Inspect unknown binaries, including ELF `.so` and `.bin` files, with a magic-detected type, metadata, and a hex preview.
 - Track long-running copy, move, compress, and extract jobs in a background operation manager with progress notifications, transfer speed, and cancellation.
 - Cache thumbnails for media files, album art, and APK icons.
 

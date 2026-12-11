@@ -803,8 +803,35 @@ fun ArchiveSelectionBar(onExtract: () -> Unit, onClear: () -> Unit, modifier: Mo
     }
 }
 
-/** Shown above the nav pill after Copy / Move: paste into whichever folder is open. */
+/** Shown while another app is picking files: hand back the current multi-selection. */
 @Composable
+fun PickFilesBar(count: Int, onUse: () -> Unit, onClear: () -> Unit, modifier: Modifier = Modifier) {
+    val cs = MaterialTheme.colorScheme
+    FloatingPill(modifier) {
+        Row(
+            modifier = Modifier.padding(start = 10.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            TextButton(onClick = onUse) {
+                Icon(
+                    Icons.Rounded.Check,
+                    contentDescription = null,
+                    modifier = Modifier.size(20.dp),
+                    tint = cs.primary,
+                )
+                Text(
+                    text = pluralStringResource(R.plurals.pick_use_files, count, count),
+                    modifier = Modifier.padding(start = 8.dp),
+                    color = cs.primary,
+                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                )
+            }
+            BarAction(Icons.Rounded.Close, stringResource(R.string.action_clear_selection), tint = cs.onSurfaceVariant, onClick = onClear)
+        }
+    }
+}
+
+/** Shown above the nav pill after Copy / Move: paste into whichever folder is open. */@Composable
 fun PasteBar(count: Int, cut: Boolean, onPaste: () -> Unit, onCancel: () -> Unit, modifier: Modifier = Modifier) {
     val cs = MaterialTheme.colorScheme
     FloatingPill(modifier) {
