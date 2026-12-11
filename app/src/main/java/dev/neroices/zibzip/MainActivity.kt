@@ -91,8 +91,10 @@ class MainActivity : ComponentActivity() {
             RESULT_OK,
             Intent().apply {
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                setData(uris.first())
                 clipData = clip
+                // Multi-select callers read ClipData; a lone data URI makes some of them
+                // (Chrome) treat the result as a single file.
+                if (uris.size == 1) setData(uris.first())
             },
         )
         pickRequest = null
