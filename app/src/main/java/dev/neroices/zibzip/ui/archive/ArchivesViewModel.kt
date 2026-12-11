@@ -84,19 +84,6 @@ class ArchivesViewModel(application: Application) : AndroidViewModel(application
     private var tree: ArchiveTree? = null
     private var scanJob: Job? = null
     private var loadJob: Job? = null
-    private var reloadAfterOp = false
-
-    init {
-        // After add / remove finished, show the archive's new contents.
-        viewModelScope.launch {
-            app.runner.results.collect {
-                if (reloadAfterOp) {
-                    reloadAfterOp = false
-                    if (_viewer.value != null) load(_viewer.value?.password, keepDir = true)
-                }
-            }
-        }
-    }
 
     private fun queryMediaStoreArchives(): List<FileItem> {
         val context = app.applicationContext
@@ -381,13 +368,10 @@ class ArchivesViewModel(application: Application) : AndroidViewModel(application
         dismissDialog()
         val file = File(v.path)
         val paths = v.selection
-        reloadAfterOp = true
-        if (!startOp(app.getString(R.string.op_removing_from_named, file.name), trackSpeed = false) { p ->
-                val count = app.archives.removeEntries(file, paths, p)
-                app.resources.getQuantityString(R.plurals.op_removed_items, count, count)
-            }
-        ) {
-            reloadAfterOp = false
+        startOp(app.getString(R.string.op_removing_from_named, file.name), trackSpeed = false) { p ->
+            val count = app.archives.removeEntries(file, paths, p)
+            withContext(Dispatchers.Main) { load(_viewer.value?.password, keepDir = true) }
+            app.resources.getQuantityString(R.plurals.op_removed_items, count, count)
         }
     }
 
@@ -401,11 +385,10 @@ class ArchivesViewModel(application: Application) : AndroidViewModel(application
             return
         }
         val file = File(v.path)
-        reloadAfterOp = true
-        if (!startOp(app.getString(R.string.op_adding_to_named, file.name), trackSpeed = false) { p ->
-                val count = app.archives.addEntries(file, v.dir, files, 5, v.password, p)
-                app.resources.getQuantityString(R.plurals.op_added_items, count, count)
-            }
-        ) reloadAfterOp = false
+        startOp(app.getString(R.string.op_adding_to_named, file.name), trackSpeed = false) { p ->
+            val count = app.archives.addEntries(file, v.dir, files, 5, v.password, p)
+            withContext(Dispatchers.Main) { load(_viewer.value?.password, keepDir = true) }
+            app.resources.getQuantityString(R.plurals.op_added_items, count, count)
+        }
     }
 }
