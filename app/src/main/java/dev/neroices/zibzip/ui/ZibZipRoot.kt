@@ -283,7 +283,7 @@ fun ZibZipRoot(
             textEditorArgs = null
             pdfViewerArgs = null
             fileDetailsPath = null
-            archivesVm.back()
+            archivesVm.closeViewer()
         }
     }
     var pendingCrashReport by remember { mutableStateOf<String?>(null) }
