@@ -59,6 +59,7 @@ class AudioPlayerController(private val context: Context) {
     private var mediaPlayer: MediaPlayer? = null
     private var tickerJob: Job? = null
     private var metadataJob: Job? = null
+    private var openJob: Job? = null
 
     private var queue: List<AudioTrack> = emptyList()
     private var currentIndex: Int = -1
@@ -84,38 +85,41 @@ class AudioPlayerController(private val context: Context) {
     }
 
     fun playFile(path: String, folderAudios: List<String>? = null) {
-        val target = File(path)
-        if (!target.exists()) return
+        openJob?.cancel()
+        openJob = scope.launch(Dispatchers.IO) {
+            val target = File(path)
+            if (!target.exists()) return@launch
 
-        val tracks = if (!folderAudios.isNullOrEmpty()) {
-            folderAudios.map { p ->
-                val f = File(p)
-                AudioTrack(
-                    path = p,
-                    name = f.name,
-                    subtitle = formatSize(f.length()),
-                    size = f.length(),
-                )
-            }
-        } else {
-            val parent = target.parentFile
-            val siblings = parent?.listFiles()
-                ?.filter { !it.isDirectory && FileTypes.isAudioFile(it.name) }
-                ?.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name })
-                ?: listOf(target)
+            val tracks = if (!folderAudios.isNullOrEmpty()) {
+                folderAudios.map { p ->
+                    val f = File(p)
+                    AudioTrack(
+                        path = p,
+                        name = f.name,
+                        subtitle = formatSize(f.length()),
+                        size = f.length(),
+                    )
+                }
+            } else {
+                val parent = target.parentFile
+                val siblings = parent?.listFiles()
+                    ?.filter { !it.isDirectory && FileTypes.isAudioFile(it.name) }
+                    ?.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name })
+                    ?: listOf(target)
 
-            siblings.map { f ->
-                AudioTrack(
-                    path = f.absolutePath,
-                    name = f.name,
-                    subtitle = formatSize(f.length()),
-                    size = f.length(),
-                )
+                siblings.map { f ->
+                    AudioTrack(
+                        path = f.absolutePath,
+                        name = f.name,
+                        subtitle = formatSize(f.length()),
+                        size = f.length(),
+                    )
+                }
             }
+
+            val idx = tracks.indexOfFirst { it.path == target.absolutePath }.coerceAtLeast(0)
+            withContext(Dispatchers.Main.immediate) { playQueue(tracks, idx) }
         }
-
-        val idx = tracks.indexOfFirst { it.path == target.absolutePath }.coerceAtLeast(0)
-        playQueue(tracks, idx)
     }
 
     fun playQueue(tracks: List<AudioTrack>, index: Int) {
@@ -139,8 +143,6 @@ class AudioPlayerController(private val context: Context) {
                         .build()
                 )
                 setDataSource(track.path)
-                prepare()
-                start()
             }
             mediaPlayer = player
 
@@ -163,10 +165,16 @@ class AudioPlayerController(private val context: Context) {
                 true
             }
 
-            updateState(isPlaying = true)
-            startTicker()
-            loadMetadataAsync(track)
-            AudioPlayerService.start(context)
+            player.setOnPreparedListener { mp ->
+                if (mp != mediaPlayer) return@setOnPreparedListener
+                mp.start()
+                updateState(isPlaying = true)
+                startTicker()
+                loadMetadataAsync(track)
+                AudioPlayerService.start(context)
+            }
+            updateState(isPlaying = false)
+            player.prepareAsync()
         } catch (e: Exception) {
             val reason = e.message?.takeIf { it.isNotBlank() } ?: context.getString(R.string.error_operation_failed)
             context.zibZipApp.toast(context.getString(R.string.audio_failed_to_play, reason))
@@ -349,6 +357,7 @@ class AudioPlayerController(private val context: Context) {
         if (targetSessionId != null && targetSessionId != currentSessionId) {
             return
         }
+        openJob?.cancel()
         releasePlayer()
         abandonAudioFocus()
         stopTicker()
