@@ -58,7 +58,7 @@ pub(crate) fn list_zip(
 
 pub(crate) fn extract_zip(
     archive_path: &Path,
-    _dest_dir: &Path,
+    dest_dir: &Path,
     password: Option<&str>,
     match_fn: &impl Fn(&str) -> bool,
     rel_fn: &impl Fn(&str) -> String,
@@ -66,6 +66,7 @@ pub(crate) fn extract_zip(
     cancel_token: *const AtomicBool,
     mut on_progress: impl FnMut(i64, i64, &str) -> Result<(), ()>,
 ) -> Result<i32, Box<dyn std::error::Error + Send + Sync>> {
+    let dest_canonical = dest_dir.canonicalize().unwrap_or_else(|_| dest_dir.to_path_buf());
     let file = File::open(archive_path)?;
     let reader = BufReader::with_capacity(BUFFER_SIZE, file);
     let mut zip = ZipArchive::new(reader)?;
@@ -118,7 +119,12 @@ pub(crate) fn extract_zip(
 
         if entry.is_dir() {
             if let Some(target) = resolve_target(&rel, true) {
-                fs::create_dir_all(target)?;
+                fs::create_dir_all(&target)?;
+                if let Ok(canon) = target.canonicalize() {
+                    if !canon.starts_with(&dest_canonical) {
+                        return Err("Zip-slip path traversal is unsupported".into());
+                    }
+                }
             }
             continue;
         }
@@ -133,6 +139,11 @@ pub(crate) fn extract_zip(
 
         if let Some(parent) = target.parent() {
             fs::create_dir_all(parent)?;
+            if let Ok(canon) = parent.canonicalize() {
+                if !canon.starts_with(&dest_canonical) {
+                    return Err("Zip-slip path traversal is unsupported".into());
+                }
+            }
         }
 
         let cur_name = target

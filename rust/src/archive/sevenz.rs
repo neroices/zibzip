@@ -79,6 +79,7 @@ pub(crate) fn extract_sevenz(
     cancel_token: *const AtomicBool,
     mut on_progress: impl FnMut(i64, i64, &str) -> Result<(), ()>,
 ) -> Result<i32, Box<dyn std::error::Error + Send + Sync>> {
+    let dest_canonical = dest_dir.canonicalize().unwrap_or_else(|_| dest_dir.to_path_buf());
     let mut total_bytes = 0i64;
     let pw = password
         .map(sevenz_rust::Password::from)
@@ -132,7 +133,14 @@ pub(crate) fn extract_sevenz(
 
             if entry.is_directory {
                 if let Some(target) = resolve_target(&rel, true) {
-                    let _ = fs::create_dir_all(target);
+                    let _ = fs::create_dir_all(&target);
+                    if let Ok(canon) = target.canonicalize() {
+                        if !canon.starts_with(&dest_canonical) {
+                            return Err(sevenz_rust::Error::Other(
+                                "Zip-slip path traversal is unsupported".into(),
+                            ));
+                        }
+                    }
                 }
                 return Ok(true);
             }
@@ -144,6 +152,13 @@ pub(crate) fn extract_sevenz(
 
             if let Some(parent) = target.parent() {
                 let _ = fs::create_dir_all(parent);
+                if let Ok(canon) = parent.canonicalize() {
+                    if !canon.starts_with(&dest_canonical) {
+                        return Err(sevenz_rust::Error::Other(
+                            "Zip-slip path traversal is unsupported".into(),
+                        ));
+                    }
+                }
             }
 
             let cur_name = target
