@@ -317,6 +317,16 @@ class ArchivesViewModel(application: Application) : AndroidViewModel(application
         if (started) clearSelection()
     }
 
+    private fun previewRoot(): File = File(app.cacheDir, "${ZibZipApp.OPEN_CACHE_DIR}/preview")
+
+    /** Keeps a handful of recent previews; external viewers may still read the newest ones. */
+    private fun prunePreviewCache(root: File, keep: Int = 5) {
+        val dirs = root.listFiles()?.filter { it.isDirectory }
+            ?.sortedByDescending { it.lastModified() }
+            ?: return
+        dirs.drop(keep).forEach { it.deleteRecursively() }
+    }
+
     /** Extracts one entry to the cache and opens it with the in-app viewer or system handler. */
     fun preview(
         entry: ArchiveEntryItem,
@@ -330,8 +340,10 @@ class ArchivesViewModel(application: Application) : AndroidViewModel(application
             showDialog(ViewerDialog.Password(wrong = false))
             return
         }
-        val out = File(app.cacheDir, "${ZibZipApp.OPEN_CACHE_DIR}/${System.nanoTime()}")
         startOp(app.getString(R.string.op_opening_named, entry.name)) { p ->
+            val root = previewRoot().apply { mkdirs() }
+            prunePreviewCache(root)
+            val out = File(root, System.nanoTime().toString())
             app.archives.extract(
                 archive = File(v.path), destDir = out, selection = setOf(entry.path),
                 basePath = ArchiveTree.parentOf(entry.path), password = v.password,
