@@ -116,6 +116,7 @@ fun LibraryScreen(
     vm: LibraryViewModel,
     settings: AppSettings,
     onOpenArchive: (String) -> Unit,
+    onShowDetails: (String) -> Unit,
     onOpenImage: (List<String>, Int) -> Unit,
     onOpenVideo: (String) -> Unit,
     onOpenText: (String, Boolean) -> Unit,
@@ -143,6 +144,7 @@ fun LibraryScreen(
             onTogglePin = onTogglePin,
             onRefreshStorage = onRefreshStorage,
             onOpenArchive = onOpenArchive,
+            onShowDetails = onShowDetails,
             onOpenImage = onOpenImage,
             onOpenVideo = onOpenVideo,
             onOpenText = onOpenText,
@@ -172,6 +174,7 @@ fun LibraryScreen(
                 onBack = vm::openHub,
                 vm = vm,
                 onOpenArchive = onOpenArchive,
+                onShowDetails = onShowDetails,
                 onOpenImage = onOpenImage,
                 onOpenVideo = onOpenVideo,
                 onOpenText = onOpenText,
@@ -208,6 +211,7 @@ fun LibraryScreen(
                 onBack = vm::openHub,
                 vm = vm,
                 onOpenArchive = onOpenArchive,
+                onShowDetails = onShowDetails,
                 onOpenImage = onOpenImage,
                 onOpenVideo = onOpenVideo,
                 onOpenText = onOpenText,
@@ -261,6 +265,7 @@ private fun LibraryHub(
     onTogglePin: (String) -> Unit,
     onRefreshStorage: () -> Unit,
     onOpenArchive: (String) -> Unit,
+    onShowDetails: (String) -> Unit,
     onOpenImage: (List<String>, Int) -> Unit,
     onOpenVideo: (String) -> Unit,
     onOpenText: (String, Boolean) -> Unit,
@@ -425,6 +430,7 @@ private fun LibraryHub(
                                                     onOpenVideo = onOpenVideo,
                                                     onOpenText = onOpenText,
                                                     onOpenPdf = onOpenPdf,
+                                                    onShowDetails = onShowDetails,
                                                 )
                                             }
                                         },
@@ -720,6 +726,7 @@ private fun LibraryFileListScreen(
     onBack: () -> Unit,
     vm: LibraryViewModel,
     onOpenArchive: (String) -> Unit,
+    onShowDetails: (String) -> Unit,
     onOpenImage: (List<String>, Int) -> Unit,
     onOpenVideo: (String) -> Unit,
     onOpenText: (String, Boolean) -> Unit,
@@ -821,6 +828,7 @@ private fun LibraryFileListScreen(
                                             onOpenVideo = onOpenVideo,
                                             onOpenText = onOpenText,
                                             onOpenPdf = onOpenPdf,
+                                            onShowDetails = onShowDetails,
                                         )
                                     }
                                 },

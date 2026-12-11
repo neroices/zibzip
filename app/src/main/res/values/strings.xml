@@ -382,6 +382,16 @@
     <string name="details_sha256_copied">SHA-256 copied to clipboard</string>
     <string name="details_copy_sha256">Copy SHA-256</string>
     <string name="details_unavailable">Unavailable</string>
+    <string name="file_details_title">File details</string>
+    <string name="file_details_mime">MIME type</string>
+    <string name="file_details_detected">Detected type</string>
+    <string name="file_details_preview">Preview (first 4 KB)</string>
+    <string name="file_details_loading">Reading…</string>
+    <string name="file_details_preview_empty">No readable content</string>
+    <string name="file_details_unknown">Unknown binary</string>
+    <string name="file_details_elf_shared">ELF shared object</string>
+    <string name="file_details_elf_executable">ELF executable</string>
+    <string name="file_details_elf_other">ELF binary</string>
     <string name="library_recents">Recents</string>
     <string name="library_scanning">Scanning...</string>
     <string name="library_no_recent_title">No recent files</string>

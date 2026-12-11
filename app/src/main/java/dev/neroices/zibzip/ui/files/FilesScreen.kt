@@ -136,6 +136,7 @@ val LocalFloatingBarClearance = androidx.compose.runtime.compositionLocalOf { Fl
 fun FilesScreen(
     vm: FilesViewModel,
     onOpenArchive: (String) -> Unit,
+    onShowDetails: (String) -> Unit,
     modifier: Modifier = Modifier,
     onOpenImage: (images: List<String>, initialIndex: Int) -> Unit = { _, _ -> },
     onOpenVideo: (path: String) -> Unit = {},
@@ -239,6 +240,7 @@ fun FilesScreen(
                                                         onOpenVideo = onOpenVideo,
                                                         onOpenText = onOpenText,
                                                         onOpenPdf = onOpenPdf,
+                                                        onShowDetails = onShowDetails,
                                                         onOpenFolder = vm::open,
                                                     )
                                                 }
@@ -259,6 +261,7 @@ fun FilesScreen(
                                         onOpenVideo = onOpenVideo,
                                         onOpenText = onOpenText,
                                         onOpenPdf = onOpenPdf,
+                                        onShowDetails = onShowDetails,
                                         onOpenFolder = vm::open,
                                     )
                                 }

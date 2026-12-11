@@ -70,6 +70,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -82,6 +83,7 @@ import kotlinx.coroutines.flow.map
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import dev.neroices.zibzip.R
+import dev.neroices.zibzip.ZibZipApp
 import dev.neroices.zibzip.ui.components.FloatingFabSize
 import dev.neroices.zibzip.data.CrashReportManager
 import dev.neroices.zibzip.data.OpResult
@@ -110,6 +112,7 @@ import dev.neroices.zibzip.ui.components.OperationsContainer
 import dev.neroices.zibzip.ui.components.PasteBar
 import dev.neroices.zibzip.ui.components.UpdateBottomSheet
 import dev.neroices.zibzip.ui.files.FileDialog
+import dev.neroices.zibzip.ui.files.FileDetailsScreen
 import dev.neroices.zibzip.ui.files.FilesScreen
 import dev.neroices.zibzip.ui.files.FilesSelectionBar
 import dev.neroices.zibzip.ui.files.FilesViewModel
@@ -126,6 +129,7 @@ import dev.neroices.zibzip.ui.pdf.PdfViewerScreen
 import dev.neroices.zibzip.ui.video.VideoPlayerArgs
 import dev.neroices.zibzip.ui.video.VideoPlayerScreen
 import dev.neroices.zibzip.ui.settings.SettingsScreen
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -258,6 +262,7 @@ fun ZibZipRoot() {
     var videoPlayerArgs by remember { mutableStateOf<VideoPlayerArgs?>(null) }
     var textEditorArgs by remember { mutableStateOf<TextEditorArgs?>(null) }
     var pdfViewerArgs by remember { mutableStateOf<PdfViewerArgs?>(null) }
+    var fileDetailsPath by remember { mutableStateOf<String?>(null) }
     var pendingCrashReport by remember { mutableStateOf<String?>(null) }
     val snackbar = remember { SnackbarHostState() }
     val resources = LocalResources.current
@@ -282,6 +287,7 @@ fun ZibZipRoot() {
         onOpenVideo = { path -> videoPlayerArgs = VideoPlayerArgs(path) },
         onOpenText = { path -> textEditorArgs = TextEditorArgs(path, isReadOnly = true) },
         onOpenPdf = { path -> pdfViewerArgs = PdfViewerArgs(path) },
+        onShowDetails = { path -> fileDetailsPath = path },
     )
 
     LaunchedEffect(Unit) {
@@ -299,19 +305,7 @@ fun ZibZipRoot() {
     }
 
     // User-facing messages: one-shot toasts and the outcome of every long operation.
-    LaunchedEffect(Unit) {
-        app.messages.collect { message -> scope.launch { snackbar.showSnackbar(message) } }
-    }
-    LaunchedEffect(Unit) {
-        app.runner.results.collect { result ->
-            val message = when (result) {
-                is OpResult.Success -> result.message
-                is OpResult.Failure -> result.error?.userMessage(resources) ?: result.message
-                OpResult.Cancelled -> resources.getString(R.string.op_cancelled)
-            }
-            if (message.isNotBlank()) scope.launch { snackbar.showSnackbar(message) }
-        }
-    }
+    RootMessages(app, snackbar, scope)
 
     // Ask for notification permission (Android 13+) the first time an operation runs, so its
     // progress can show while the app is in the background. Declining is fine: the work still runs.
@@ -343,6 +337,7 @@ fun ZibZipRoot() {
         enabled = true,
     ) {
         when {
+            fileDetailsPath != null -> fileDetailsPath = null
             videoPlayerArgs != null -> videoPlayerArgs = null
             pdfViewerArgs != null -> pdfViewerArgs = null
             textEditorArgs != null -> textEditorArgs = null
@@ -406,6 +401,7 @@ fun ZibZipRoot() {
                                 else -> FilesScreen(
                                     vm = filesVm,
                                     onOpenArchive = archivesVm::openArchive,
+                                    onShowDetails = { fileDetailsPath = it },
                                     onOpenImage = { imgs, idx -> imageViewerArgs = ImageViewerArgs(imgs, idx) },
                                     onOpenVideo = { path -> videoPlayerArgs = VideoPlayerArgs(path) },
                                     onOpenText = { path, isReadOnly -> textEditorArgs = TextEditorArgs(path, isReadOnly) },
@@ -420,6 +416,7 @@ fun ZibZipRoot() {
                                 vm = libraryVm,
                                 settings = settings,
                                 onOpenArchive = archivesVm::openArchive,
+                                onShowDetails = { fileDetailsPath = it },
                                 onOpenImage = { imgs, idx -> imageViewerArgs = ImageViewerArgs(imgs, idx) },
                                 onOpenVideo = { path -> videoPlayerArgs = VideoPlayerArgs(path) },
                                 onOpenText = { path, isReadOnly -> textEditorArgs = TextEditorArgs(path, isReadOnly) },
@@ -462,7 +459,7 @@ fun ZibZipRoot() {
                     }
                 }
 
-                if (imageViewerArgs == null && videoPlayerArgs == null && textEditorArgs == null && pdfViewerArgs == null) {
+                if (imageViewerArgs == null && videoPlayerArgs == null && textEditorArgs == null && pdfViewerArgs == null && fileDetailsPath == null) {
                     Column(
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
@@ -582,19 +579,14 @@ fun ZibZipRoot() {
                         }
                     }
 
-                    AudioMiniPlayer(
+                    RootAudioMiniPlayer(
                         controller = app.audioPlayer,
                         dock = miniPlayerDock,
                         navBaseHeight = navBaseHeight,
                         navFabAnchorBottom = navFabAnchorBottom,
                         onDockChange = { miniPlayerDock = it },
                         onMeasuredHeightPx = { expandedAudioHeightPx = it },
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .navigationBarsPadding()
-                            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
-                            .padding(horizontal = 16.dp)
-                            .fillMaxWidth(),
+                        modifier = Modifier.align(Alignment.BottomCenter),
                     )
                 }
             }
@@ -645,6 +637,19 @@ fun ZibZipRoot() {
             }
         }
 
+        fileDetailsPath?.let { path ->
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
+            ) {
+                FileDetailsScreen(
+                    path = path,
+                    onClose = { fileDetailsPath = null },
+                )
+            }
+        }
+
         pendingCrashReport?.let { report ->
             PendingCrashReportDialog(
                 report = report,
@@ -664,12 +669,60 @@ fun ZibZipRoot() {
 }
 
 @Composable
+private fun RootMessages(
+    app: ZibZipApp,
+    snackbar: SnackbarHostState,
+    scope: CoroutineScope,
+) {
+    val resources = LocalResources.current
+    LaunchedEffect(Unit) {
+        app.messages.collect { message -> scope.launch { snackbar.showSnackbar(message) } }
+    }
+    LaunchedEffect(Unit) {
+        app.runner.results.collect { result ->
+            val message = when (result) {
+                is OpResult.Success -> result.message
+                is OpResult.Failure -> result.error?.userMessage(resources) ?: result.message
+                OpResult.Cancelled -> resources.getString(R.string.op_cancelled)
+            }
+            if (message.isNotBlank()) scope.launch { snackbar.showSnackbar(message) }
+        }
+    }
+}
+
+@Composable
+private fun RootAudioMiniPlayer(
+    controller: dev.neroices.zibzip.audio.AudioPlayerController,
+    dock: MiniPlayerDock,
+    navBaseHeight: Dp,
+    navFabAnchorBottom: Dp,
+    onDockChange: (MiniPlayerDock) -> Unit,
+    onMeasuredHeightPx: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    AudioMiniPlayer(
+        controller = controller,
+        dock = dock,
+        navBaseHeight = navBaseHeight,
+        navFabAnchorBottom = navFabAnchorBottom,
+        onDockChange = onDockChange,
+        onMeasuredHeightPx = onMeasuredHeightPx,
+        modifier = modifier
+            .navigationBarsPadding()
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+            .padding(horizontal = 16.dp)
+            .fillMaxWidth(),
+    )
+}
+
+@Composable
 private fun IncomingFileDispatcher(
     archivesVm: ArchivesViewModel,
     onOpenImage: (List<String>, Int) -> Unit,
     onOpenVideo: (String) -> Unit,
     onOpenText: (String) -> Unit,
     onOpenPdf: (String) -> Unit,
+    onShowDetails: (String) -> Unit,
 ) {
     val context = LocalContext.current
     val app = context.zibZipApp
@@ -693,6 +746,7 @@ private fun IncomingFileDispatcher(
             onOpenVideo = onOpenVideo,
             onOpenText = { path, _ -> onOpenText(path) },
             onOpenPdf = onOpenPdf,
+            onShowDetails = onShowDetails,
         )
         app.consumeIncoming()
     }

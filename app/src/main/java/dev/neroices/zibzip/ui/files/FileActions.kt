@@ -5,7 +5,6 @@ import dev.neroices.zibzip.domain.FileItem
 import dev.neroices.zibzip.domain.FileKind
 import dev.neroices.zibzip.domain.FileTypes
 import dev.neroices.zibzip.ui.installApk
-import dev.neroices.zibzip.ui.openFile
 import dev.neroices.zibzip.zibZipApp
 import java.io.File
 
@@ -18,6 +17,7 @@ internal fun openFileItem(
     onOpenVideo: (String) -> Unit,
     onOpenText: (String, Boolean) -> Unit,
     onOpenPdf: (String) -> Unit,
+    onShowDetails: (String) -> Unit,
     onOpenFolder: (String) -> Unit = {},
 ) {
     when {
@@ -43,7 +43,7 @@ internal fun openFileItem(
             FileTypes.isTextFile(item.name) ||
             FileTypes.isTextFile(File(item.path)) -> onOpenText(item.path, false)
 
-        else -> context.openFile(item.path)
+        else -> onShowDetails(item.path)
     }
 }
 
