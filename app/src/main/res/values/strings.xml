@@ -278,6 +278,7 @@
     <string name="intent_no_app_open_file">No app found to open this file</string>
     <string name="intent_file_cannot_share">This file can\u2019t be shared with other apps</string>
     <string name="incoming_open_failed">Unable to open that file</string>
+    <string name="incoming_busy">Another file is still opening. Try again in a moment.</string>
     <string name="intent_no_app_share">No app available to share with</string>
     <string name="intent_files_cannot_share">These files can\u2019t be shared</string>
     <string name="intent_no_app_share_log">No app available to share log file</string>

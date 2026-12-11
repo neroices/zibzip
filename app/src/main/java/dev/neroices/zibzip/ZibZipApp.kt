@@ -64,7 +64,10 @@ class ZibZipApp : Application() {
 
     /** Copies [uri] into the cache and publishes it through [incoming]. */
     fun openIncoming(uri: Uri) {
-        if (_importing.value) return
+        if (_importing.value) {
+            toast(getString(R.string.incoming_busy))
+            return
+        }
         _importing.value = true
         val started = runner.start(getString(R.string.op_opening_file), trackSpeed = true) { progress ->
             try {
