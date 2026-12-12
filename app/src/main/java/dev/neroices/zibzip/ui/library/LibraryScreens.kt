@@ -318,13 +318,12 @@ private fun LibraryHub(
 
             HorizontalDivider(color = cs.outlineVariant.copy(alpha = 0.25f))
 
-            PullToRefreshBox(
-                isRefreshing = ui.scanning,
+            LibraryPullToRefresh(
+                isScanning = ui.scanning,
                 onRefresh = {
                     onRefreshStorage()
                     vm.scan()
                 },
-                modifier = Modifier.fillMaxSize(),
             ) {
                 LazyVerticalGrid(
                     columns = GridCells.Adaptive(minSize = 156.dp),
@@ -753,10 +752,9 @@ private fun LibraryFileListScreen(
 
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f))
 
-            PullToRefreshBox(
-                isRefreshing = ui.scanning && (ui.scanned || !allBucketEmpty),
+            LibraryPullToRefresh(
+                isScanning = ui.scanning && (ui.scanned || !allBucketEmpty),
                 onRefresh = vm::scan,
-                modifier = Modifier.fillMaxSize(),
             ) {
                 when {
                     ui.scanning && !ui.scanned && items.isEmpty() -> LoadingState()
@@ -1025,5 +1023,28 @@ private fun LibraryHeaderBar(
                 },
             )
         }
+    }
+}
+
+/** Shows the pull indicator only for real pulls; automatic scans already show their own progress. */
+@Composable
+private fun LibraryPullToRefresh(
+    isScanning: Boolean,
+    onRefresh: () -> Unit,
+    content: @Composable () -> Unit,
+) {
+    var pulled by remember { mutableStateOf(false) }
+    LaunchedEffect(isScanning) {
+        if (!isScanning) pulled = false
+    }
+    PullToRefreshBox(
+        isRefreshing = pulled && isScanning,
+        onRefresh = {
+            pulled = true
+            onRefresh()
+        },
+        modifier = Modifier.fillMaxSize(),
+    ) {
+        content()
     }
 }
