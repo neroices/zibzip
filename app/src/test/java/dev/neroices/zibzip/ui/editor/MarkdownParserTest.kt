@@ -1,6 +1,7 @@
 package dev.neroices.zibzip.ui.editor
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.LinkAnnotation
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -112,5 +113,10 @@ class MarkdownParserTest {
         val rawResult = annotated.text
         assertEquals("This is bold, italic, code, and Link with strikethrough.", rawResult)
         assertTrue(annotated.spanStyles.isNotEmpty())
+        val link = annotated.getLinkAnnotations(0, annotated.length)
+            .map { it.item }
+            .filterIsInstance<LinkAnnotation.Url>()
+            .single()
+        assertEquals("https://example.com", link.url)
     }
 }
