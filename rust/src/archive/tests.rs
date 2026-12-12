@@ -290,7 +290,7 @@ fn test_zip_part_extension_editing() {
         let mut archive = ::zip::ZipArchive::new(file).unwrap();
         assert_eq!(archive.len(), 2);
         let names: Vec<String> = (0..archive.len())
-            .map(|i| archive.by_index(i).unwrap().name().to_string())
+            .map(|i| archive.by_index(i).unwrap().name().unwrap().to_string())
             .collect();
         assert!(names.iter().any(|n| n == "init.txt"));
         assert!(names.iter().any(|n| n == "extra.txt"));
@@ -309,7 +309,7 @@ fn test_zip_part_extension_editing() {
         let file = std::fs::File::open(&zip_path).unwrap();
         let mut archive = ::zip::ZipArchive::new(file).unwrap();
         assert_eq!(archive.len(), 1);
-        let name = archive.by_index(0).unwrap().name().to_string();
+        let name = archive.by_index(0).unwrap().name().unwrap().to_string();
         assert_eq!(name, "init.txt");
     }
 

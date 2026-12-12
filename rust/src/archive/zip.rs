@@ -19,7 +19,7 @@ pub(crate) fn list_zip(
 
     for i in 0..zip.len() {
         let entry = zip.by_index_raw(i)?;
-        let name = normalize_entry_path(entry.name());
+        let name = normalize_entry_path(&entry.name()?);
         if name.is_empty() {
             continue;
         }
@@ -74,7 +74,7 @@ pub(crate) fn extract_zip(
     let mut total_bytes = 0i64;
     for i in 0..zip.len() {
         let entry = zip.by_index_raw(i)?;
-        let name = normalize_entry_path(entry.name());
+        let name = normalize_entry_path(&entry.name()?);
         if !entry.is_dir() && match_fn(&name) {
             total_bytes += entry.size() as i64;
         }
@@ -100,7 +100,7 @@ pub(crate) fn extract_zip(
             zip.by_index(i)?
         };
 
-        let entry_name = entry.name().to_string();
+        let entry_name = entry.name()?.to_string();
         if entry_name.contains("..") {
             return Err("Zip-slip path traversal is unsupported".into());
         }
@@ -299,7 +299,7 @@ pub fn remove_zip_entries(
         }
 
         let entry = zip_in.by_index_raw(i)?;
-        let name = normalize_entry_path(entry.name());
+        let name = normalize_entry_path(&entry.name()?);
 
         let remove = paths_to_remove
             .iter()
@@ -376,7 +376,7 @@ pub fn add_zip_entries(
         }
 
         let entry = zip_in.by_index_raw(i)?;
-        let name = normalize_entry_path(entry.name());
+        let name = normalize_entry_path(&entry.name()?);
         if new_entry_paths.contains(&name) {
             continue;
         }
