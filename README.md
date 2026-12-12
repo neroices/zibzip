@@ -37,7 +37,7 @@ All file, archive, and media operations run offline with no ads, analytics, or t
 - Play videos in AndroidX Media3 using touch gestures and adjustable playback speeds.
 - Listen to audio in the background with a drag-to-minimize mini player, album accent colors, and synced `.lrc` lyrics.
 - Read PDF documents with pinch-to-zoom, a page thumbnail strip, and an inverted dark mode.
-- Inspect images with pinch-to-zoom, rotation, EXIF metadata lookup, and a 1:1 crop with save or share.
+- Inspect images with pinch-to-zoom, rotation, EXIF metadata lookup, and a freeform crop with aspect presets and save or share.
 - Edit code and plain text in Sora Editor with async syntax highlighting, 2D scrolling, word wrap, search, and Markdown preview.
 
 ## Supported formats
@@ -84,10 +84,16 @@ Builds the native library for `arm64-v8a` alongside the debug APK:
 
 ### Tests and static analysis
 
-Builds the host Rust library (`cargoBuildHost`) and runs unit tests and Detekt:
+Builds the host Rust library (`cargoBuildHost`) and runs unit tests, Detekt, and Android lint:
 
 ```bash
-./gradlew testDebugUnitTest detekt
+./gradlew testDebugUnitTest detekt lintDebug
+```
+
+The native core has its own tests:
+
+```bash
+cd rust && cargo test
 ```
 
 ## Translations
