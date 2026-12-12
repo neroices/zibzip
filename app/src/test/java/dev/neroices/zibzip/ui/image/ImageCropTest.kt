@@ -1,15 +1,20 @@
 package dev.neroices.zibzip.ui.image
 
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ImageCropTest {
 
+    private val square800 = Rect(100f, 100f, 900f, 900f)
+
     @Test
-    fun `coverScale fills the crop square`() {
-        assertEquals(1f, coverScale(bitmapW = 1000, bitmapH = 500, cropSide = 500f))
-        assertEquals(2f, coverScale(bitmapW = 250, bitmapH = 500, cropSide = 500f))
+    fun `coverScale fills the viewport`() {
+        assertEquals(1f, coverScale(bitmapW = 1000, bitmapH = 500, viewportW = 500, viewportH = 500))
+        assertEquals(2f, coverScale(bitmapW = 250, bitmapH = 500, viewportW = 500, viewportH = 500))
     }
 
     @Test
@@ -19,9 +24,9 @@ class ImageCropTest {
             bitmapH = 500,
             viewportW = 1000,
             viewportH = 1000,
-            cropSide = 800f,
             drawScale = 1.6f,
             offset = Offset.Zero,
+            crop = square800,
         )
         assertEquals(250, bounds.left)
         assertEquals(0, bounds.top)
@@ -37,9 +42,9 @@ class ImageCropTest {
             bitmapH = 500,
             viewportW = 1000,
             viewportH = 1000,
-            cropSide = 800f,
             drawScale = 3.2f,
             offset = Offset.Zero,
+            crop = square800,
         )
         assertEquals(375, bounds.left)
         assertEquals(125, bounds.top)
@@ -56,7 +61,7 @@ class ImageCropTest {
             bitmapW = 1000,
             bitmapH = 500,
             drawScale = 1.6f,
-            cropSide = 800f,
+            crop = square800,
         )
         assertEquals(400f, clamped.x)
         assertEquals(0f, clamped.y)
@@ -72,7 +77,7 @@ class ImageCropTest {
             bitmapW = 100,
             bitmapH = 100,
             drawScale = 7.999f,
-            cropSide = 800f,
+            crop = square800,
         )
         assertEquals(0f, clamped.x)
         assertEquals(0f, clamped.y)
@@ -87,20 +92,106 @@ class ImageCropTest {
             bitmapW = 1000,
             bitmapH = 500,
             drawScale = 1.6f,
-            cropSide = 800f,
+            crop = square800,
         )
         val bounds = cropBounds(
             bitmapW = 1000,
             bitmapH = 500,
             viewportW = 1000,
             viewportH = 1000,
-            cropSide = 800f,
             drawScale = 1.6f,
             offset = offset,
+            crop = square800,
         )
         assertEquals(500, bounds.left)
         assertEquals(1000, bounds.right)
         assertEquals(500, bounds.bottom)
         assertEquals(bounds.width, bounds.height)
+    }
+
+    @Test
+    fun `cropBounds maps a freeform rectangle`() {
+        val bounds = cropBounds(
+            bitmapW = 1000,
+            bitmapH = 500,
+            viewportW = 1000,
+            viewportH = 1000,
+            drawScale = 1.6f,
+            offset = Offset.Zero,
+            crop = Rect(100f, 200f, 900f, 600f),
+        )
+        assertEquals(250, bounds.left)
+        assertEquals(63, bounds.top)
+        assertEquals(750, bounds.right)
+        assertEquals(313, bounds.bottom)
+        assertEquals(2, bounds.width / bounds.height)
+    }
+
+    @Test
+    fun `fitAspect keeps the requested ratio inside the bounds`() {
+        val square = fitAspect(Rect(0f, 0f, 1000f, 500f), 1f)
+        assertEquals(500f, square.width, 0.001f)
+        assertEquals(500f, square.height, 0.001f)
+        assertEquals(250f, square.left, 0.001f)
+
+        val wide = fitAspect(Rect(0f, 0f, 1000f, 500f), 4f)
+        assertEquals(1000f, wide.width, 0.001f)
+        assertEquals(250f, wide.height, 0.001f)
+        assertEquals(125f, wide.top, 0.001f)
+    }
+
+    @Test
+    fun `initial crop uses the image aspect`() {
+        val rect = initialCrop(viewportW = 1000, viewportH = 1000, bitmapW = 1000, bitmapH = 500)
+        assertEquals(2f, rect.width / rect.height, 0.001f)
+        assertTrue(rect.left >= 0f && rect.right <= 1000f)
+        assertTrue(rect.top >= 0f && rect.bottom <= 1000f)
+    }
+
+    @Test
+    fun `moveCrop stays inside the bounds`() {
+        val moved = moveCrop(
+            rect = Rect(100f, 100f, 300f, 300f),
+            delta = Offset(-1000f, 1000f),
+            bounds = Rect(0f, 0f, 1000f, 1000f),
+        )
+        assertEquals(Rect(0f, 800f, 200f, 1000f), moved)
+    }
+
+    @Test
+    fun `resizeCrop keeps a locked aspect on corners`() {
+        val resized = resizeCrop(
+            rect = Rect(100f, 100f, 300f, 200f),
+            handle = CropHandle.BottomRight,
+            delta = Offset(10f, 10f),
+            bounds = Rect(0f, 0f, 1000f, 1000f),
+            minSize = 10f,
+            aspect = 2f,
+        )
+        assertEquals(2f, resized.width / resized.height, 0.001f)
+        assertEquals(100f, resized.left, 0.001f)
+        assertEquals(100f, resized.top, 0.001f)
+    }
+
+    @Test
+    fun `resizeCrop enforces the minimum size`() {
+        val resized = resizeCrop(
+            rect = Rect(100f, 100f, 200f, 200f),
+            handle = CropHandle.Right,
+            delta = Offset(-1000f, 0f),
+            bounds = Rect(0f, 0f, 1000f, 1000f),
+            minSize = 50f,
+            aspect = null,
+        )
+        assertEquals(50f, resized.width, 0.001f)
+    }
+
+    @Test
+    fun `hitTest finds corners edges and the inside`() {
+        val rect = Rect(100f, 100f, 500f, 500f)
+        assertEquals(CropHandle.TopLeft, hitTest(rect, Offset(102f, 98f), 20f))
+        assertEquals(CropHandle.Right, hitTest(rect, Offset(505f, 300f), 20f))
+        assertEquals(CropHandle.Bottom, hitTest(rect, Offset(300f, 505f), 20f))
+        assertNull(hitTest(rect, Offset(300f, 300f), 20f))
     }
 }
