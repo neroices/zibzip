@@ -24,6 +24,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -599,6 +600,13 @@ fun ImageCropScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            // The crop screen is always dark, so the chips can't use the app theme's colors.
+            val chipColors = FilterChipDefaults.filterChipColors(
+                containerColor = Color.White.copy(alpha = 0.08f),
+                labelColor = Color.White.copy(alpha = 0.85f),
+                selectedContainerColor = Color.White,
+                selectedLabelColor = Color(0xFF0A0A0C),
+            )
             Row(
                 modifier = Modifier.horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -612,6 +620,7 @@ fun ImageCropScreen(
                             crop = clampRect(fitAspect(bounds, option.ratio(imageAspect)), viewportRect)
                         },
                         label = { Text(stringResource(option.labelRes)) },
+                        colors = chipColors,
                     )
                 }
             }
@@ -621,6 +630,7 @@ fun ImageCropScreen(
                         selected = dragMode == option,
                         onClick = { dragMode = option },
                         label = { Text(stringResource(option.labelRes)) },
+                        colors = chipColors,
                     )
                 }
             }
