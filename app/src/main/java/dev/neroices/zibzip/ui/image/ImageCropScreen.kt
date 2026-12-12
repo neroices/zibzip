@@ -268,18 +268,7 @@ private fun Bitmap.rotated(degrees: Float): Bitmap {
 
 private fun saveCrop(cacheDir: File, source: Bitmap, bounds: CropBounds): File {
     val cropped = Bitmap.createBitmap(source, bounds.left, bounds.top, bounds.width, bounds.height)
-    val maxSide = 1024
-    val scaled = if (maxOf(cropped.width, cropped.height) > maxSide) {
-        val ratio = maxSide.toFloat() / maxOf(cropped.width, cropped.height)
-        Bitmap.createScaledBitmap(
-            cropped,
-            (cropped.width * ratio).roundToInt().coerceAtLeast(1),
-            (cropped.height * ratio).roundToInt().coerceAtLeast(1),
-            true,
-        )
-    } else {
-        cropped
-    }
+    val scaled = cropped
     val dir = File(cacheDir, CROP_CACHE_DIR).apply { mkdirs() }
     val file = File(dir, "crop_${System.currentTimeMillis()}.jpg")
     val opaque = if (scaled.hasAlpha()) {
@@ -293,7 +282,7 @@ private fun saveCrop(cacheDir: File, source: Bitmap, bounds: CropBounds): File {
         scaled
     }
     file.outputStream().use { output ->
-        opaque.compress(Bitmap.CompressFormat.JPEG, 92, output)
+        opaque.compress(Bitmap.CompressFormat.JPEG, 95, output)
     }
     return file
 }
