@@ -11,6 +11,7 @@ import android.media.MediaPlayer
 import android.os.Build
 import androidx.compose.runtime.Immutable
 import dev.neroices.zibzip.R
+import dev.neroices.zibzip.data.AppLogger
 import dev.neroices.zibzip.domain.FileTypes
 import dev.neroices.zibzip.domain.formatSize
 import dev.neroices.zibzip.service.AudioPlayerService
@@ -154,12 +155,13 @@ class AudioPlayerController(private val context: Context) {
                     try { mp.seekTo(0) } catch (_: Exception) {}
                     _state.value = _state.value?.copy(isPlaying = false, positionMs = 0)
                     stopTicker()
-                    AudioPlayerService.start(context)
+                    startPlayerService()
                 }
             }
 
-            player.setOnErrorListener { mp, _, _ ->
+            player.setOnErrorListener { mp, what, extra ->
                 if (mp != mediaPlayer) return@setOnErrorListener true
+                AppLogger.log("MediaPlayer error for ${track.path}: what=$what extra=$extra")
                 context.zibZipApp.toast(context.getString(R.string.audio_error_playing, track.name))
                 stopAndClose()
                 true
@@ -171,13 +173,13 @@ class AudioPlayerController(private val context: Context) {
                 updateState(isPlaying = true)
                 startTicker()
                 loadMetadataAsync(track)
-                AudioPlayerService.start(context)
+                startPlayerService()
             }
-            updateState(isPlaying = false)
+            showPendingTrack(track)
             player.prepareAsync()
         } catch (e: Exception) {
-            val reason = e.message?.takeIf { it.isNotBlank() } ?: context.getString(R.string.error_operation_failed)
-            context.zibZipApp.toast(context.getString(R.string.audio_failed_to_play, reason))
+            AppLogger.log("Audio playback failed: ${track.path}", e)
+            context.zibZipApp.toast(context.getString(R.string.audio_failed_to_play, playbackFailureReason(e)))
             stopAndClose()
         }
     }
@@ -233,7 +235,7 @@ class AudioPlayerController(private val context: Context) {
                                 queue = newQueue
                             }
                             _state.value = current.copy(track = updatedTrack)
-                            AudioPlayerService.start(context)
+                            startPlayerService()
                         }
                     }
                 }
@@ -304,7 +306,7 @@ class AudioPlayerController(private val context: Context) {
                 player.pause()
                 updateState(isPlaying = false)
                 stopTicker()
-                AudioPlayerService.start(context)
+                startPlayerService()
             }
         }
     }
@@ -316,7 +318,7 @@ class AudioPlayerController(private val context: Context) {
                 player.start()
                 updateState(isPlaying = true)
                 startTicker()
-                AudioPlayerService.start(context)
+                startPlayerService()
             }
         }
     }
@@ -330,7 +332,7 @@ class AudioPlayerController(private val context: Context) {
                 player.seekTo(target)
             }
             _state.value = _state.value?.copy(positionMs = target)
-            AudioPlayerService.start(context)
+            startPlayerService()
         }
     }
 
@@ -365,6 +367,27 @@ class AudioPlayerController(private val context: Context) {
         currentIndex = -1
         _state.value = null
         AudioPlayerService.stop(context)
+    }
+
+    /** Shows the new track before MediaPlayer is ready; never queries an unprepared player. */
+    private fun showPendingTrack(track: AudioTrack) {
+        if (currentIndex !in queue.indices) return
+        _state.value = AudioPlaybackState(
+            track = track,
+            isPlaying = false,
+            positionMs = 0,
+            durationMs = 0,
+            hasPrevious = currentIndex > 0,
+            hasNext = currentIndex < queue.size - 1,
+            queueIndex = currentIndex,
+            queueSize = queue.size,
+            sessionId = currentSessionId,
+        )
+    }
+
+    private fun startPlayerService() {
+        runCatching { AudioPlayerService.start(context) }
+            .onFailure { AppLogger.log("Could not start the audio service", it) }
     }
 
     private fun updateState(isPlaying: Boolean) {
@@ -456,3 +479,7 @@ class AudioPlayerController(private val context: Context) {
         mediaPlayer = null
     }
 }
+
+/** Keeps the toast useful when the platform throws an exception without a message. */
+internal fun playbackFailureReason(error: Throwable): String =
+    error.message?.takeIf { it.isNotBlank() } ?: error.javaClass.simpleName
