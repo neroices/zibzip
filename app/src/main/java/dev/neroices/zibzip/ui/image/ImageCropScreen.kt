@@ -124,10 +124,26 @@ internal enum class CropDragMode(val labelRes: Int) {
     Pan(R.string.image_crop_mode_pan),
 }
 
-/** Scale that makes the bitmap cover the whole viewport. */
-internal fun coverScale(bitmapW: Int, bitmapH: Int, viewportW: Int, viewportH: Int): Float {
+/** Scale that makes the whole bitmap fit inside the viewport. */
+internal fun containScale(bitmapW: Int, bitmapH: Int, viewportW: Int, viewportH: Int): Float {
     if (bitmapW <= 0 || bitmapH <= 0 || viewportW <= 0 || viewportH <= 0) return 1f
-    return max(viewportW.toFloat() / bitmapW, viewportH.toFloat() / bitmapH)
+    return min(viewportW.toFloat() / bitmapW, viewportH.toFloat() / bitmapH)
+}
+
+/** Where the bitmap is drawn on screen. */
+internal fun imageRect(
+    viewportW: Int,
+    viewportH: Int,
+    bitmapW: Int,
+    bitmapH: Int,
+    drawScale: Float,
+    offset: Offset,
+): Rect {
+    val width = bitmapW * drawScale
+    val height = bitmapH * drawScale
+    val left = viewportW / 2f + offset.x - width / 2f
+    val top = viewportH / 2f + offset.y - height / 2f
+    return Rect(left, top, left + width, top + height)
 }
 
 /** Shifts [offset] so the drawn image still covers [crop]. */
@@ -165,12 +181,11 @@ internal fun cropBounds(
     crop: Rect,
 ): CropBounds {
     if (bitmapW <= 0 || bitmapH <= 0 || drawScale <= 0f) return CropBounds(0, 0, 1, 1)
-    val imageLeft = viewportW / 2f + offset.x - bitmapW * drawScale / 2f
-    val imageTop = viewportH / 2f + offset.y - bitmapH * drawScale / 2f
-    val left = ((crop.left - imageLeft) / drawScale).roundToInt().coerceIn(0, bitmapW - 1)
-    val top = ((crop.top - imageTop) / drawScale).roundToInt().coerceIn(0, bitmapH - 1)
-    val right = ((crop.right - imageLeft) / drawScale).roundToInt().coerceIn(left + 1, bitmapW)
-    val bottom = ((crop.bottom - imageTop) / drawScale).roundToInt().coerceIn(top + 1, bitmapH)
+    val image = imageRect(viewportW, viewportH, bitmapW, bitmapH, drawScale, offset)
+    val left = ((crop.left - image.left) / drawScale).roundToInt().coerceIn(0, bitmapW - 1)
+    val top = ((crop.top - image.top) / drawScale).roundToInt().coerceIn(0, bitmapH - 1)
+    val right = ((crop.right - image.left) / drawScale).roundToInt().coerceIn(left + 1, bitmapW)
+    val bottom = ((crop.bottom - image.top) / drawScale).roundToInt().coerceIn(top + 1, bitmapH)
     return CropBounds(left, top, right, bottom)
 }
 
@@ -366,7 +381,7 @@ fun ImageCropScreen(
         bmp?.let { initialCrop(viewport.width, viewport.height, it.width, it.height) }
     }
     val activeCrop = (crop ?: defaultCrop)?.let { clampRect(it, viewportRect) }
-    val drawScale = bmp?.let { coverScale(it.width, it.height, viewport.width, viewport.height) * zoom } ?: 1f
+    val drawScale = bmp?.let { containScale(it.width, it.height, viewport.width, viewport.height) * zoom } ?: 1f
     val clamped = if (bmp != null && activeCrop != null) {
         clampOffset(offset, viewport.width, viewport.height, bmp.width, bmp.height, drawScale, activeCrop)
     } else {
@@ -456,7 +471,7 @@ fun ImageCropScreen(
                                     .let { clampRect(it, viewportBox(viewport)) }
                                 val source = bitmap ?: continue
                                 val nextZoom = (zoom * if (scroll < 0f) 1.1f else 1f / 1.1f).coerceIn(1f, 6f)
-                                val nextScale = coverScale(source.width, source.height, viewport.width, viewport.height) * nextZoom
+                                val nextScale = containScale(source.width, source.height, viewport.width, viewport.height) * nextZoom
                                 zoom = nextZoom
                                 offset = clampOffset(offset, viewport.width, viewport.height, source.width, source.height, nextScale, box)
                             }
@@ -468,10 +483,21 @@ fun ImageCropScreen(
                             val source = bitmap ?: return@awaitEachGesture
                             val view = viewport
                             if (view.width <= 0 || view.height <= 0) return@awaitEachGesture
-                            val bounds = viewportBox(view)
                             val slop = HANDLE_SLOP_DP.dp.toPx()
-                            var working = (crop ?: initialCrop(view.width, view.height, source.width, source.height))
-                                .let { clampRect(it, bounds) }
+                            val initial = crop ?: initialCrop(view.width, view.height, source.width, source.height)
+                            val startScale = containScale(source.width, source.height, view.width, view.height) * zoom
+                            val startOffset = clampOffset(
+                                offset, view.width, view.height, source.width, source.height, startScale, initial,
+                            )
+                            val bounds = imageRect(
+                                viewportW = view.width,
+                                viewportH = view.height,
+                                bitmapW = source.width,
+                                bitmapH = source.height,
+                                drawScale = startScale,
+                                offset = startOffset,
+                            ).intersect(viewportBox(view))
+                            var working = clampRect(initial, bounds)
                             val handle = hitTest(working, down.position, slop)
                             val inside = working.contains(down.position)
                             val lockedAspect = preset.ratio(imageAspectOf(source))
@@ -483,6 +509,7 @@ fun ImageCropScreen(
                             var lastCentroid = Offset.Unspecified
                             var lastDistance = 0f
                             var transformed = false
+                            var panOffset = startOffset
 
                             do {
                                 val event = awaitPointerEvent()
@@ -495,7 +522,7 @@ fun ImageCropScreen(
                                     val distance = (a - b).getDistance()
                                     if (lastDistance > 0f && lastCentroid != Offset.Unspecified) {
                                         val nextZoom = (zoom * (distance / lastDistance)).coerceIn(1f, 6f)
-                                        val nextScale = coverScale(source.width, source.height, view.width, view.height) * nextZoom
+                                        val nextScale = containScale(source.width, source.height, view.width, view.height) * nextZoom
                                         offset = clampOffset(
                                             offset + (centroid - lastCentroid),
                                             view.width, view.height, source.width, source.height, nextScale, working,
@@ -518,11 +545,12 @@ fun ImageCropScreen(
                                                 crop = working
                                             }
                                             DragActivity.Pan -> {
-                                                val scale = coverScale(source.width, source.height, view.width, view.height) * zoom
-                                                offset = clampOffset(
-                                                    offset + delta,
+                                                val scale = containScale(source.width, source.height, view.width, view.height) * zoom
+                                                panOffset = clampOffset(
+                                                    panOffset + delta,
                                                     view.width, view.height, source.width, source.height, scale, working,
                                                 )
+                                                offset = panOffset
                                             }
                                         }
                                         change.consume()

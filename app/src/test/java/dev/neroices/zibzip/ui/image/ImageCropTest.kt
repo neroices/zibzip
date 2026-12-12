@@ -12,9 +12,25 @@ class ImageCropTest {
     private val square800 = Rect(100f, 100f, 900f, 900f)
 
     @Test
-    fun `coverScale fills the viewport`() {
-        assertEquals(1f, coverScale(bitmapW = 1000, bitmapH = 500, viewportW = 500, viewportH = 500))
-        assertEquals(2f, coverScale(bitmapW = 250, bitmapH = 500, viewportW = 500, viewportH = 500))
+    fun `containScale fits the viewport`() {
+        assertEquals(0.5f, containScale(bitmapW = 1000, bitmapH = 500, viewportW = 500, viewportH = 500))
+        assertEquals(1f, containScale(bitmapW = 250, bitmapH = 500, viewportW = 500, viewportH = 500))
+    }
+
+    @Test
+    fun `imageRect centres the scaled bitmap`() {
+        val rect = imageRect(
+            viewportW = 1000,
+            viewportH = 1000,
+            bitmapW = 1000,
+            bitmapH = 500,
+            drawScale = 0.5f,
+            offset = Offset.Zero,
+        )
+        assertEquals(250f, rect.left)
+        assertEquals(375f, rect.top)
+        assertEquals(750f, rect.right)
+        assertEquals(625f, rect.bottom)
     }
 
     @Test
@@ -69,7 +85,7 @@ class ImageCropTest {
 
     @Test
     fun `clampOffset survives a degenerate range from rounding`() {
-        // Slightly less than coverScale: the old bounds inverted and coerceIn threw.
+        // Slightly less than the scale needed to cover the crop: the old bounds inverted.
         val clamped = clampOffset(
             offset = Offset(1000f, 1000f),
             viewportW = 1000,
