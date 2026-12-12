@@ -134,7 +134,7 @@ import dev.neroices.zibzip.ui.components.UpdateBottomSheet
 import dev.neroices.zibzip.ui.components.UpdateLinearProgress
 import dev.neroices.zibzip.ui.components.ZibbyMascot
 import dev.neroices.zibzip.ui.components.formatDownloadProgress
-import dev.neroices.zibzip.ui.components.formatReleaseMeta
+import dev.neroices.zibzip.ui.components.formatVersionTransition
 import dev.neroices.zibzip.ui.components.formatVersionLabel
 import dev.neroices.zibzip.ui.files.LocalFloatingBarClearance
 import dev.neroices.zibzip.ui.labelRes
@@ -324,13 +324,13 @@ internal fun updateStatusCopy(
         UpdateState.Checking -> UiText.res(R.string.settings_updates_checking) to UiText.Dynamic(currentLabel)
         UpdateState.UpToDate -> UiText.res(R.string.settings_updates_up_to_date) to UiText.Dynamic(currentLabel)
         is UpdateState.Available -> UiText.res(R.string.update_available_title) to
-            UiText.Dynamic(formatReleaseMeta(currentVersion, state.release))
+            UiText.Dynamic(formatVersionTransition(currentVersion, state.release))
         is UpdateState.Downloading -> UiText.res(
             R.string.settings_updates_downloading_version,
             formatVersionLabel(state.release.versionName),
         ) to UiText.Dynamic(formatDownloadProgress(state.bytesDownloaded, state.totalBytes))
         is UpdateState.ReadyToInstall -> UiText.res(R.string.update_ready_title) to
-            UiText.Dynamic(formatReleaseMeta(currentVersion, state.release))
+            UiText.Dynamic(formatVersionTransition(currentVersion, state.release))
         is UpdateState.Error -> UiText.res(R.string.settings_updates_check_failed) to UiText.Dynamic(state.message)
     }
 }

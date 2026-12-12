@@ -11,7 +11,9 @@ import dev.neroices.zibzip.domain.SortField
 import dev.neroices.zibzip.domain.SortOption
 import dev.neroices.zibzip.ui.UiText
 import dev.neroices.zibzip.ui.components.formatDownloadProgress
-import dev.neroices.zibzip.ui.components.formatReleaseMeta
+import dev.neroices.zibzip.ui.components.formatReleaseDate
+import dev.neroices.zibzip.ui.components.formatReleaseSubmeta
+import dev.neroices.zibzip.ui.components.formatVersionTransition
 import dev.neroices.zibzip.ui.components.formatVersionLabel
 import java.io.ByteArrayOutputStream
 import org.junit.Assert.assertEquals
@@ -131,7 +133,7 @@ class SettingsScreenTest {
     }
 
     @Test
-    fun `formatReleaseMeta and formatDownloadProgress join transition and sizes cleanly`() {
+    fun `version transition and release submeta stay short`() {
         val release = UpdateRelease(
             versionName = "0.2.0-alpha.2",
             tagName = "v0.2.0-alpha.2",
@@ -145,15 +147,21 @@ class SettingsScreenTest {
         assertEquals("v0.2.0-alpha.121", formatVersionLabel("0.2.0-alpha.121"))
         assertEquals("v0.2.0-alpha.121", formatVersionLabel("v0.2.0-alpha.121"))
         assertEquals(
-            "v0.2.0-alpha.1 → v0.2.0-alpha.2 · 2.0 KB",
-            formatReleaseMeta("0.2.0-alpha.1", release),
-        )
-        assertEquals(
             "v0.2.0-alpha.1 → v0.2.0-alpha.2",
-            formatReleaseMeta("0.2.0-alpha.1", release.copy(sizeBytes = 0L)),
+            formatVersionTransition("0.2.0-alpha.1", release),
         )
+        assertEquals("2.0 KB", formatReleaseSubmeta(release))
+        assertEquals("", formatReleaseSubmeta(release.copy(sizeBytes = 0L)))
         assertEquals("512 B / 2.0 KB", formatDownloadProgress(512L, 2048L))
         assertEquals("512 B", formatDownloadProgress(512L, 0L))
+    }
+
+    @Test
+    fun `release date has no time part`() {
+        val formatted = formatReleaseDate(1_700_000_000_000L)
+        assertTrue(formatted.isNotEmpty())
+        assertTrue(!formatted.contains(':'))
+        assertEquals("", formatReleaseDate(0L))
     }
 
     @Test
@@ -181,7 +189,7 @@ class SettingsScreenTest {
             updateStatusCopy("0.2.0-alpha.1", UpdateState.UpToDate),
         )
         assertEquals(
-            UiText.res(R.string.update_available_title) to UiText.Dynamic("v0.2.0-alpha.1 → v0.2.0-alpha.2 · 1.0 KB"),
+            UiText.res(R.string.update_available_title) to UiText.Dynamic("v0.2.0-alpha.1 → v0.2.0-alpha.2"),
             updateStatusCopy("0.2.0-alpha.1", UpdateState.Available(release)),
         )
         assertEquals(
@@ -189,7 +197,7 @@ class SettingsScreenTest {
             updateStatusCopy("0.2.0-alpha.1", UpdateState.Downloading(release, 512L, 1024L)),
         )
         assertEquals(
-            UiText.res(R.string.update_ready_title) to UiText.Dynamic("v0.2.0-alpha.1 → v0.2.0-alpha.2 · 1.0 KB"),
+            UiText.res(R.string.update_ready_title) to UiText.Dynamic("v0.2.0-alpha.1 → v0.2.0-alpha.2"),
             updateStatusCopy("0.2.0-alpha.1", UpdateState.ReadyToInstall(release, "/tmp/a.apk")),
         )
         assertEquals(

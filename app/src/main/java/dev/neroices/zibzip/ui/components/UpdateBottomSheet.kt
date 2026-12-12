@@ -59,12 +59,21 @@ internal fun formatVersionLabel(version: String): String {
     return if (clean.isEmpty()) version.trim() else "v$clean"
 }
 
-internal fun formatReleaseMeta(
-    currentVersion: String,
-    release: UpdateRelease,
-): String = buildList {
-    add("${formatVersionLabel(currentVersion)} → ${formatVersionLabel(release.versionName)}")
-    if (release.publishedAt > 0L) add(formatDate(release.publishedAt))
+internal fun formatVersionTransition(currentVersion: String, release: UpdateRelease): String =
+    "${formatVersionLabel(currentVersion)} → ${formatVersionLabel(release.versionName)}"
+
+/** Date only: the update sheet has no room for a time. */
+internal fun formatReleaseDate(epochMillis: Long): String =
+    if (epochMillis <= 0L) {
+        ""
+    } else {
+        java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy", java.util.Locale.getDefault())
+            .withZone(java.time.ZoneId.systemDefault())
+            .format(java.time.Instant.ofEpochMilli(epochMillis))
+    }
+
+internal fun formatReleaseSubmeta(release: UpdateRelease): String = buildList {
+    formatReleaseDate(release.publishedAt).takeIf { it.isNotEmpty() }?.let(::add)
     if (release.sizeBytes > 0L) add(formatSize(release.sizeBytes))
 }.joinToString(" · ")
 
@@ -186,13 +195,20 @@ fun UpdateBottomSheet(
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
-                        text = formatReleaseMeta(
+                        text = formatVersionTransition(
                             currentVersion = BuildConfig.VERSION_NAME,
                             release = release,
                         ),
                         style = MaterialTheme.typography.bodySmall,
                         color = cs.onSurfaceVariant,
-                        maxLines = 2,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = formatReleaseSubmeta(release),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = cs.onSurfaceVariant.copy(alpha = 0.8f),
+                        maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
