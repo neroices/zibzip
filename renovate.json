@@ -1,0 +1,31 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:best-practices"],
+  "semanticCommits": "disabled",
+  "commitMessagePrefix": "build:",
+  "minimumReleaseAge": "3 days",
+  "dependencyDashboard": false,
+  "packageRules": [
+    { "matchManagers": ["cargo"], "commitMessagePrefix": "cargo:" },
+    { "matchManagers": ["github-actions"], "commitMessagePrefix": "ci:" },
+    {
+      "matchManagers": ["gradle-wrapper"],
+      "enabled": false,
+      "description": "Bump the wrapper manually"
+    },
+    {
+      "matchManagers": ["gradle"],
+      "matchUpdateTypes": ["minor", "patch", "pin", "digest"],
+      "groupName": "Gradle dependencies"
+    },
+    {
+      "matchManagers": ["cargo"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "Rust dependencies"
+    },
+    {
+      "matchUpdateTypes": ["major"],
+      "enabled": false
+    }
+  ]
+}
