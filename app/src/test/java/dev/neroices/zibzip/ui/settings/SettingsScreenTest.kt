@@ -23,17 +23,8 @@ import org.junit.Test
 class SettingsScreenTest {
 
     @Test
-    fun `emptyTrashTitle shows size only when loaded trash has positive bytes`() {
-        assertEquals(UiText.res(R.string.settings_empty_trash), emptyTrashTitle(TrashUiState.Loading))
-        assertEquals(UiText.res(R.string.settings_empty_trash), emptyTrashTitle(TrashUiState.Error))
-        assertEquals(
-            UiText.res(R.string.settings_empty_trash),
-            emptyTrashTitle(TrashUiState.Loaded(TrashStats(count = 0, totalBytes = 0L))),
-        )
-        assertEquals(
-            UiText.res(R.string.settings_empty_trash_size, "2.0 KB"),
-            emptyTrashTitle(TrashUiState.Loaded(TrashStats(count = 2, totalBytes = 2048L))),
-        )
+    fun `emptyTrashTitle stays short`() {
+        assertEquals(UiText.res(R.string.settings_empty_trash), emptyTrashTitle())
     }
 
     @Test

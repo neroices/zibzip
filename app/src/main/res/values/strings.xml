@@ -621,7 +621,6 @@
     <string name="settings_trash_title">Trash</string>
     <string name="settings_trash_subtitle">Move deleted files to trash before permanent deletion</string>
     <string name="settings_empty_trash">Empty trash</string>
-    <string name="settings_empty_trash_size">Empty trash (%1$s)</string>
     <string name="settings_trash_checking">Checking trash...</string>
     <string name="settings_trash_read_error">Unable to read trash status</string>
     <string name="settings_empty_trash_confirm_title">Empty trash?</string>

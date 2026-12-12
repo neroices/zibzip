@@ -348,12 +348,7 @@ internal sealed interface TrashUiState {
     data object Error : TrashUiState
 }
 
-internal fun emptyTrashTitle(state: TrashUiState): UiText =
-    if (state is TrashUiState.Loaded && state.stats.totalBytes > 0L) {
-        UiText.res(R.string.settings_empty_trash_size, formatSize(state.stats.totalBytes))
-    } else {
-        UiText.res(R.string.settings_empty_trash)
-    }
+internal fun emptyTrashTitle(): UiText = UiText.res(R.string.settings_empty_trash)
 
 internal fun emptyTrashSubtitle(state: TrashUiState): UiText = when (state) {
     TrashUiState.Loading -> UiText.res(R.string.settings_trash_checking)
@@ -618,12 +613,11 @@ private fun MainSettingsPage(
                         (trashState as? TrashUiState.Loaded)?.stats?.count != 0
 
                     SettingsActionRow(
-                        title = emptyTrashTitle(trashState).asString(),
+                        title = emptyTrashTitle().asString(),
                         subtitle = emptyTrashSubtitle(trashState).asString(),
                         icon = Icons.Outlined.DeleteSweep,
                         iconTint = cs.error,
                         enabled = canEmptyTrash,
-                        tabularNumbers = true,
                         onClick = { showEmptyConfirm = true },
                     )
 
