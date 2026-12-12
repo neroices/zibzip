@@ -79,15 +79,13 @@ internal fun clampOffset(
     if (viewportW <= 0 || viewportH <= 0 || drawScale <= 0f) return Offset.Zero
     val halfW = bitmapW * drawScale / 2f
     val halfH = bitmapH * drawScale / 2f
-    val cropLeft = (viewportW - cropSide) / 2f
-    val cropRight = cropLeft + cropSide
-    val cropTop = (viewportH - cropSide) / 2f
-    val cropBottom = cropTop + cropSide
-    val minX = cropRight - viewportW / 2f - halfW
-    val maxX = cropLeft - viewportW / 2f + halfW
-    val minY = cropBottom - viewportH / 2f - halfH
-    val maxY = cropTop - viewportH / 2f + halfH
-    return Offset(offset.x.coerceIn(minX, maxX), offset.y.coerceIn(minY, maxY))
+    // The image must cover the centred crop square; float rounding can make a range empty.
+    val rangeX = (halfW - cropSide / 2f).coerceAtLeast(0f)
+    val rangeY = (halfH - cropSide / 2f).coerceAtLeast(0f)
+    return Offset(
+        offset.x.coerceIn(-rangeX, rangeX),
+        offset.y.coerceIn(-rangeY, rangeY),
+    )
 }
 
 internal fun cropBounds(

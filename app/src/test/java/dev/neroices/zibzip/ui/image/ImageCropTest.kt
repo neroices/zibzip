@@ -63,6 +63,22 @@ class ImageCropTest {
     }
 
     @Test
+    fun `clampOffset survives a degenerate range from rounding`() {
+        // Slightly less than coverScale: the old bounds inverted and coerceIn threw.
+        val clamped = clampOffset(
+            offset = Offset(1000f, 1000f),
+            viewportW = 1000,
+            viewportH = 1000,
+            bitmapW = 100,
+            bitmapH = 100,
+            drawScale = 7.999f,
+            cropSide = 800f,
+        )
+        assertEquals(0f, clamped.x)
+        assertEquals(0f, clamped.y)
+    }
+
+    @Test
     fun `cropBounds stays inside the bitmap at the edges`() {
         val offset = clampOffset(
             offset = Offset(-4000f, 4000f),
