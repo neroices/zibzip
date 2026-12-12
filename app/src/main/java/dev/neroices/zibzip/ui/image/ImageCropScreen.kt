@@ -604,6 +604,23 @@ fun ImageCropScreen(
                     corner(Offset(box.left, box.bottom), 1f, -1f)
                     corner(Offset(box.right, box.bottom), -1f, -1f)
 
+                    val dotRadius = 7.dp.toPx()
+                    val dotOutline = 1.5.dp.toPx()
+                    listOf(
+                        Offset(box.left, box.top),
+                        Offset(box.right, box.top),
+                        Offset(box.left, box.bottom),
+                        Offset(box.right, box.bottom),
+                    ).forEach { point ->
+                        drawCircle(Color.White, radius = dotRadius, center = point)
+                        drawCircle(
+                            color = Color(0x990A0A0C),
+                            radius = dotRadius,
+                            center = point,
+                            style = Stroke(width = dotOutline),
+                        )
+                    }
+
                     val tick = 16.dp.toPx()
                     drawLine(Color.White, Offset(box.center.x - tick / 2f, box.top), Offset(box.center.x + tick / 2f, box.top), stroke)
                     drawLine(Color.White, Offset(box.center.x - tick / 2f, box.bottom), Offset(box.center.x + tick / 2f, box.bottom), stroke)
