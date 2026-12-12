@@ -4,7 +4,9 @@
   "semanticCommits": "disabled",
   "commitMessagePrefix": "build:",
   "minimumReleaseAge": "3 days",
-  "dependencyDashboard": false,
+  "dependencyDashboard": {
+    "enabled": false
+  },
   "packageRules": [
     { "matchManagers": ["cargo"], "commitMessagePrefix": "cargo:" },
     { "matchManagers": ["github-actions"], "commitMessagePrefix": "ci:" },
