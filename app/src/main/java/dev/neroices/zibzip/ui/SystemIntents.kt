@@ -18,12 +18,8 @@ import java.io.File
 private fun Context.uriFor(file: File): Uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
 
 private fun mimeOf(file: File): String {
-    val ext = file.name.substringAfterLast('.', "").lowercase()
-    if (ext == "apk") return "application/vnd.android.package-archive"
-    val systemMime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext)
-    if (systemMime != null) return systemMime
-    if (FileTypes.isTextFile(file)) return "text/plain"
-    return "*/*"
+    val byName = mimeOf(file.name)
+    return if (byName == "*/*" && FileTypes.isTextFile(file)) "text/plain" else byName
 }
 
 private fun mimeOf(name: String): String {
