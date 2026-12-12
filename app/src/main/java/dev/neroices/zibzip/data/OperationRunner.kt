@@ -10,12 +10,9 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.util.UUID
@@ -47,11 +44,6 @@ class OperationRunner(private val scope: CoroutineScope) {
 
     private val _tasks = MutableStateFlow<List<OpState.Running>>(emptyList())
     val tasks: StateFlow<List<OpState.Running>> = _tasks.asStateFlow()
-
-    /** Primary/latest operation state, kept for single-state consumers and backwards compatibility. */
-    val state: StateFlow<OpState> = _tasks.map { list ->
-        list.lastOrNull() ?: OpState.Idle
-    }.stateIn(scope, SharingStarted.Eagerly, OpState.Idle)
 
     private val _results = MutableSharedFlow<OpResult>(extraBufferCapacity = 32)
     val results: SharedFlow<OpResult> = _results.asSharedFlow()
