@@ -554,6 +554,14 @@ fun ImageCropScreen(
                     drawRect(dim, Offset(0f, box.bottom), Size(size.width, size.height - box.bottom))
                     drawRect(dim, Offset(0f, box.top), Size(box.left, box.height))
                     drawRect(dim, Offset(box.right, box.top), Size(size.width - box.right, box.height))
+                    val gridColor = Color.White.copy(alpha = 0.45f)
+                    val gridStroke = 1.dp.toPx()
+                    for (i in 1..2) {
+                        val x = box.left + box.width * i / 3f
+                        drawLine(gridColor, Offset(x, box.top), Offset(x, box.bottom), gridStroke)
+                        val y = box.top + box.height * i / 3f
+                        drawLine(gridColor, Offset(box.left, y), Offset(box.right, y), gridStroke)
+                    }
                     drawRect(Color.White, box.topLeft, box.size, style = Stroke(width = 2.dp.toPx()))
 
                     val stroke = 3.dp.toPx()
