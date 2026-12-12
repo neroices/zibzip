@@ -123,7 +123,6 @@ class SettingsScreenTest {
             apkName = "app-arm64-v8a-release.apk",
             downloadUrl = "",
             sizeBytes = 1024L,
-            preRelease = true,
         )
         assertEquals(
             UiText.res(R.string.settings_updates_available_version, "0.2.0-alpha.2"),
@@ -141,8 +140,8 @@ class SettingsScreenTest {
     }
 
     @Test
-    fun `formatReleaseMeta and formatDownloadProgress join transition, badge, and sizes cleanly`() {
-        val preRelease = UpdateRelease(
+    fun `formatReleaseMeta and formatDownloadProgress join transition and sizes cleanly`() {
+        val release = UpdateRelease(
             versionName = "0.2.0-alpha.2",
             tagName = "v0.2.0-alpha.2",
             title = "v0.2.0-alpha.2",
@@ -151,17 +150,16 @@ class SettingsScreenTest {
             apkName = "app-arm64-v8a-release.apk",
             downloadUrl = "",
             sizeBytes = 2048L,
-            preRelease = true,
         )
         assertEquals("v0.2.0-alpha.121", formatVersionLabel("0.2.0-alpha.121"))
         assertEquals("v0.2.0-alpha.121", formatVersionLabel("v0.2.0-alpha.121"))
         assertEquals(
-            "v0.2.0-alpha.1 → v0.2.0-alpha.2 · Pre-release · 2.0 KB",
-            formatReleaseMeta("0.2.0-alpha.1", preRelease),
+            "v0.2.0-alpha.1 → v0.2.0-alpha.2 · 2.0 KB",
+            formatReleaseMeta("0.2.0-alpha.1", release),
         )
         assertEquals(
             "v0.2.0-alpha.1 → v0.2.0-alpha.2",
-            formatReleaseMeta("0.2.0-alpha.1", preRelease.copy(preRelease = false, sizeBytes = 0L)),
+            formatReleaseMeta("0.2.0-alpha.1", release.copy(sizeBytes = 0L)),
         )
         assertEquals("512 B / 2.0 KB", formatDownloadProgress(512L, 2048L))
         assertEquals("512 B", formatDownloadProgress(512L, 0L))
@@ -178,7 +176,6 @@ class SettingsScreenTest {
             apkName = "app-arm64-v8a-release.apk",
             downloadUrl = "",
             sizeBytes = 1024L,
-            preRelease = false,
         )
         assertEquals(
             UiText.Dynamic("v0.2.0-alpha.1") to UiText.res(R.string.settings_updates_idle_detail),

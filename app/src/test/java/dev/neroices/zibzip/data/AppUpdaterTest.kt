@@ -20,6 +20,13 @@ class AppUpdaterTest {
     val tempFolder = TemporaryFolder()
 
     @Test
+    fun `parsePublishedAt reads ISO timestamps and ignores junk`() {
+        assertEquals(1_797_028_009_000L, parsePublishedAt("2026-12-11T22:26:49Z"))
+        assertEquals(0L, parsePublishedAt(""))
+        assertEquals(0L, parsePublishedAt("not a date"))
+    }
+
+    @Test
     fun `SemVer orders alpha, beta, stable, and 4-part versions numerically`() {
         val alpha = SemVer.parse("v0.2.0-alpha")!!
         val alphaDev = SemVer.parse("0.2.0-alpha+121")!!
@@ -63,18 +70,15 @@ class AppUpdaterTest {
         val releases = listOf(
             GitHubReleaseDto(
                 tagName = "v0.2.0-alpha.99",
-                prerelease = true,
                 draft = true,
                 assets = listOf(GitHubAssetDto("app-arm64-v8a-release.apk", "https://example.com/draft.apk")),
             ),
             GitHubReleaseDto(
                 tagName = "v0.2.0-alpha.50",
-                prerelease = true,
                 assets = listOf(GitHubAssetDto("app-arm64-v8a-release.apk", "https://example.com/alpha50.apk", 4096)),
             ),
             GitHubReleaseDto(
                 tagName = "v0.1.9",
-                prerelease = false,
                 assets = listOf(GitHubAssetDto("app-universal-release.apk", "https://example.com/019.apk", 2048)),
             ),
         )

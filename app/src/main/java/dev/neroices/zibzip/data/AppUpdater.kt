@@ -40,7 +40,7 @@ internal data class GitHubReleaseDto(
     val name: String = "",
     val body: String = "",
     val draft: Boolean = false,
-    val prerelease: Boolean = false,
+    @SerialName("published_at") val publishedAt: String = "",
     @SerialName("html_url") val htmlUrl: String = "",
     val assets: List<GitHubAssetDto> = emptyList(),
 )
@@ -54,7 +54,7 @@ data class UpdateRelease(
     val apkName: String,
     val downloadUrl: String,
     val sizeBytes: Long,
-    val preRelease: Boolean,
+    val publishedAt: Long = 0L,
 )
 
 sealed interface UpdateState {
@@ -138,6 +138,9 @@ internal fun selectBestApkAsset(
     return apks.firstOrNull { "universal" in it.name.lowercase() } ?: apks.first()
 }
 
+internal fun parsePublishedAt(raw: String): Long =
+    runCatching { java.time.Instant.parse(raw).toEpochMilli() }.getOrDefault(0L)
+
 internal fun selectLatestUpdate(
     releases: List<GitHubReleaseDto>,
     currentVersion: String,
@@ -165,7 +168,7 @@ internal fun selectLatestUpdate(
                 apkName = asset.name,
                 downloadUrl = asset.browserDownloadUrl,
                 sizeBytes = asset.size,
-                preRelease = dto.prerelease,
+                publishedAt = parsePublishedAt(dto.publishedAt),
             )
         }
     }

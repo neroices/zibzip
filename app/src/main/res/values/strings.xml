@@ -235,7 +235,6 @@
     <string name="update_downloading_title">Downloading update</string>
     <string name="update_ready_title">Ready to install</string>
     <string name="update_available_title">Update available</string>
-    <string name="update_pre_release">Pre-release</string>
     <string name="update_view_github">View release on GitHub</string>
     <string name="update_whats_new">What\u2019s new</string>
     <string name="update_no_release_notes">No release notes</string>

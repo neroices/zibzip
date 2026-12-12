@@ -317,7 +317,6 @@ internal fun updateRowSubtitle(state: UpdateState): UiText = when (state) {
 internal fun updateStatusCopy(
     currentVersion: String,
     state: UpdateState,
-    preReleaseLabel: String = "Pre-release",
 ): Pair<UiText, UiText> {
     val currentLabel = formatVersionLabel(currentVersion)
     return when (state) {
@@ -325,13 +324,13 @@ internal fun updateStatusCopy(
         UpdateState.Checking -> UiText.res(R.string.settings_updates_checking) to UiText.Dynamic(currentLabel)
         UpdateState.UpToDate -> UiText.res(R.string.settings_updates_up_to_date) to UiText.Dynamic(currentLabel)
         is UpdateState.Available -> UiText.res(R.string.update_available_title) to
-            UiText.Dynamic(formatReleaseMeta(currentVersion, state.release, preReleaseLabel))
+            UiText.Dynamic(formatReleaseMeta(currentVersion, state.release))
         is UpdateState.Downloading -> UiText.res(
             R.string.settings_updates_downloading_version,
             formatVersionLabel(state.release.versionName),
         ) to UiText.Dynamic(formatDownloadProgress(state.bytesDownloaded, state.totalBytes))
         is UpdateState.ReadyToInstall -> UiText.res(R.string.update_ready_title) to
-            UiText.Dynamic(formatReleaseMeta(currentVersion, state.release, preReleaseLabel))
+            UiText.Dynamic(formatReleaseMeta(currentVersion, state.release))
         is UpdateState.Error -> UiText.res(R.string.settings_updates_check_failed) to UiText.Dynamic(state.message)
     }
 }
@@ -763,7 +762,6 @@ private fun UpdateStatusCard(
     val (statusTitleUi, statusSubtitleUi) = updateStatusCopy(
         BuildConfig.VERSION_NAME,
         state,
-        preReleaseLabel = stringResource(R.string.update_pre_release),
     )
     val statusTitle = statusTitleUi.asString()
     val statusSubtitle = statusSubtitleUi.asString()

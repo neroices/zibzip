@@ -62,10 +62,9 @@ internal fun formatVersionLabel(version: String): String {
 internal fun formatReleaseMeta(
     currentVersion: String,
     release: UpdateRelease,
-    preReleaseLabel: String = "Pre-release",
 ): String = buildList {
     add("${formatVersionLabel(currentVersion)} → ${formatVersionLabel(release.versionName)}")
-    if (release.preRelease) add(preReleaseLabel)
+    if (release.publishedAt > 0L) add(formatDate(release.publishedAt))
     if (release.sizeBytes > 0L) add(formatSize(release.sizeBytes))
 }.joinToString(" · ")
 
@@ -132,13 +131,22 @@ fun UpdateBottomSheet(
     val matchingReady = (state as? UpdateState.ReadyToInstall)?.takeIf { it.release.tagName == release.tagName }
     val matchingError = state as? UpdateState.Error
 
-    val headerTitle = stringResource(
-        when {
-            matchingDownload != null -> R.string.update_downloading_title
-            matchingReady != null -> R.string.update_ready_title
-            else -> R.string.update_available_title
-        },
-    )
+    val releaseTitle = release.title.trim().takeIf {
+        it.isNotEmpty() &&
+            !it.equals(release.tagName, ignoreCase = true) &&
+            !it.equals(release.versionName, ignoreCase = true)
+    }
+    val headerTitle = if (matchingDownload == null && matchingReady == null && releaseTitle != null) {
+        releaseTitle
+    } else {
+        stringResource(
+            when {
+                matchingDownload != null -> R.string.update_downloading_title
+                matchingReady != null -> R.string.update_ready_title
+                else -> R.string.update_available_title
+            },
+        )
+    }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -181,7 +189,6 @@ fun UpdateBottomSheet(
                         text = formatReleaseMeta(
                             currentVersion = BuildConfig.VERSION_NAME,
                             release = release,
-                            preReleaseLabel = stringResource(R.string.update_pre_release),
                         ),
                         style = MaterialTheme.typography.bodySmall,
                         color = cs.onSurfaceVariant,
