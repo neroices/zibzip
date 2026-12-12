@@ -758,3 +758,9 @@ fn test_rar_roundtrip_and_mtime() {
 
     let _ = fs::remove_dir_all(&temp_dir);
 }
+
+#[test]
+fn test_zip_datetime_millis() {
+    let dt = ::zip::DateTime::from_date_and_time(2024, 1, 2, 3, 4, 4).unwrap();
+    assert_eq!(1_704_164_644_000, super::zip::datetime_millis(dt));
+}

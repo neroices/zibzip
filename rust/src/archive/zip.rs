@@ -9,6 +9,21 @@ use zip::{ZipArchive, ZipWriter};
 use super::BUFFER_SIZE;
 use super::format::{ArchiveEntryData, normalize_entry_path};
 
+pub(crate) fn datetime_millis(dt: zip::DateTime) -> i64 {
+    let (year, month, day) = (dt.year() as i64, dt.month() as i64, dt.day() as i64);
+    let year = if month <= 2 { year - 1 } else { year };
+    let era = if year >= 0 { year } else { year - 399 } / 400;
+    let year_of_era = year - era * 400;
+    let month_prime = (month + 9) % 12;
+    let day_of_year = (153 * month_prime + 2) / 5 + day - 1;
+    let day_of_era = year_of_era * 365 + year_of_era / 4 - year_of_era / 100 + day_of_year;
+    let days = era * 146_097 + day_of_era - 719_468;
+    days * 86_400_000
+        + dt.hour() as i64 * 3_600_000
+        + dt.minute() as i64 * 60_000
+        + dt.second() as i64 * 1000
+}
+
 pub(crate) fn list_zip(
     archive_path: &Path,
 ) -> Result<Vec<ArchiveEntryData>, Box<dyn std::error::Error + Send + Sync>> {
@@ -30,17 +45,7 @@ pub(crate) fn list_zip(
         let is_encrypted = entry.encrypted();
         let last_modified = entry
             .last_modified()
-            .and_then(|dt| {
-                let y = dt.year() as i32;
-                let m = dt.month() as u32;
-                let d = dt.day() as u32;
-                let h = dt.hour() as u32;
-                let min = dt.minute() as u32;
-                let s = dt.second() as u32;
-                chrono::NaiveDate::from_ymd_opt(y, m, d)
-                    .and_then(|date| date.and_hms_opt(h, min, s))
-                    .map(|naive| naive.and_utc().timestamp_millis())
-            })
+            .map(datetime_millis)
             .unwrap_or(0);
 
         out.push(ArchiveEntryData {

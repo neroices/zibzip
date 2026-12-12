@@ -686,14 +686,12 @@
     <string name="lib_zip_purpose">ZIP compression, extraction, and AES encryption</string>
     <string name="lib_sevenz_purpose">7-Zip LZMA, LZMA2, and AES archive compression and decompression</string>
     <string name="lib_rars_purpose">RAR archive creation, extraction, and inspection</string>
-    <string name="lib_rayon_purpose">Parallel multi-threaded file scanning and sorting</string>
     <string name="lib_flate2_purpose">DEFLATE and GZIP compression and decompression</string>
     <string name="lib_zstd_purpose">Zstandard compression and decompression codecs</string>
     <string name="lib_tar_purpose">TAR archive reading, creation, and extraction</string>
     <string name="lib_bzip2_purpose">Pure-Rust BZIP2 compression and decompression</string>
     <string name="lib_lzma_purpose">Pure-Rust LZMA, LZMA2, and XZ streaming compression and decompression</string>
     <string name="lib_walkdir_purpose">Fast recursive directory traversal for file scanning and search</string>
-    <string name="lib_chrono_purpose">Date and time handling for entry modification timestamps</string>
     <string name="lib_jni_purpose">Rust JNI bindings for Kotlin and Android runtime interoperability</string>
     <string name="lib_compose_purpose">Declarative UI toolkit for Android</string>
     <string name="lib_material3_purpose">Material Design 3 components and dynamic theming</string>

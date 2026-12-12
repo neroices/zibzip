@@ -174,12 +174,6 @@ val OpenSourceLibraries = listOf(
         "https://github.com/bitplane/rars",
     ),
     Library(
-        "rayon",
-        R.string.lib_rayon_purpose,
-        "MIT / Apache-2.0",
-        "https://github.com/rayon-rs/rayon",
-    ),
-    Library(
         "flate2",
         R.string.lib_flate2_purpose,
         "MIT / Apache-2.0",
@@ -214,12 +208,6 @@ val OpenSourceLibraries = listOf(
         R.string.lib_walkdir_purpose,
         "Unlicense / MIT",
         "https://github.com/BurntSushi/walkdir",
-    ),
-    Library(
-        "chrono",
-        R.string.lib_chrono_purpose,
-        "MIT / Apache-2.0",
-        "https://github.com/chronotope/chrono",
     ),
     Library(
         "jni",

@@ -1,4 +1,3 @@
-use rayon::slice::ParallelSliceMut;
 use std::cmp::Ordering;
 use std::fs::{self, File};
 use std::io::{Read, Write};
@@ -91,7 +90,7 @@ pub fn sort_entries(
     ascending: bool,
     folders_first: bool,
 ) {
-    entries.par_sort_unstable_by(|a, b| {
+    entries.sort_unstable_by(|a, b| {
         if folders_first && a.is_directory != b.is_directory {
             return if a.is_directory {
                 Ordering::Less

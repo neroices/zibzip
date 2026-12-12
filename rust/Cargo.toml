@@ -9,7 +9,6 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 jni = { version = "0.22", default-features = false }
-rayon = "1.10"
 walkdir = "3.1"
 zip = { version = "9.9", default-features = false, features = ["deflate-flate2-zlib-ng", "bzip2", "time", "aes-crypto"] }
 flate2 = { version = "1.0", default-features = false, features = ["zlib-ng"] }
@@ -18,7 +17,6 @@ tar = "0.4"
 zstd = "0.14"
 bzip2 = "0.6"
 lzma-rust2 = { version = "0.26", default-features = false, features = ["std", "xz", "encoder"] }
-chrono = "0.4"
 rars = "0.13"
 
 [profile.release]
