@@ -1231,7 +1231,7 @@ private fun DiagnosticsPage(
                 },
                 trailing = { ExternalLinkTrailingIcon() },
                 onClick = {
-                    openExternalUri(context, uriHandler, "https://github.com/neroices/zibzip/issues/new")
+                    openExternalUri(context, uriHandler, "https://github.com/neroices/zibzip/issues/new?template=bug_report.yml")
                 },
             )
         }

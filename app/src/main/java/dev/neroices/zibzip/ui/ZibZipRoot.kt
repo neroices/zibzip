@@ -911,7 +911,7 @@ private fun PendingCrashReportDialog(
             clipboard?.setPrimaryClip(ClipData.newPlainText(clipLabel, report))
             app.toast(copiedMessage)
             try {
-                uriHandler.openUri("https://github.com/neroices/zibzip/issues/new")
+                uriHandler.openUri("https://github.com/neroices/zibzip/issues/new?template=bug_report.yml")
             } catch (_: Exception) {
                 // No browser available to handle the URL
             }
