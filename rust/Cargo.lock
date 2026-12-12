@@ -1157,7 +1157,7 @@ dependencies = [
 
 [[package]]
 name = "zibzip"
-version = "0.2.1-alpha"
+version = "0.2.2-alpha"
 dependencies = [
  "bzip2",
  "flate2",
