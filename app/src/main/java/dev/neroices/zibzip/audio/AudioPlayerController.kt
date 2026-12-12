@@ -58,6 +58,7 @@ class AudioPlayerController(private val context: Context) {
 
     private val scope = CoroutineScope(Dispatchers.Main.immediate)
     private var mediaPlayer: MediaPlayer? = null
+    private var prepared = false
     private var tickerJob: Job? = null
     private var metadataJob: Job? = null
     private var openJob: Job? = null
@@ -133,6 +134,7 @@ class AudioPlayerController(private val context: Context) {
     private fun playTrack(track: AudioTrack) {
         currentSessionId++
         releasePlayer()
+        prepared = false
         requestAudioFocus()
 
         try {
@@ -169,6 +171,7 @@ class AudioPlayerController(private val context: Context) {
 
             player.setOnPreparedListener { mp ->
                 if (mp != mediaPlayer) return@setOnPreparedListener
+                prepared = true
                 mp.start()
                 updateState(isPlaying = true)
                 startTicker()
@@ -312,6 +315,7 @@ class AudioPlayerController(private val context: Context) {
     }
 
     fun resume() {
+        if (!prepared) return
         requestAudioFocus()
         mediaPlayer?.let { player ->
             if (!player.isPlaying) {
@@ -324,6 +328,7 @@ class AudioPlayerController(private val context: Context) {
     }
 
     fun seekTo(positionMs: Int) {
+        if (!prepared) return
         mediaPlayer?.let { player ->
             val target = positionMs.coerceIn(0, player.duration)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -477,6 +482,7 @@ class AudioPlayerController(private val context: Context) {
             }
         } catch (_: Throwable) {}
         mediaPlayer = null
+        prepared = false
     }
 }
 
