@@ -11,11 +11,11 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.core.content.FileProvider
 import androidx.core.content.IntentCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.neroices.zibzip.domain.FilePickRequest
 import dev.neroices.zibzip.ui.ZibZipRoot
+import dev.neroices.zibzip.ui.uriFor
 import dev.neroices.zibzip.ui.theme.ZibZipTheme
 import java.io.File
 
@@ -78,7 +78,7 @@ class MainActivity : ComponentActivity() {
             runCatching {
                 val file = File(path)
                 if (!file.isFile || !file.canRead()) return@runCatching null
-                FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
+                uriFor(file)
             }.getOrNull()
         }
         if (uris.isEmpty()) {
