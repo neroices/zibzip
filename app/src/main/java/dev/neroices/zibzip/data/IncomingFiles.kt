@@ -5,6 +5,7 @@ import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
 import android.webkit.MimeTypeMap
+import dev.neroices.zibzip.domain.FileTypes
 import dev.neroices.zibzip.domain.ProgressListener
 import dev.neroices.zibzip.domain.ZibZipException
 import kotlinx.coroutines.Dispatchers
@@ -137,42 +138,10 @@ object IncomingFiles {
 
     private fun mimeExtension(mime: String?): String? {
         val normalized = mime?.substringBefore(';')?.trim()?.lowercase() ?: return null
-        mimeExtensions[normalized]?.let { return it }
+        FileTypes.extensionForMime(normalized)?.let { return it }
         val system = MimeTypeMap.getSingleton().getExtensionFromMimeType(normalized) ?: return null
         return system.lowercase().takeIf { it.matches(Regex("[a-z0-9]{1,8}")) }?.let {
             if (it == "jpeg") "jpg" else it
         }
     }
-
-    private val mimeExtensions = mapOf(
-        "application/zip" to "zip",
-        "application/x-zip-compressed" to "zip",
-        "application/x-7z-compressed" to "7z",
-        "application/vnd.rar" to "rar",
-        "application/x-rar-compressed" to "rar",
-        "application/x-tar" to "tar",
-        "application/gzip" to "gz",
-        "application/x-gzip" to "gz",
-        "application/x-bzip2" to "bz2",
-        "application/x-xz" to "xz",
-        "application/zstd" to "zst",
-        "application/x-zstd" to "zst",
-        "application/pdf" to "pdf",
-        "text/plain" to "txt",
-        "image/jpeg" to "jpg",
-        "image/png" to "png",
-        "image/gif" to "gif",
-        "image/webp" to "webp",
-        "image/heic" to "heic",
-        "image/heif" to "heif",
-        "video/mp4" to "mp4",
-        "video/webm" to "webm",
-        "video/x-matroska" to "mkv",
-        "audio/mpeg" to "mp3",
-        "audio/flac" to "flac",
-        "audio/ogg" to "ogg",
-        "audio/wav" to "wav",
-        "audio/x-wav" to "wav",
-        "audio/mp4" to "m4a",
-    )
 }
