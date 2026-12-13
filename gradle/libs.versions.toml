@@ -8,6 +8,7 @@ activityCompose = "1.10.1"
 coroutines = "1.11.0"
 serialization = "1.13.0"
 junit = "4.13.2"
+robolectric = "4.18.1"
 detekt = "2.0.0-alpha.8"
 media3 = "1.11.1"
 soraEditor = "0.24.7"
@@ -43,6 +44,7 @@ detekt-formatting = { module = "dev.detekt:detekt-rules-ktlint-wrapper", version
 
 # --- Test ---
 junit = { module = "junit:junit", version.ref = "junit" }
+robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectric" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
