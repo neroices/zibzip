@@ -291,7 +291,11 @@ fun ImageViewerScreen(
 
     val currentPath = images.getOrNull(pagerState.currentPage) ?: ""
     val currentFile = remember(currentPath) { File(currentPath) }
-    val currentMeta = remember(currentPath) { ImageLoader.getMetadata(currentPath) }
+    var currentMeta by remember(currentPath) { mutableStateOf<ImageMetadata?>(null) }
+    LaunchedEffect(currentPath) {
+        currentMeta = null
+        currentMeta = withContext(Dispatchers.IO) { ImageLoader.getMetadata(currentPath) }
+    }
     val currentRotation = rotationMap[currentPath] ?: 0f
 
     // Preload next and previous images
@@ -445,13 +449,14 @@ fun ImageViewerScreen(
                         modifier = Modifier.weight(1f),
                         verticalArrangement = Arrangement.spacedBy(2.dp),
                     ) {
-                        if (currentMeta != null && currentMeta.width > 0 && currentMeta.height > 0) {
+                        val meta = currentMeta
+                        if (meta != null && meta.width > 0 && meta.height > 0) {
                             Text(
                                 text = stringResource(
                                     R.string.media_dimensions_and_size,
-                                    currentMeta.width,
-                                    currentMeta.height,
-                                    formatSize(currentMeta.size),
+                                    meta.width,
+                                    meta.height,
+                                    formatSize(meta.size),
                                 ),
                                 style = MaterialTheme.typography.bodyMedium,
                                 fontWeight = FontWeight.Medium,
