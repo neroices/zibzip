@@ -210,4 +210,27 @@ class ImageCropTest {
         assertEquals(CropHandle.Bottom, hitTest(rect, Offset(300f, 505f), 20f))
         assertNull(hitTest(rect, Offset(300f, 300f), 20f))
     }
+
+    @Test
+    fun `a handle always resizes even in pan mode`() {
+        assertEquals(
+            DragActivity.Resize(CropHandle.TopLeft),
+            dragActivityFor(CropHandle.TopLeft, inside = true, mode = CropDragMode.Pan),
+        )
+    }
+
+    @Test
+    fun `inside the box moves it in box mode`() {
+        assertEquals(DragActivity.Move, dragActivityFor(null, inside = true, mode = CropDragMode.Box))
+    }
+
+    @Test
+    fun `inside the box pans the image in pan mode`() {
+        assertEquals(DragActivity.Pan, dragActivityFor(null, inside = true, mode = CropDragMode.Pan))
+    }
+
+    @Test
+    fun `outside the box pans`() {
+        assertEquals(DragActivity.Pan, dragActivityFor(null, inside = false, mode = CropDragMode.Box))
+    }
 }
