@@ -36,6 +36,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 private const val MAX_RECENTS = 200
+private const val MAX_CATEGORY_ITEMS = 2_000
 private const val DISK_CATEGORY_SCAN_LIMIT = 50_000
 
 sealed interface LibrarySubpage {
@@ -83,6 +84,7 @@ internal fun mergeLibraryItems(
     diskCategoryItems: List<FileItem>,
     sort: SortOption,
     recentsLimit: Int = MAX_RECENTS,
+    categoryLimit: Int = MAX_CATEGORY_ITEMS,
 ): LibrarySnapshot {
     val byPath = LinkedHashMap<String, FileItem>(mediaStoreCategoryItems.size + diskCategoryItems.size)
     for (item in mediaStoreCategoryItems) byPath[item.path] = item
@@ -93,15 +95,17 @@ internal fun mergeLibraryItems(
         val category = FileTypes.categoryOf(item) ?: continue
         grouped.getValue(category).add(item)
     }
+    byPath.clear()
 
-    val comparator = sort.comparator()
-    val sortedCategories = FileCategory.entries.associateWith { category ->
-        grouped.getValue(category).sortedWith(comparator)
-    }
     val summaries = FileCategory.entries.associateWith { category ->
-        val list = sortedCategories.getValue(category)
+        val list = grouped.getValue(category)
         CategorySummary(count = list.size, totalBytes = list.sumOf { it.size })
     }
+    val comparator = sort.comparator()
+    val sortedCategories = FileCategory.entries.associateWith { category ->
+        grouped.getValue(category).sortedWith(comparator).take(categoryLimit)
+    }
+    grouped.values.forEach { it.clear() }
 
     val recentsByPath = LinkedHashMap<String, FileItem>(mediaStoreRecents.size + diskCategoryItems.size)
     for (item in mediaStoreRecents) recentsByPath[item.path] = item
