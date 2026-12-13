@@ -54,7 +54,6 @@ class TrashManager(
         const val NOMEDIA_FILE_NAME = ".nomedia"
         const val FILES_DIR_NAME = "files"
         const val INFO_DIR_NAME = "info"
-        private val SIZE_REGEX = Regex("\"size\":\\s*(\\d+)")
     }
 
     /** Returns all valid trash directories across all mounted storage roots. */
@@ -412,49 +411,7 @@ class TrashManager(
 
     /** Returns count of items and total size across all trash folders. */
     suspend fun getTrashStats(): TrashStats = withContext(Dispatchers.IO) {
-        cachedStats?.let { return@withContext it }
-        var totalCount = 0
-        var totalBytes = 0L
-
-        for (td in getAllTrashDirs()) {
-            val filesDir = File(td, FILES_DIR_NAME)
-            val infoDir = File(td, INFO_DIR_NAME)
-            if (!infoDir.exists() && !filesDir.exists()) continue
-
-            if (infoDir.exists() && infoDir.isDirectory) {
-                infoDir.listFiles { _, name -> name.endsWith(".tmp") }?.forEach { it.delete() }
-            }
-            val infoFiles = infoDir.listFiles { _, name -> name.endsWith(".json") } ?: emptyArray()
-            val seenIds = HashSet<String>(infoFiles.size)
-
-            for (infoFile in infoFiles) {
-                val id = infoFile.nameWithoutExtension
-                val trashFile = File(filesDir, id)
-                if (trashFile.exists()) {
-                    seenIds.add(id)
-                    totalCount++
-                    val text = runCatching { infoFile.readText() }.getOrNull() ?: ""
-                    val sizeMatch = SIZE_REGEX.find(text)
-                    val size = sizeMatch?.groupValues?.get(1)?.toLongOrNull() ?: 0L
-                    totalBytes += if (size > 0) size else trashFile.length()
-                } else {
-                    infoFile.delete()
-                }
-            }
-
-            val orphaned = filesDir.listFiles()?.filter { it.name !in seenIds } ?: emptyList()
-            for (f in orphaned) {
-                totalCount++
-                totalBytes += if (f.isDirectory) {
-                    runCatching { f.walkTopDown().filter { it.isFile }.sumOf { it.length() } }.getOrDefault(0L)
-                } else {
-                    f.length()
-                }
-            }
-        }
-        val stats = TrashStats(count = totalCount, totalBytes = totalBytes)
-        cachedStats = stats
-        stats
+        cachedStats ?: listTrash().let { cachedStats ?: TrashStats(it.size, it.sumOf { item -> item.size }) }
     }
 
     private fun serializeMetadata(item: TrashedItem): String {
