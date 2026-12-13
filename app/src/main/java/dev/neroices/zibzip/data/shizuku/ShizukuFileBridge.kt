@@ -8,7 +8,6 @@ import android.content.pm.PackageManager
 import android.os.IBinder
 import android.os.ParcelFileDescriptor
 import android.os.RemoteException
-import android.util.Base64
 import dev.neroices.zibzip.BuildConfig
 import dev.neroices.zibzip.data.FolderStats
 import dev.neroices.zibzip.domain.FileItem
@@ -34,6 +33,25 @@ import java.io.BufferedReader
 import java.io.File
 import java.io.FileOutputStream
 import java.io.InputStreamReader
+
+internal fun parseListEntry(raw: String): FileItem? {
+    val parts = raw.split('\t')
+    if (parts.size < 6) return null
+    val name = decodeBase64(parts[4]) ?: return null
+    val fullPath = decodeBase64(parts[5]) ?: return null
+    return FileItem(
+        path = fullPath,
+        name = name,
+        isDirectory = parts[0] == "1",
+        size = parts[1].toLongOrNull() ?: 0L,
+        lastModified = parts[2].toLongOrNull() ?: 0L,
+        isHidden = parts[3] == "1",
+    )
+}
+
+private fun decodeBase64(value: String): String? = runCatching {
+    String(java.util.Base64.getDecoder().decode(value), Charsets.UTF_8)
+}.getOrNull()
 
 enum class ShizukuStatus {
     NotInstalled,
@@ -217,25 +235,7 @@ class ShizukuFileBridge(private val context: Context) {
             var line: String?
             while (reader.readLine().also { line = it } != null) {
                 currentCoroutineContext().ensureActive()
-                val raw = line ?: continue
-                val parts = raw.split('\t')
-                if (parts.size < 6) continue
-                val isDir = parts[0] == "1"
-                val size = parts[1].toLongOrNull() ?: 0L
-                val mod = parts[2].toLongOrNull() ?: 0L
-                val isHidden = parts[3] == "1"
-                val name = String(Base64.decode(parts[4], Base64.NO_WRAP), Charsets.UTF_8)
-                val fullPath = String(Base64.decode(parts[5], Base64.NO_WRAP), Charsets.UTF_8)
-                result.add(
-                    FileItem(
-                        path = fullPath,
-                        name = name,
-                        isDirectory = isDir,
-                        size = size,
-                        lastModified = mod,
-                        isHidden = isHidden,
-                    ),
-                )
+                parseListEntry(line ?: continue)?.let(result::add)
             }
         }
         result
