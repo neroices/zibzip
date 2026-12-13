@@ -5,7 +5,7 @@ use std::fs::{self, File};
 use std::io::{BufReader, BufWriter, Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, AtomicI64, Ordering as AtomicOrdering};
+use std::sync::atomic::{AtomicI64, Ordering as AtomicOrdering};
 use walkdir::WalkDir;
 
 use super::{BUFFER_SIZE, CountingReader};
@@ -63,7 +63,7 @@ pub(crate) fn extract_tar(
     match_fn: &impl Fn(&str) -> bool,
     rel_fn: &impl Fn(&str) -> String,
     resolve_target: &impl Fn(&str, bool) -> Option<PathBuf>,
-    cancel_token: *const AtomicBool,
+    cancel_token: crate::CancelToken,
     mut on_progress: impl FnMut(i64, i64, &str) -> Result<(), ()>,
 ) -> Result<i32, Box<dyn std::error::Error + Send + Sync>> {
     let dest_canonical = dest_dir.canonicalize().unwrap_or_else(|_| dest_dir.to_path_buf());
@@ -90,7 +90,7 @@ pub(crate) fn extract_tar(
     let mut buf = vec![0u8; BUFFER_SIZE];
 
     for entry in tar.entries()? {
-        if !cancel_token.is_null() && unsafe { (*cancel_token).load(AtomicOrdering::Relaxed) } {
+        if cancel_token.is_cancelled() {
             return Err("Operation cancelled".into());
         }
 
@@ -178,7 +178,7 @@ pub(crate) fn extract_tar(
         let mut writer = BufWriter::with_capacity(BUFFER_SIZE, File::create(&target)?);
 
         loop {
-            if !cancel_token.is_null() && unsafe { (*cancel_token).load(AtomicOrdering::Relaxed) } {
+            if cancel_token.is_cancelled() {
                 let _ = fs::remove_file(&target);
                 return Err("Operation cancelled".into());
             }
@@ -217,7 +217,7 @@ pub(crate) fn create_tar(
     format_str: &str,
     level: i32,
     total_bytes: i64,
-    cancel_token: *const AtomicBool,
+    cancel_token: crate::CancelToken,
     on_progress: &mut impl FnMut(i64, i64, &str) -> Result<(), ()>,
 ) -> Result<i64, Box<dyn std::error::Error + Send + Sync>> {
     if format_str.to_ascii_uppercase().as_str() == "TAR.XZ" {
@@ -232,8 +232,7 @@ pub(crate) fn create_tar(
             let root_parent = src.parent().unwrap_or(src);
 
             for entry in WalkDir::new(src) {
-                if !cancel_token.is_null()
-                    && unsafe { (*cancel_token).load(AtomicOrdering::Relaxed) }
+                if cancel_token.is_cancelled()
                 {
                     return Err("Operation cancelled".into());
                 }
@@ -352,7 +351,7 @@ fn write_tar_entries<W: Write>(
     output_path: &Path,
     part_path: &Path,
     total_bytes: i64,
-    cancel_token: *const AtomicBool,
+    cancel_token: crate::CancelToken,
     on_progress: &mut impl FnMut(i64, i64, &str) -> Result<(), ()>,
 ) -> Result<i64, Box<dyn std::error::Error + Send + Sync>> {
     let mut written_bytes = 0i64;
@@ -360,7 +359,7 @@ fn write_tar_entries<W: Write>(
         let root_parent = src.parent().unwrap_or(src);
 
         for entry in WalkDir::new(src) {
-            if !cancel_token.is_null() && unsafe { (*cancel_token).load(AtomicOrdering::Relaxed) } {
+            if cancel_token.is_cancelled() {
                 return Err("Operation cancelled".into());
             }
 

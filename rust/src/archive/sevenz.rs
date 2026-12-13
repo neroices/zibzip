@@ -1,7 +1,6 @@
 use std::fs::{self, File};
 use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering as AtomicOrdering};
 use walkdir::WalkDir;
 
 use super::BUFFER_SIZE;
@@ -76,7 +75,7 @@ pub(crate) fn extract_sevenz(
     match_fn: &impl Fn(&str) -> bool,
     rel_fn: &impl Fn(&str) -> String,
     resolve_target: &impl Fn(&str, bool) -> Option<PathBuf>,
-    cancel_token: *const AtomicBool,
+    cancel_token: crate::CancelToken,
     mut on_progress: impl FnMut(i64, i64, &str) -> Result<(), ()>,
 ) -> Result<i32, Box<dyn std::error::Error + Send + Sync>> {
     let dest_canonical = dest_dir.canonicalize().unwrap_or_else(|_| dest_dir.to_path_buf());
@@ -106,7 +105,7 @@ pub(crate) fn extract_sevenz(
         dest_dir,
         pw,
         |entry, reader, _dest| {
-            if !cancel_token.is_null() && unsafe { (*cancel_token).load(AtomicOrdering::Relaxed) } {
+            if cancel_token.is_cancelled() {
                 return Err(sevenz_rust::Error::Other("Operation cancelled".into()));
             }
 
@@ -171,8 +170,7 @@ pub(crate) fn extract_sevenz(
             };
 
             loop {
-                if !cancel_token.is_null()
-                    && unsafe { (*cancel_token).load(AtomicOrdering::Relaxed) }
+                if cancel_token.is_cancelled()
                 {
                     let _ = fs::remove_file(&target);
                     return Err(sevenz_rust::Error::Other("Operation cancelled".into()));
@@ -208,7 +206,7 @@ pub(crate) fn create_sevenz(
     output_path: &Path,
     part_path: &Path,
     total_bytes: i64,
-    cancel_token: *const AtomicBool,
+    cancel_token: crate::CancelToken,
     on_progress: &mut impl FnMut(i64, i64, &str) -> Result<(), ()>,
 ) -> Result<i64, Box<dyn std::error::Error + Send + Sync>> {
     let mut writer = sevenz_rust::ArchiveWriter::create(part_path)?;
@@ -218,7 +216,7 @@ pub(crate) fn create_sevenz(
         let root_parent = src.parent().unwrap_or(src);
 
         for entry in WalkDir::new(src) {
-            if !cancel_token.is_null() && unsafe { (*cancel_token).load(AtomicOrdering::Relaxed) } {
+            if cancel_token.is_cancelled() {
                 return Err("Operation cancelled".into());
             }
 

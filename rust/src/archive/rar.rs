@@ -52,7 +52,7 @@ pub(crate) fn extract_rar(
     match_fn: &impl Fn(&str) -> bool,
     rel_fn: &impl Fn(&str) -> String,
     resolve_target: &impl Fn(&str, bool) -> Option<PathBuf>,
-    cancel_token: *const AtomicBool,
+    cancel_token: crate::CancelToken,
     mut on_progress: impl FnMut(i64, i64, &str) -> Result<(), ()>,
 ) -> Result<i32, Box<dyn std::error::Error + Send + Sync>> {
     let archive = rars::ArchiveReader::read_path(archive_path)
@@ -78,8 +78,7 @@ pub(crate) fn extract_rar(
         .extract_to(
             pwd_bytes,
             |meta| -> Result<Box<dyn Write>, rars::error::Error> {
-                if !cancel_token.is_null()
-                    && unsafe { (*cancel_token).load(AtomicOrdering::Relaxed) }
+                if cancel_token.is_cancelled()
                 {
                     return Err(rars::error::Error::from(std::io::Error::new(
                         std::io::ErrorKind::Interrupted,
@@ -144,7 +143,7 @@ pub(crate) fn create_rar(
     level: i32,
     password: Option<&str>,
     total_bytes: i64,
-    cancel_token: *const AtomicBool,
+    cancel_token: crate::CancelToken,
     on_progress: &mut impl FnMut(i64, i64, &str) -> Result<(), ()>,
 ) -> Result<i64, Box<dyn std::error::Error + Send + Sync>> {
     let mut builder = rars::Builder::new(rars::version::ArchiveVersion::Rar50);
@@ -170,7 +169,7 @@ pub(crate) fn create_rar(
     for src in sources {
         let parent = src.parent().unwrap_or(Path::new(""));
         for entry in WalkDir::new(src) {
-            if !cancel_token.is_null() && unsafe { (*cancel_token).load(AtomicOrdering::Relaxed) } {
+            if cancel_token.is_cancelled() {
                 return Err("Operation cancelled".into());
             }
             let entry = entry?;
@@ -208,12 +207,12 @@ pub(crate) fn create_rar(
         }
     }
 
-    if !cancel_token.is_null() && unsafe { (*cancel_token).load(AtomicOrdering::Relaxed) } {
+    if cancel_token.is_cancelled() {
         return Err("Operation cancelled".into());
     }
 
     struct RarWriteProgress<'a, F> {
-        cancel_token: *const AtomicBool,
+        cancel_token: crate::CancelToken,
         cancelled_by_cb: AtomicBool,
         main_thread_id: std::thread::ThreadId,
         total_bytes: i64,
@@ -293,8 +292,7 @@ pub(crate) fn create_rar(
             if self.cancelled_by_cb.load(AtomicOrdering::Relaxed) {
                 return true;
             }
-            if !self.cancel_token.is_null()
-                && unsafe { (*self.cancel_token).load(AtomicOrdering::Relaxed) }
+            if self.cancel_token.is_cancelled()
             {
                 return true;
             }
@@ -319,7 +317,7 @@ pub(crate) fn create_rar(
     if progress_reporter
         .cancelled_by_cb
         .load(AtomicOrdering::Relaxed)
-        || (!cancel_token.is_null() && unsafe { (*cancel_token).load(AtomicOrdering::Relaxed) })
+        || (cancel_token.is_cancelled())
     {
         return Err("Operation cancelled".into());
     }
