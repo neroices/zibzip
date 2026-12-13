@@ -46,9 +46,11 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -104,6 +106,7 @@ import dev.neroices.zibzip.ui.components.AppScreen
 import dev.neroices.zibzip.ui.components.ArchiveSelectionBar
 import dev.neroices.zibzip.ui.components.BlurConfig
 import dev.neroices.zibzip.ui.components.CrashReportDialog
+import dev.neroices.zibzip.ui.components.FloatingBlurSurface
 import dev.neroices.zibzip.ui.components.FloatingBottomBarMode
 import dev.neroices.zibzip.ui.components.FloatingPillTransition
 import dev.neroices.zibzip.ui.components.resolveBottomBarMode
@@ -505,7 +508,7 @@ fun ZibZipRoot(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp),
                     ) {
-                        SnackbarHost(snackbar)
+                        BlurredSnackbarHost(snackbar)
                         OperationsContainer(
                             tasks = runningTasks,
                             onCancelTask = { id -> app.runner.cancel(id) },
@@ -664,6 +667,29 @@ fun ZibZipRoot(
             app = app,
             suppressed = pendingCrashReport != null,
         )
+    }
+}
+
+@Composable
+private fun BlurredSnackbarHost(snackbar: SnackbarHostState) {
+    SnackbarHost(
+        hostState = snackbar,
+        modifier = Modifier.widthIn(max = 352.dp).fillMaxWidth(),
+    ) { data ->
+        FloatingBlurSurface(
+            shape = RoundedCornerShape(18.dp),
+            modifier = Modifier.fillMaxWidth(),
+            tonalElevation = 3.dp,
+            shadowElevation = 6.dp,
+            translucent = true,
+        ) {
+            Text(
+                text = data.visuals.message,
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp),
+                color = MaterialTheme.colorScheme.onSurface,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
     }
 }
 

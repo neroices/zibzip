@@ -613,7 +613,7 @@
     <string name="settings_dynamic_color_title">Dynamic color</string>
     <string name="settings_dynamic_color_subtitle">Use colors from your wallpaper</string>
     <string name="settings_blur_title">Blur</string>
-    <string name="settings_blur_subtitle">Translucent background on floating bars and media controls</string>
+    <string name="settings_blur_subtitle">Translucent background on floating bars, messages, and media controls</string>
     <string name="settings_section_files">Files</string>
     <string name="settings_files_title">Files &amp; display</string>
     <string name="settings_files_summary">%1$s · %2$s · Sort by %3$s</string>
