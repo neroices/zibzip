@@ -62,12 +62,18 @@ class ZibZipApp : Application() {
     private val _importing = MutableStateFlow(false)
     val importing = _importing.asStateFlow()
 
+    private val pendingIncoming = java.util.concurrent.atomic.AtomicReference<Uri?>(null)
+
     /** Copies [uri] into the cache and publishes it through [incoming]. */
     fun openIncoming(uri: Uri) {
         if (_importing.value) {
-            toast(getString(R.string.incoming_busy))
+            pendingIncoming.set(uri)
             return
         }
+        startIncoming(uri)
+    }
+
+    private fun startIncoming(uri: Uri) {
         _importing.value = true
         val started = runner.start(getString(R.string.op_opening_file), trackSpeed = true) { progress ->
             try {
@@ -81,12 +87,14 @@ class ZibZipApp : Application() {
                 toast(getString(R.string.incoming_open_failed))
             } finally {
                 _importing.value = false
+                pendingIncoming.getAndSet(null)?.let(::openIncoming)
             }
             ""
         }
         if (!started) {
             _importing.value = false
             toast(getString(R.string.op_too_many_running))
+            pendingIncoming.getAndSet(null)?.let(::openIncoming)
         }
     }
 
