@@ -24,6 +24,7 @@ class ArchiveManager {
             try {
                 val entries = NativeArchiveBridge.nativeListArchiveEntries(
                     archivePath = archive.absolutePath,
+                    format = ArchiveFormat.detect(archive.name)?.label.orEmpty(),
                     password = password,
                 )
                 entries.toList()
@@ -53,29 +54,21 @@ class ArchiveManager {
             ConflictPolicy.Skip -> 2
         }
 
-        val contextToken = currentCoroutineContext()[CancelTokenContext]?.token
-        val cancelToken = contextToken ?: NativeArchiveBridge.nativeCreateCancelToken()
-        val ownsToken = contextToken == null
         val job = currentCoroutineContext()[Job]
-        val cancelHandle = job?.invokeOnCompletion { cause ->
-            if (cause != null) {
-                NativeArchiveBridge.nativeCancelOperation(cancelToken)
-            }
-        }
         try {
-            if (job?.isCancelled == true) {
-                throw CancellationException("Operation cancelled")
+            val count = withCancelToken { cancelToken ->
+                NativeArchiveBridge.nativeExtractArchive(
+                    archivePath = archive.absolutePath,
+                    destDirPath = destDir.absolutePath,
+                    selection = selection?.toTypedArray(),
+                    basePath = basePath,
+                    password = password,
+                    format = ArchiveFormat.detect(archive.name)?.label.orEmpty(),
+                    conflictPolicy = conflictInt,
+                    cancelToken = cancelToken,
+                    progressListener = progress.toNative(),
+                )
             }
-            val count = NativeArchiveBridge.nativeExtractArchive(
-                archivePath = archive.absolutePath,
-                destDirPath = destDir.absolutePath,
-                selection = selection?.toTypedArray(),
-                basePath = basePath,
-                password = password,
-                conflictPolicy = conflictInt,
-                cancelToken = cancelToken,
-                progressListener = progress.toNative(),
-            )
             if (count < 0) {
                 if (job?.isCancelled == true) {
                     throw CancellationException("Operation cancelled")
@@ -88,11 +81,6 @@ class ArchiveManager {
                 throw CancellationException("Operation cancelled", t)
             }
             throw mapArchiveError(archive, password, t)
-        } finally {
-            cancelHandle?.dispose()
-            if (ownsToken) {
-                NativeArchiveBridge.nativeFreeCancelToken(cancelToken)
-            }
         }
     }
 
@@ -119,29 +107,20 @@ class ArchiveManager {
         }
 
         val sourcePaths = sources.map { it.absolutePath }.toTypedArray()
-        val contextToken = currentCoroutineContext()[CancelTokenContext]?.token
-        val cancelToken = contextToken ?: NativeArchiveBridge.nativeCreateCancelToken()
-        val ownsToken = contextToken == null
         val job = currentCoroutineContext()[Job]
-        val cancelHandle = job?.invokeOnCompletion { cause ->
-            if (cause != null) {
-                NativeArchiveBridge.nativeCancelOperation(cancelToken)
-            }
-        }
 
         try {
-            if (job?.isCancelled == true) {
-                throw CancellationException("Operation cancelled")
+            val bytes = withCancelToken { cancelToken ->
+                NativeArchiveBridge.nativeCreateArchive(
+                    sourcePaths = sourcePaths,
+                    outputPath = output.absolutePath,
+                    format = format.label,
+                    level = level,
+                    password = password,
+                    cancelToken = cancelToken,
+                    progressListener = progress.toNative(),
+                )
             }
-            val bytes = NativeArchiveBridge.nativeCreateArchive(
-                sourcePaths = sourcePaths,
-                outputPath = output.absolutePath,
-                format = format.label,
-                level = level,
-                password = password,
-                cancelToken = cancelToken,
-                progressListener = progress.toNative(),
-            )
             if (bytes < 0) {
                 if (job?.isCancelled == true) {
                     throw CancellationException("Operation cancelled")
@@ -158,10 +137,6 @@ class ArchiveManager {
             }
             throw mapArchiveError(output, password, t)
         } finally {
-            cancelHandle?.dispose()
-            if (ownsToken) {
-                NativeArchiveBridge.nativeFreeCancelToken(cancelToken)
-            }
             if (job?.isCancelled == true) {
                 output.delete()
                 File("${output.path}.part").delete()
@@ -176,25 +151,16 @@ class ArchiveManager {
         progress: ProgressListener = ProgressListener.None,
     ): Int = withContext(Dispatchers.IO) {
         requireEditableZip(archive)
-        val contextToken = currentCoroutineContext()[CancelTokenContext]?.token
-        val cancelToken = contextToken ?: NativeArchiveBridge.nativeCreateCancelToken()
-        val ownsToken = contextToken == null
         val job = currentCoroutineContext()[Job]
-        val cancelHandle = job?.invokeOnCompletion { cause ->
-            if (cause != null) {
-                NativeArchiveBridge.nativeCancelOperation(cancelToken)
-            }
-        }
         try {
-            if (job?.isCancelled == true) {
-                throw CancellationException("Operation cancelled")
+            val removed = withCancelToken { cancelToken ->
+                NativeArchiveBridge.nativeRemoveZipEntries(
+                    archivePath = archive.absolutePath,
+                    pathsToRemove = paths.toTypedArray(),
+                    cancelToken = cancelToken,
+                    progressListener = progress.toNative(),
+                )
             }
-            val removed = NativeArchiveBridge.nativeRemoveZipEntries(
-                archivePath = archive.absolutePath,
-                pathsToRemove = paths.toTypedArray(),
-                cancelToken = cancelToken,
-                progressListener = progress.toNative(),
-            )
             if (removed < 0) {
                 if (job?.isCancelled == true) {
                     throw CancellationException("Operation cancelled")
@@ -207,11 +173,6 @@ class ArchiveManager {
                 throw CancellationException("Operation cancelled", t)
             }
             throw mapArchiveError(archive, null, t)
-        } finally {
-            cancelHandle?.dispose()
-            if (ownsToken) {
-                NativeArchiveBridge.nativeFreeCancelToken(cancelToken)
-            }
         }
     }
 
@@ -225,28 +186,19 @@ class ArchiveManager {
     ): Int = withContext(Dispatchers.IO) {
         requireEditableZip(archive)
         val sourcePaths = sources.map { it.absolutePath }.toTypedArray()
-        val contextToken = currentCoroutineContext()[CancelTokenContext]?.token
-        val cancelToken = contextToken ?: NativeArchiveBridge.nativeCreateCancelToken()
-        val ownsToken = contextToken == null
         val job = currentCoroutineContext()[Job]
-        val cancelHandle = job?.invokeOnCompletion { cause ->
-            if (cause != null) {
-                NativeArchiveBridge.nativeCancelOperation(cancelToken)
-            }
-        }
         try {
-            if (job?.isCancelled == true) {
-                throw CancellationException("Operation cancelled")
+            val added = withCancelToken { cancelToken ->
+                NativeArchiveBridge.nativeAddZipEntries(
+                    archivePath = archive.absolutePath,
+                    innerDir = innerDir,
+                    sourcePaths = sourcePaths,
+                    level = level,
+                    password = password,
+                    cancelToken = cancelToken,
+                    progressListener = progress.toNative(),
+                )
             }
-            val added = NativeArchiveBridge.nativeAddZipEntries(
-                archivePath = archive.absolutePath,
-                innerDir = innerDir,
-                sourcePaths = sourcePaths,
-                level = level,
-                password = password,
-                cancelToken = cancelToken,
-                progressListener = progress.toNative(),
-            )
             if (added < 0) {
                 if (job?.isCancelled == true) {
                     throw CancellationException("Operation cancelled")
@@ -259,11 +211,6 @@ class ArchiveManager {
                 throw CancellationException("Operation cancelled", t)
             }
             throw mapArchiveError(archive, password, t)
-        } finally {
-            cancelHandle?.dispose()
-            if (ownsToken) {
-                NativeArchiveBridge.nativeFreeCancelToken(cancelToken)
-            }
         }
     }
 

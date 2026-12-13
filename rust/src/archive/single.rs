@@ -5,7 +5,7 @@ use std::fs::{self, File};
 use std::io::{BufReader, BufWriter, Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, AtomicI64, Ordering as AtomicOrdering};
+use std::sync::atomic::{AtomicI64, Ordering as AtomicOrdering};
 
 use super::{BUFFER_SIZE, CountingReader};
 use super::format::{Format, strip_format_suffix};
@@ -16,7 +16,7 @@ pub(crate) fn extract_single(
     format: Format,
     rel_fn: &impl Fn(&str) -> String,
     resolve_target: &impl Fn(&str, bool) -> Option<PathBuf>,
-    cancel_token: *const AtomicBool,
+    cancel_token: crate::CancelToken,
     mut on_progress: impl FnMut(i64, i64, &str) -> Result<(), ()>,
 ) -> Result<i32, Box<dyn std::error::Error + Send + Sync>> {
     let file = File::open(archive_path)?;
@@ -56,7 +56,7 @@ pub(crate) fn extract_single(
     let mut buf = vec![0u8; BUFFER_SIZE];
 
     loop {
-        if !cancel_token.is_null() && unsafe { (*cancel_token).load(AtomicOrdering::Relaxed) } {
+        if cancel_token.is_cancelled() {
             let _ = fs::remove_file(&target);
             return Err("Operation cancelled".into());
         }
@@ -81,14 +81,14 @@ fn copy_single_payload<W: Write>(
     reader: &mut impl Read,
     writer: &mut W,
     total_bytes: i64,
-    cancel_token: *const AtomicBool,
+    cancel_token: crate::CancelToken,
     name: &str,
     on_progress: &mut impl FnMut(i64, i64, &str) -> Result<(), ()>,
 ) -> Result<i64, Box<dyn std::error::Error + Send + Sync>> {
     let mut buf = vec![0u8; BUFFER_SIZE];
     let mut written_bytes = 0i64;
     loop {
-        if !cancel_token.is_null() && unsafe { (*cancel_token).load(AtomicOrdering::Relaxed) } {
+        if cancel_token.is_cancelled() {
             return Err("Operation cancelled".into());
         }
         let n = reader.read(&mut buf)?;
@@ -108,7 +108,7 @@ pub(crate) fn create_single(
     format_str: &str,
     level: i32,
     total_bytes: i64,
-    cancel_token: *const AtomicBool,
+    cancel_token: crate::CancelToken,
     on_progress: &mut impl FnMut(i64, i64, &str) -> Result<(), ()>,
 ) -> Result<i64, Box<dyn std::error::Error + Send + Sync>> {
     let src = sources.first().ok_or("No source file provided")?;

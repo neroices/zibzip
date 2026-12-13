@@ -25,6 +25,27 @@ pub enum Format {
     Unknown,
 }
 
+impl Format {
+    /// Parses the label Kotlin's `ArchiveFormat` sends over JNI.
+    pub fn from_label(label: &str) -> Format {
+        match label.to_ascii_uppercase().as_str() {
+            "ZIP" => Format::Zip,
+            "7Z" => Format::SevenZ,
+            "TAR" => Format::Tar,
+            "TAR.GZ" => Format::TarGz,
+            "TAR.BZ2" => Format::TarBz2,
+            "TAR.XZ" => Format::TarXz,
+            "TAR.ZST" => Format::TarZst,
+            "GZ" => Format::Gz,
+            "BZ2" => Format::Bz2,
+            "XZ" => Format::Xz,
+            "ZST" => Format::Zst,
+            "RAR" => Format::Rar,
+            _ => Format::Unknown,
+        }
+    }
+}
+
 pub fn detect_format(file_name: &str) -> Format {
     let lower = file_name.to_ascii_lowercase();
     if lower.ends_with(".tar.gz") || lower.ends_with(".tgz") {

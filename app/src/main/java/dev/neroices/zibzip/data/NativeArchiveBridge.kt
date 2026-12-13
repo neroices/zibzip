@@ -83,6 +83,7 @@ object NativeArchiveBridge {
 
     external fun nativeListArchiveEntries(
         archivePath: String,
+        format: String,
         password: String?,
     ): Array<ArchiveEntryItem>
 
@@ -92,6 +93,7 @@ object NativeArchiveBridge {
         selection: Array<String>?,
         basePath: String,
         password: String?,
+        format: String,
         conflictPolicy: Int,
         cancelToken: Long,
         progressListener: NativeProgressListener?,

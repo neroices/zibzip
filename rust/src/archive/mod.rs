@@ -10,7 +10,6 @@ mod tests;
 
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering as AtomicOrdering};
 use walkdir::WalkDir;
 
 pub use format::{ArchiveEntryData, Format, detect_format, strip_format_suffix};
@@ -39,7 +38,18 @@ pub fn list_entries(
         .file_name()
         .map(|n| n.to_string_lossy())
         .unwrap_or_default();
-    let format = detect_format(&file_name);
+    list_entries_with_format(archive_path, detect_format(&file_name), password)
+}
+
+pub fn list_entries_with_format(
+    archive_path: &Path,
+    format: Format,
+    password: Option<&str>,
+) -> Result<Vec<ArchiveEntryData>, Box<dyn std::error::Error + Send + Sync>> {
+    let file_name = archive_path
+        .file_name()
+        .map(|n| n.to_string_lossy())
+        .unwrap_or_default();
 
     match format {
         Format::Zip => zip::list_zip(archive_path),
@@ -80,7 +90,35 @@ pub fn extract_archive(
     base_path: &str,
     password: Option<&str>,
     conflict_policy: i32, // 0: KeepBoth, 1: Overwrite, 2: Skip
-    cancel_token: *const AtomicBool,
+    cancel_token: crate::CancelToken,
+    on_progress: impl FnMut(i64, i64, &str) -> Result<(), ()>,
+) -> Result<i32, Box<dyn std::error::Error + Send + Sync>> {
+    let file_name = archive_path
+        .file_name()
+        .map(|n| n.to_string_lossy())
+        .unwrap_or_default();
+    extract_archive_with_format(
+        archive_path,
+        dest_dir,
+        selection,
+        base_path,
+        password,
+        detect_format(&file_name),
+        conflict_policy,
+        cancel_token,
+        on_progress,
+    )
+}
+
+pub fn extract_archive_with_format(
+    archive_path: &Path,
+    dest_dir: &Path,
+    selection: Option<&[String]>,
+    base_path: &str,
+    password: Option<&str>,
+    format: Format,
+    conflict_policy: i32, // 0: KeepBoth, 1: Overwrite, 2: Skip
+    cancel_token: crate::CancelToken,
     on_progress: impl FnMut(i64, i64, &str) -> Result<(), ()>,
 ) -> Result<i32, Box<dyn std::error::Error + Send + Sync>> {
     fs::create_dir_all(dest_dir)?;
@@ -88,7 +126,6 @@ pub fn extract_archive(
         .file_name()
         .map(|n| n.to_string_lossy())
         .unwrap_or_default();
-    let format = detect_format(&file_name);
 
     let base = base_path.trim_matches('/');
 
@@ -219,7 +256,7 @@ pub fn create_archive(
     format_str: &str,
     level: i32,
     password: Option<&str>,
-    cancel_token: *const AtomicBool,
+    cancel_token: crate::CancelToken,
     mut on_progress: impl FnMut(i64, i64, &str) -> Result<(), ()>,
 ) -> Result<i64, Box<dyn std::error::Error + Send + Sync>> {
     let parent = output_path
@@ -238,7 +275,7 @@ pub fn create_archive(
     let mut total_bytes = 0i64;
     for src in sources {
         for entry in WalkDir::new(src) {
-            if !cancel_token.is_null() && unsafe { (*cancel_token).load(AtomicOrdering::Relaxed) } {
+            if cancel_token.is_cancelled() {
                 return Err("Operation cancelled".into());
             }
             if let Ok(entry) = entry {
@@ -307,7 +344,7 @@ pub fn create_archive(
 
     match result {
         Ok(bytes) => {
-            if !cancel_token.is_null() && unsafe { (*cancel_token).load(AtomicOrdering::Relaxed) } {
+            if cancel_token.is_cancelled() {
                 let _ = fs::remove_file(&part_path);
                 return Err("Operation cancelled".into());
             }

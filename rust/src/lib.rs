@@ -1,6 +1,9 @@
 #![allow(clippy::not_unsafe_ptr_arg_deref, clippy::too_many_arguments)]
 pub mod archive;
+mod cancel;
 pub mod file_ops;
+
+pub use cancel::CancelToken;
 
 use jni::errors::ThrowRuntimeExAndDefault;
 use jni::objects::{JClass, JObject, JObjectArray, JString, JValue};
@@ -169,10 +172,12 @@ pub extern "system" fn Java_dev_neroices_zibzip_data_NativeArchiveBridge_nativeS
         let exts: Vec<String> = extract_string_array(env, &extensions).unwrap_or_default();
 
         let cancel_arc = get_cancel_token(cancel_token);
-        let cancel_ptr = cancel_arc
-            .as_deref()
-            .map(|a| a as *const AtomicBool)
-            .unwrap_or(std::ptr::null());
+        let cancel_view = CancelToken::new(
+            cancel_arc
+                .as_deref()
+                .map(|a| a as *const AtomicBool)
+                .unwrap_or(std::ptr::null()),
+        );
 
         let items = match catch_panic(|| {
             file_ops::search_files(
@@ -181,14 +186,13 @@ pub extern "system" fn Java_dev_neroices_zibzip_data_NativeArchiveBridge_nativeS
                 &exts,
                 show_hidden != JNI_FALSE,
                 limit.max(1) as usize,
-                cancel_ptr,
+                cancel_view,
             )
         }) {
             Ok(it) => it,
             Err(e) => {
                 let msg = e.to_string();
-                let is_cancelled = (!cancel_ptr.is_null()
-                    && unsafe { (*cancel_ptr).load(AtomicOrdering::Relaxed) })
+                let is_cancelled = cancel_view.is_cancelled()
                     || msg.contains("cancelled");
                 if is_cancelled {
                     Vec::new()
@@ -213,10 +217,15 @@ pub extern "system" fn Java_dev_neroices_zibzip_data_NativeArchiveBridge_nativeL
     mut env: EnvUnowned<'local>,
     _class: JClass<'local>,
     archive_path: JString<'local>,
+    format: JString<'local>,
     password: JString<'local>,
 ) -> jobjectArray {
     env.with_env(|env| -> Result<jobjectArray, jni::errors::Error> {
         let archive_path_str: String = match archive_path.try_to_string(env) {
+            Ok(s) => s,
+            Err(_) => return Ok(std::ptr::null_mut()),
+        };
+        let format_str: String = match format.try_to_string(env) {
             Ok(s) => s,
             Err(_) => return Ok(std::ptr::null_mut()),
         };
@@ -227,7 +236,11 @@ pub extern "system" fn Java_dev_neroices_zibzip_data_NativeArchiveBridge_nativeL
             None
         };
 
-        let entries = match catch_panic(|| archive::list_entries(Path::new(&archive_path_str), pw_str.as_deref())) {
+        let entries = match catch_panic(|| archive::list_entries_with_format(
+            Path::new(&archive_path_str),
+            archive::Format::from_label(&format_str),
+            pw_str.as_deref(),
+        )) {
             Ok(e) => e,
             Err(err) => {
                 throw_generic_exception(env, err);
@@ -307,12 +320,17 @@ pub extern "system" fn Java_dev_neroices_zibzip_data_NativeArchiveBridge_nativeE
     selection: JObjectArray<'local, JString<'local>>,
     base_path: JString<'local>,
     password: JString<'local>,
+    format: JString<'local>,
     conflict_policy: jint,
     cancel_token: jlong,
     progress_listener: JObject<'local>,
 ) -> jint {
     env.with_env(|env| -> Result<jint, jni::errors::Error> {
         let archive_str: String = match archive_path.try_to_string(env) {
+            Ok(s) => s,
+            Err(_) => return Ok(-1),
+        };
+        let format_str: String = match format.try_to_string(env) {
             Ok(s) => s,
             Err(_) => return Ok(-1),
         };
@@ -338,24 +356,27 @@ pub extern "system" fn Java_dev_neroices_zibzip_data_NativeArchiveBridge_nativeE
         };
 
         let cancel_arc = get_cancel_token(cancel_token);
-        let cancel_ptr = cancel_arc
-            .as_deref()
-            .map(|a| a as *const AtomicBool)
-            .unwrap_or(std::ptr::null());
+        let cancel_view = CancelToken::new(
+            cancel_arc
+                .as_deref()
+                .map(|a| a as *const AtomicBool)
+                .unwrap_or(std::ptr::null()),
+        );
         let is_token_cancelled = || -> bool {
-            !cancel_ptr.is_null() && unsafe { (*cancel_ptr).load(AtomicOrdering::Relaxed) }
+            cancel_view.is_cancelled()
         };
         let mut tracker = JniProgressTracker::new(env, &progress_listener);
 
         let res = catch_panic(|| {
-            archive::extract_archive(
+            archive::extract_archive_with_format(
                 Path::new(&archive_str),
                 Path::new(&dest_str),
                 sel_vec.as_deref(),
                 &base_str,
                 pw_str.as_deref(),
+                archive::Format::from_label(&format_str),
                 conflict_policy,
-                cancel_ptr,
+                cancel_view,
                 |done, total, cur| tracker.report(done, total, cur, false),
             )
         });
@@ -419,12 +440,14 @@ pub extern "system" fn Java_dev_neroices_zibzip_data_NativeArchiveBridge_nativeC
         };
 
         let cancel_arc = get_cancel_token(cancel_token);
-        let cancel_ptr = cancel_arc
-            .as_deref()
-            .map(|a| a as *const AtomicBool)
-            .unwrap_or(std::ptr::null());
+        let cancel_view = CancelToken::new(
+            cancel_arc
+                .as_deref()
+                .map(|a| a as *const AtomicBool)
+                .unwrap_or(std::ptr::null()),
+        );
         let is_token_cancelled = || -> bool {
-            !cancel_ptr.is_null() && unsafe { (*cancel_ptr).load(AtomicOrdering::Relaxed) }
+            cancel_view.is_cancelled()
         };
         let mut tracker = JniProgressTracker::new(env, &progress_listener);
 
@@ -435,7 +458,7 @@ pub extern "system" fn Java_dev_neroices_zibzip_data_NativeArchiveBridge_nativeC
                 &fmt_str,
                 level,
                 pw_str.as_deref(),
-                cancel_ptr,
+                cancel_view,
                 |done, total, cur| tracker.report(done, total, cur, false),
             )
         });
@@ -487,12 +510,14 @@ pub extern "system" fn Java_dev_neroices_zibzip_data_NativeArchiveBridge_nativeR
         };
 
         let cancel_arc = get_cancel_token(cancel_token);
-        let cancel_ptr = cancel_arc
-            .as_deref()
-            .map(|a| a as *const AtomicBool)
-            .unwrap_or(std::ptr::null());
+        let cancel_view = CancelToken::new(
+            cancel_arc
+                .as_deref()
+                .map(|a| a as *const AtomicBool)
+                .unwrap_or(std::ptr::null()),
+        );
         let is_token_cancelled = || -> bool {
-            !cancel_ptr.is_null() && unsafe { (*cancel_ptr).load(AtomicOrdering::Relaxed) }
+            cancel_view.is_cancelled()
         };
         let mut tracker = JniProgressTracker::new(env, &progress_listener);
 
@@ -500,7 +525,7 @@ pub extern "system" fn Java_dev_neroices_zibzip_data_NativeArchiveBridge_nativeR
             archive::remove_zip_entries(
                 Path::new(&archive_str),
                 &to_remove,
-                cancel_ptr,
+                cancel_view,
                 |done, total, cur| tracker.report(done, total, cur, false),
             )
         });
@@ -564,12 +589,14 @@ pub extern "system" fn Java_dev_neroices_zibzip_data_NativeArchiveBridge_nativeA
         };
 
         let cancel_arc = get_cancel_token(cancel_token);
-        let cancel_ptr = cancel_arc
-            .as_deref()
-            .map(|a| a as *const AtomicBool)
-            .unwrap_or(std::ptr::null());
+        let cancel_view = CancelToken::new(
+            cancel_arc
+                .as_deref()
+                .map(|a| a as *const AtomicBool)
+                .unwrap_or(std::ptr::null()),
+        );
         let is_token_cancelled = || -> bool {
-            !cancel_ptr.is_null() && unsafe { (*cancel_ptr).load(AtomicOrdering::Relaxed) }
+            cancel_view.is_cancelled()
         };
         let mut tracker = JniProgressTracker::new(env, &progress_listener);
 
@@ -580,7 +607,7 @@ pub extern "system" fn Java_dev_neroices_zibzip_data_NativeArchiveBridge_nativeA
                 &sources,
                 level,
                 pw_str.as_deref(),
-                cancel_ptr,
+                cancel_view,
                 |done, total, cur| tracker.report(done, total, cur, false),
             )
         });
@@ -635,12 +662,14 @@ pub extern "system" fn Java_dev_neroices_zibzip_data_NativeArchiveBridge_nativeC
         };
 
         let cancel_arc = get_cancel_token(cancel_token);
-        let cancel_ptr = cancel_arc
-            .as_deref()
-            .map(|a| a as *const AtomicBool)
-            .unwrap_or(std::ptr::null());
+        let cancel_view = CancelToken::new(
+            cancel_arc
+                .as_deref()
+                .map(|a| a as *const AtomicBool)
+                .unwrap_or(std::ptr::null()),
+        );
         let is_token_cancelled = || -> bool {
-            !cancel_ptr.is_null() && unsafe { (*cancel_ptr).load(AtomicOrdering::Relaxed) }
+            cancel_view.is_cancelled()
         };
         let mut tracker = JniProgressTracker::new(env, &progress_listener);
 
@@ -649,7 +678,7 @@ pub extern "system" fn Java_dev_neroices_zibzip_data_NativeArchiveBridge_nativeC
                 &sources,
                 &targets,
                 Path::new(&dest_str),
-                cancel_ptr,
+                cancel_view,
                 |done, total, cur| tracker.report(done, total, cur, false),
             )
         });
@@ -698,17 +727,19 @@ pub extern "system" fn Java_dev_neroices_zibzip_data_NativeArchiveBridge_nativeD
         };
 
         let cancel_arc = get_cancel_token(cancel_token);
-        let cancel_ptr = cancel_arc
-            .as_deref()
-            .map(|a| a as *const AtomicBool)
-            .unwrap_or(std::ptr::null());
+        let cancel_view = CancelToken::new(
+            cancel_arc
+                .as_deref()
+                .map(|a| a as *const AtomicBool)
+                .unwrap_or(std::ptr::null()),
+        );
         let is_token_cancelled = || -> bool {
-            !cancel_ptr.is_null() && unsafe { (*cancel_ptr).load(AtomicOrdering::Relaxed) }
+            cancel_view.is_cancelled()
         };
         let mut tracker = JniProgressTracker::new(env, &progress_listener);
 
         let res = catch_panic(|| {
-            file_ops::delete_files(&path_list, cancel_ptr, |done, total, cur| {
+            file_ops::delete_files(&path_list, cancel_view, |done, total, cur| {
                 tracker.report(done, total, cur, false)
             })
         });
@@ -756,17 +787,18 @@ pub extern "system" fn Java_dev_neroices_zibzip_data_NativeArchiveBridge_nativeF
         };
 
         let cancel_arc = get_cancel_token(cancel_token);
-        let cancel_ptr = cancel_arc
-            .as_deref()
-            .map(|a| a as *const AtomicBool)
-            .unwrap_or(std::ptr::null());
+        let cancel_view = CancelToken::new(
+            cancel_arc
+                .as_deref()
+                .map(|a| a as *const AtomicBool)
+                .unwrap_or(std::ptr::null()),
+        );
 
-        let stats = match catch_panic(|| file_ops::folder_stats(Path::new(&dir_str), cancel_ptr)) {
+        let stats = match catch_panic(|| file_ops::folder_stats(Path::new(&dir_str), cancel_view)) {
             Ok(s) => s,
             Err(e) => {
                 let msg = e.to_string();
-                let is_cancelled = (!cancel_ptr.is_null()
-                    && unsafe { (*cancel_ptr).load(AtomicOrdering::Relaxed) })
+                let is_cancelled = cancel_view.is_cancelled()
                     || msg.contains("cancelled");
                 if is_cancelled {
                     [0i64, 0i64, 0i64]

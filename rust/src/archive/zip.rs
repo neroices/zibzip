@@ -1,7 +1,6 @@
 use std::fs::{self, File};
 use std::io::{BufReader, BufWriter, Read, Write};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering as AtomicOrdering};
 use walkdir::WalkDir;
 use zip::write::SimpleFileOptions;
 use zip::{ZipArchive, ZipWriter};
@@ -68,7 +67,7 @@ pub(crate) fn extract_zip(
     match_fn: &impl Fn(&str) -> bool,
     rel_fn: &impl Fn(&str) -> String,
     resolve_target: &impl Fn(&str, bool) -> Option<PathBuf>,
-    cancel_token: *const AtomicBool,
+    cancel_token: crate::CancelToken,
     mut on_progress: impl FnMut(i64, i64, &str) -> Result<(), ()>,
 ) -> Result<i32, Box<dyn std::error::Error + Send + Sync>> {
     let dest_canonical = dest_dir.canonicalize().unwrap_or_else(|_| dest_dir.to_path_buf());
@@ -90,7 +89,7 @@ pub(crate) fn extract_zip(
     let mut buf = vec![0u8; BUFFER_SIZE];
 
     for i in 0..zip.len() {
-        if !cancel_token.is_null() && unsafe { (*cancel_token).load(AtomicOrdering::Relaxed) } {
+        if cancel_token.is_cancelled() {
             return Err("Operation cancelled".into());
         }
 
@@ -158,7 +157,7 @@ pub(crate) fn extract_zip(
         let mut writer = BufWriter::with_capacity(BUFFER_SIZE, File::create(&target)?);
 
         loop {
-            if !cancel_token.is_null() && unsafe { (*cancel_token).load(AtomicOrdering::Relaxed) } {
+            if cancel_token.is_cancelled() {
                 let _ = fs::remove_file(&target);
                 return Err("Operation cancelled".into());
             }
@@ -188,7 +187,7 @@ pub(crate) fn create_zip(
     level: i32,
     password: Option<&str>,
     total_bytes: i64,
-    cancel_token: *const AtomicBool,
+    cancel_token: crate::CancelToken,
     on_progress: &mut impl FnMut(i64, i64, &str) -> Result<(), ()>,
 ) -> Result<i64, Box<dyn std::error::Error + Send + Sync>> {
     let file = File::create(part_path)?;
@@ -220,7 +219,7 @@ pub(crate) fn create_zip(
         let root_parent = src.parent().unwrap_or(src);
 
         for entry in WalkDir::new(src) {
-            if !cancel_token.is_null() && unsafe { (*cancel_token).load(AtomicOrdering::Relaxed) } {
+            if cancel_token.is_cancelled() {
                 return Err("Operation cancelled".into());
             }
 
@@ -242,8 +241,7 @@ pub(crate) fn create_zip(
                 let mut reader = BufReader::with_capacity(BUFFER_SIZE, File::open(entry.path())?);
 
                 loop {
-                    if !cancel_token.is_null()
-                        && unsafe { (*cancel_token).load(AtomicOrdering::Relaxed) }
+                    if cancel_token.is_cancelled()
                     {
                         return Err("Operation cancelled".into());
                     }
@@ -278,7 +276,7 @@ impl<'a> Drop for TempFileGuard<'a> {
 pub fn remove_zip_entries(
     archive_path: &Path,
     paths_to_remove: &[String],
-    cancel_token: *const AtomicBool,
+    cancel_token: crate::CancelToken,
     mut on_progress: impl FnMut(i64, i64, &str) -> Result<(), ()>,
 ) -> Result<i32, Box<dyn std::error::Error + Send + Sync>> {
     let part_name = format!(
@@ -299,7 +297,7 @@ pub fn remove_zip_entries(
     let mut removed_count = 0i32;
 
     for i in 0..total {
-        if !cancel_token.is_null() && unsafe { (*cancel_token).load(AtomicOrdering::Relaxed) } {
+        if cancel_token.is_cancelled() {
             return Err("Operation cancelled".into());
         }
 
@@ -332,7 +330,7 @@ pub fn add_zip_entries(
     source_paths: &[PathBuf],
     level: i32,
     password: Option<&str>,
-    cancel_token: *const AtomicBool,
+    cancel_token: crate::CancelToken,
     mut on_progress: impl FnMut(i64, i64, &str) -> Result<(), ()>,
 ) -> Result<i32, Box<dyn std::error::Error + Send + Sync>> {
     let part_name = format!(
@@ -376,7 +374,7 @@ pub fn add_zip_entries(
 
     // First copy existing entries with raw copying (preserves encryption/compression)
     for i in 0..zip_in.len() {
-        if !cancel_token.is_null() && unsafe { (*cancel_token).load(AtomicOrdering::Relaxed) } {
+        if cancel_token.is_cancelled() {
             return Err("Operation cancelled".into());
         }
 
@@ -413,7 +411,7 @@ pub fn add_zip_entries(
         let root_parent = src.parent().unwrap_or(src);
 
         for entry in WalkDir::new(src) {
-            if !cancel_token.is_null() && unsafe { (*cancel_token).load(AtomicOrdering::Relaxed) } {
+            if cancel_token.is_cancelled() {
                 return Err("Operation cancelled".into());
             }
 

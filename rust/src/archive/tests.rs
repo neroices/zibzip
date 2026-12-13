@@ -1,4 +1,5 @@
 use super::*;
+use crate::CancelToken;
 use std::fs;
 
 #[test]
@@ -33,7 +34,7 @@ fn test_roundtrip_all_formats() {
             fmt,
             3,
             None,
-            std::ptr::null(),
+            CancelToken::null(),
             |_, _, _| Ok(()),
         );
         assert!(
@@ -59,7 +60,7 @@ fn test_roundtrip_all_formats() {
             "",
             None,
             0,
-            std::ptr::null(),
+            CancelToken::null(),
             |_, _, _| Ok(()),
         );
         assert!(
@@ -103,7 +104,7 @@ fn test_roundtrip_single_formats() {
             fmt,
             3,
             None,
-            std::ptr::null(),
+            CancelToken::null(),
             |_, _, _| Ok(()),
         );
         assert!(
@@ -125,7 +126,7 @@ fn test_roundtrip_single_formats() {
             "",
             None,
             0,
-            std::ptr::null(),
+            CancelToken::null(),
             |_, _, _| Ok(()),
         );
         assert!(
@@ -163,7 +164,7 @@ fn test_add_zip_entries_preserves_hierarchy() {
         "ZIP",
         3,
         None,
-        std::ptr::null(),
+        CancelToken::null(),
         |_, _, _| Ok(()),
     )
     .unwrap();
@@ -181,7 +182,7 @@ fn test_add_zip_entries_preserves_hierarchy() {
         &[folder],
         3,
         None,
-        std::ptr::null(),
+        CancelToken::null(),
         |_, _, _| Ok(()),
     )
     .unwrap();
@@ -199,7 +200,7 @@ fn test_add_zip_entries_preserves_hierarchy() {
     let removed = remove_zip_entries(
         &zip_path,
         &["folder/sub/child.txt".to_string()],
-        std::ptr::null(),
+        CancelToken::null(),
         |_, _, _| Ok(()),
     )
     .unwrap();
@@ -232,7 +233,7 @@ fn test_tar_preserves_mtime() {
         "TAR",
         0,
         None,
-        std::ptr::null(),
+        CancelToken::null(),
         |_, _, _| Ok(()),
     )
     .unwrap();
@@ -264,7 +265,7 @@ fn test_zip_part_extension_editing() {
         "ZIP",
         3,
         None,
-        std::ptr::null(),
+        CancelToken::null(),
         |_, _, _| Ok(()),
     )
     .unwrap();
@@ -279,7 +280,7 @@ fn test_zip_part_extension_editing() {
         &[extra_file],
         3,
         None,
-        std::ptr::null(),
+        CancelToken::null(),
         |_, _, _| Ok(()),
     )
     .unwrap();
@@ -299,7 +300,7 @@ fn test_zip_part_extension_editing() {
     let removed = remove_zip_entries(
         &zip_path,
         &["extra.txt".to_string()],
-        std::ptr::null(),
+        CancelToken::null(),
         |_, _, _| Ok(()),
     )
     .unwrap();
@@ -337,7 +338,7 @@ fn test_archive_creation_into_self() {
         "ZIP",
         3,
         None,
-        std::ptr::null(),
+        CancelToken::null(),
         |_, _, _| Ok(()),
     )
     .unwrap();
@@ -373,7 +374,7 @@ fn test_zip_extract_with_password_on_directories_and_mixed_entries() {
         "ZIP",
         3,
         Some("secret123"),
-        std::ptr::null(),
+        CancelToken::null(),
         |_, _, _| Ok(()),
     )
     .unwrap();
@@ -386,7 +387,7 @@ fn test_zip_extract_with_password_on_directories_and_mixed_entries() {
         "",
         Some("secret123"),
         0,
-        std::ptr::null(),
+        CancelToken::null(),
         |_, _, _| Ok(()),
     );
     assert!(
@@ -437,7 +438,7 @@ fn test_tar_symlink_traversal_rejected() {
         "",
         None,
         0,
-        std::ptr::null(),
+        CancelToken::null(),
         |_, _, _| Ok(()),
     );
     assert!(res.is_err(), "Extraction of traversal symlink should fail");
@@ -467,7 +468,7 @@ fn test_sevenz_extraction_cancellation_from_progress() {
         "7z",
         3,
         None,
-        std::ptr::null(),
+        CancelToken::null(),
         |_, _, _| Ok(()),
     )
     .expect("Should create test 7z archive");
@@ -482,7 +483,7 @@ fn test_sevenz_extraction_cancellation_from_progress() {
         "",
         None,
         0,
-        std::ptr::null(),
+        CancelToken::null(),
         |_, _, _| Err(()), // Trigger cancellation immediately on progress
     );
 
@@ -525,7 +526,7 @@ fn test_extract_file_collides_with_existing_dir() {
         "zip",
         3,
         None,
-        std::ptr::null(),
+        CancelToken::null(),
         |_, _, _| Ok(()),
     )
     .expect("Should create test zip archive");
@@ -542,7 +543,7 @@ fn test_extract_file_collides_with_existing_dir() {
         "",
         None,
         0,
-        std::ptr::null(),
+        CancelToken::null(),
         |_, _, _| Ok(()),
     );
     assert!(
@@ -567,7 +568,7 @@ fn test_extract_file_collides_with_existing_dir() {
         "",
         None,
         1,
-        std::ptr::null(),
+        CancelToken::null(),
         |_, _, _| Ok(()),
     );
     assert!(
@@ -668,7 +669,7 @@ fn test_extract_compound_extension_collision_keep_both() {
         "zip",
         3,
         None,
-        std::ptr::null(),
+        CancelToken::null(),
         |_, _, _| Ok(()),
     )
     .expect("Should create test zip archive");
@@ -684,7 +685,7 @@ fn test_extract_compound_extension_collision_keep_both() {
         "",
         None,
         0,
-        std::ptr::null(),
+        CancelToken::null(),
         |_, _, _| Ok(()),
     );
     assert!(
@@ -721,7 +722,7 @@ fn test_rar_roundtrip_and_mtime() {
         "RAR",
         3,
         None,
-        std::ptr::null(),
+        CancelToken::null(),
         |_, _, _| Ok(()),
     )
     .expect("Failed to create RAR archive");
@@ -745,7 +746,7 @@ fn test_rar_roundtrip_and_mtime() {
         "",
         None,
         0,
-        std::ptr::null(),
+        CancelToken::null(),
         |_, _, _| Ok(()),
     )
     .expect("Failed to extract RAR archive");

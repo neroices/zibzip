@@ -2,7 +2,6 @@ use std::cmp::Ordering;
 use std::fs::{self, File};
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering as AtomicOrdering};
 use std::time::UNIX_EPOCH;
 use walkdir::WalkDir;
 
@@ -198,7 +197,7 @@ pub fn search_files(
     extensions: &[String],
     show_hidden: bool,
     limit: usize,
-    cancel_token: *const AtomicBool,
+    cancel_token: crate::CancelToken,
 ) -> Result<Vec<DirEntryItem>, std::io::Error> {
     let query_trimmed = query.trim();
     let query_lower = query_trimmed.to_ascii_lowercase();
@@ -232,7 +231,7 @@ pub fn search_files(
         }
         true
     }) {
-        if !cancel_token.is_null() && unsafe { (*cancel_token).load(AtomicOrdering::Relaxed) } {
+        if cancel_token.is_cancelled() {
             return Err(std::io::Error::new(
                 std::io::ErrorKind::Interrupted,
                 "Operation cancelled",
@@ -308,14 +307,14 @@ pub fn search_files(
 
 pub fn folder_stats(
     dir: &Path,
-    cancel_token: *const AtomicBool,
+    cancel_token: crate::CancelToken,
 ) -> Result<[i64; 3], std::io::Error> {
     let mut total_bytes = 0i64;
     let mut file_count = 0i64;
     let mut folder_count = 0i64;
 
     for entry in WalkDir::new(dir).min_depth(1) {
-        if !cancel_token.is_null() && unsafe { (*cancel_token).load(AtomicOrdering::Relaxed) } {
+        if cancel_token.is_cancelled() {
             return Err(std::io::Error::new(
                 std::io::ErrorKind::Interrupted,
                 "Operation cancelled",
@@ -373,7 +372,7 @@ pub fn copy_files(
     sources: &[PathBuf],
     targets: &[PathBuf],
     dest_dir: &Path,
-    cancel_token: *const AtomicBool,
+    cancel_token: crate::CancelToken,
     mut on_progress: impl FnMut(i64, i64, &str) -> Result<(), ()>,
 ) -> Result<i64, std::io::Error> {
     if sources.len() != targets.len() {
@@ -399,8 +398,7 @@ pub fn copy_files(
     let mut buf = vec![0u8; BUFFER_SIZE];
 
     for (src, target_path) in sources.iter().zip(targets.iter()) {
-        if !cancel_token.is_null()
-            && unsafe { (*cancel_token).load(AtomicOrdering::Relaxed) }
+        if cancel_token.is_cancelled()
         {
             return Err(std::io::Error::new(
                 std::io::ErrorKind::Interrupted,
@@ -434,8 +432,7 @@ pub fn copy_files(
             fs::create_dir_all(target_root)?;
 
             for entry in WalkDir::new(src).min_depth(1) {
-                if !cancel_token.is_null()
-                    && unsafe { (*cancel_token).load(AtomicOrdering::Relaxed) }
+                if cancel_token.is_cancelled()
                 {
                     return Err(std::io::Error::new(
                         std::io::ErrorKind::Interrupted,
@@ -468,8 +465,7 @@ pub fn copy_files(
                     let mut writer = File::create(&target_path)?;
 
                     loop {
-                        if !cancel_token.is_null()
-                            && unsafe { (*cancel_token).load(AtomicOrdering::Relaxed) }
+                        if cancel_token.is_cancelled()
                         {
                             let _ = fs::remove_file(&target_path);
                             return Err(std::io::Error::new(
@@ -502,8 +498,7 @@ pub fn copy_files(
             let mut writer = File::create(target_path)?;
 
             loop {
-                if !cancel_token.is_null()
-                    && unsafe { (*cancel_token).load(AtomicOrdering::Relaxed) }
+                if cancel_token.is_cancelled()
                 {
                     let _ = fs::remove_file(&target_path);
                     return Err(std::io::Error::new(
@@ -533,7 +528,7 @@ pub fn copy_files(
 
 pub fn delete_files(
     paths: &[PathBuf],
-    cancel_token: *const AtomicBool,
+    cancel_token: crate::CancelToken,
     mut on_progress: impl FnMut(i64, i64, &str) -> Result<(), ()>,
 ) -> Result<i64, std::io::Error> {
     let mut total_items = 0i64;
@@ -556,7 +551,7 @@ pub fn delete_files(
             Err(_) => continue,
         };
         if meta.file_type().is_symlink() {
-            if !cancel_token.is_null() && unsafe { (*cancel_token).load(AtomicOrdering::Relaxed) } {
+            if cancel_token.is_cancelled() {
                 return Err(std::io::Error::new(
                     std::io::ErrorKind::Interrupted,
                     "Operation cancelled",
@@ -576,8 +571,7 @@ pub fn delete_files(
             }
         } else if meta.is_dir() {
             for entry in WalkDir::new(p).contents_first(true) {
-                if !cancel_token.is_null()
-                    && unsafe { (*cancel_token).load(AtomicOrdering::Relaxed) }
+                if cancel_token.is_cancelled()
                 {
                     return Err(std::io::Error::new(
                         std::io::ErrorKind::Interrupted,
@@ -604,7 +598,7 @@ pub fn delete_files(
                 }
             }
         } else {
-            if !cancel_token.is_null() && unsafe { (*cancel_token).load(AtomicOrdering::Relaxed) } {
+            if cancel_token.is_cancelled() {
                 return Err(std::io::Error::new(
                     std::io::ErrorKind::Interrupted,
                     "Operation cancelled",
@@ -657,7 +651,7 @@ mod tests {
             &[src_dir],
             &targets,
             &dest_dir,
-            std::ptr::null(),
+            crate::CancelToken::null(),
             |_, _, _| Ok(()),
         );
         assert!(res.is_ok());
@@ -692,7 +686,7 @@ mod tests {
             &[broken_link],
             &targets,
             &dest_dir,
-            std::ptr::null(),
+            crate::CancelToken::null(),
             |_, _, _| Ok(()),
         );
         assert!(res.is_ok(), "Copying top-level broken symlink should succeed");
@@ -768,7 +762,7 @@ mod tests {
         std::os::unix::fs::symlink("missing.txt", &broken_link).unwrap();
         assert!(broken_link.symlink_metadata().is_ok());
 
-        let deleted = delete_files(&[broken_link.clone()], std::ptr::null(), |_, _, _| Ok(()))
+        let deleted = delete_files(&[broken_link.clone()], crate::CancelToken::null(), |_, _, _| Ok(()))
             .expect("delete_files should succeed for broken symlink");
         assert_eq!(deleted, 1);
         assert!(broken_link.symlink_metadata().is_err());
@@ -783,7 +777,7 @@ mod tests {
         std::os::unix::fs::symlink(&real_dir, &dir_symlink).unwrap();
         assert!(dir_symlink.symlink_metadata().is_ok());
 
-        let deleted_link = delete_files(&[dir_symlink.clone()], std::ptr::null(), |_, _, _| Ok(()))
+        let deleted_link = delete_files(&[dir_symlink.clone()], crate::CancelToken::null(), |_, _, _| Ok(()))
             .expect("delete_files should delete directory symlink");
         assert_eq!(deleted_link, 1);
         assert!(dir_symlink.symlink_metadata().is_err());
