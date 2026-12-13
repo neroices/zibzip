@@ -155,6 +155,7 @@ fun FloatingBlurSurface(
     modifier: Modifier = Modifier,
     tonalElevation: Dp = 4.dp,
     shadowElevation: Dp = 8.dp,
+    translucent: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val blur = LocalBlur.current
@@ -162,7 +163,8 @@ fun FloatingBlurSurface(
     val hazeState = blur.hazeState
     if (blur.enabled && hazeState != null) {
         val isDark = cs.surface.luminance() < 0.5f
-        val effectiveAlpha = if (isDark) BLUR_TINT_ALPHA else (BLUR_TINT_ALPHA + 0.25f).coerceAtMost(0.90f)
+        val baseAlpha = if (isDark) BLUR_TINT_ALPHA else (BLUR_TINT_ALPHA + 0.25f).coerceAtMost(0.90f)
+        val effectiveAlpha = if (translucent) baseAlpha * 0.65f else baseAlpha
         val blurTint = if (isDark) {
             cs.surfaceBright.copy(alpha = effectiveAlpha)
         } else {
