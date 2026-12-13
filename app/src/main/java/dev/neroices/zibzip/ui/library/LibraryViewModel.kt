@@ -159,7 +159,13 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     /** The Library screen decides when scanning is worth it. */
     fun setActive(active: Boolean) {
         isActive = active
-        if (active) scanIfNeeded()
+        if (active) {
+            scanIfNeeded()
+        } else {
+            scanJob?.cancel()
+            scanJob = null
+            _ui.update { it.copy(scanning = false) }
+        }
     }
 
     private fun markScanStale() {
