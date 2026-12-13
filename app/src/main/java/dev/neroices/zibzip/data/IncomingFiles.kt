@@ -23,6 +23,7 @@ object IncomingFiles {
     private const val BUFFER_BYTES = 64 * 1024
     private const val MAX_AGE_MS = 24 * 60 * 60 * 1000L
     private const val FREE_SPACE_MARGIN = 64L * 1024 * 1024
+    private const val SPACE_CHECK_BYTES = 8L * 1024 * 1024
 
     fun directory(context: Context): File = File(context.cacheDir, DIR)
 
@@ -55,24 +56,38 @@ object IncomingFiles {
             )
             val dir = File(directory(context), System.currentTimeMillis().toString()).apply { mkdirs() }
             val file = File(dir, name)
-            file.outputStream().use { output ->
-                output.write(head, 0, headLength)
-                var done = headLength.toLong()
-                progress.onProgress(done, total, name)
-                val buffer = ByteArray(BUFFER_BYTES)
-                var lastReport = 0L
-                while (true) {
-                    val read = stream.read(buffer)
-                    if (read < 0) break
-                    output.write(buffer, 0, read)
-                    done += read
-                    val now = System.currentTimeMillis()
-                    if (now - lastReport >= 100) {
-                        lastReport = now
-                        progress.onProgress(done, total, name)
+            try {
+                file.outputStream().use { output ->
+                    output.write(head, 0, headLength)
+                    var done = headLength.toLong()
+                    progress.onProgress(done, total, name)
+                    val buffer = ByteArray(BUFFER_BYTES)
+                    var lastReport = 0L
+                    var sinceSpaceCheck = 0L
+                    while (true) {
+                        val read = stream.read(buffer)
+                        if (read < 0) break
+                        output.write(buffer, 0, read)
+                        done += read
+                        sinceSpaceCheck += read
+                        if (sinceSpaceCheck >= SPACE_CHECK_BYTES) {
+                            sinceSpaceCheck = 0L
+                            val freeNow = cacheRoot.usableSpace
+                            if (FREE_SPACE_MARGIN > freeNow) {
+                                throw ZibZipException.InsufficientSpace(done, freeNow)
+                            }
+                        }
+                        val now = System.currentTimeMillis()
+                        if (now - lastReport >= 100) {
+                            lastReport = now
+                            progress.onProgress(done, total, name)
+                        }
                     }
+                    progress.onProgress(done, if (total > 0) total else done, name)
                 }
-                progress.onProgress(done, if (total > 0) total else done, name)
+            } catch (t: Throwable) {
+                file.delete()
+                throw t
             }
             file
         }
