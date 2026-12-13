@@ -101,6 +101,28 @@ class AppUpdaterTest {
     }
 
     @Test
+    fun `selectLatestUpdate ignores pre-releases for a stable install`() {
+        val releases = listOf(
+            GitHubReleaseDto(
+                tagName = "v0.3.0-alpha.1",
+                assets = listOf(GitHubAssetDto("app-universal-release.apk", "https://example.com/next.apk", 2048)),
+            ),
+            GitHubReleaseDto(
+                tagName = "v0.2.0",
+                assets = listOf(GitHubAssetDto("app-universal-release.apk", "https://example.com/stable.apk", 2048)),
+            ),
+        )
+
+        assertNull(
+            selectLatestUpdate(
+                releases = releases,
+                currentVersion = "0.2.0",
+                supportedAbis = listOf("arm64-v8a"),
+            ),
+        )
+    }
+
+    @Test
     fun `downloadToFile writes complete payload and rejects truncated or error responses`() {
         val payload = "PK\u0003\u0004valid-apk-payload".toByteArray()
         val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)

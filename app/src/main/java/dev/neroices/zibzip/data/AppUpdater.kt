@@ -154,6 +154,7 @@ internal fun selectLatestUpdate(
         if (dto.draft) continue
         val tagSemVer = SemVer.parse(dto.tagName) ?: continue
         if (tagSemVer <= currentSemVer) continue
+        if (currentSemVer.preRelease.isEmpty() && tagSemVer.preRelease.isNotEmpty()) continue
         val asset = selectBestApkAsset(dto.assets, supportedAbis) ?: continue
         val prevBest = bestVer
         if (prevBest == null || tagSemVer > prevBest) {
