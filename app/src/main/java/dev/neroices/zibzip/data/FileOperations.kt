@@ -120,15 +120,7 @@ class FileOperations(private val shizuku: ShizukuFileBridge? = null) {
         validateDestination(destDir)
         sources.forEach { guardNotIntoSelf(it, destDir) }
 
-        val contextToken = currentCoroutineContext()[CancelTokenContext]?.token
-        val cancelToken = contextToken ?: NativeArchiveBridge.nativeCreateCancelToken()
-        val ownsToken = contextToken == null
         val job = currentCoroutineContext()[Job]
-        val cancelHandle = job?.invokeOnCompletion { cause ->
-            if (cause != null) {
-                NativeArchiveBridge.nativeCancelOperation(cancelToken)
-            }
-        }
         val created = ArrayList<File>()
         val allocated = HashSet<String>(sources.size)
         for (src in sources) {
@@ -138,18 +130,17 @@ class FileOperations(private val shizuku: ShizukuFileBridge? = null) {
         }
 
         try {
-            if (job?.isCancelled == true) {
-                throw CancellationException("Operation cancelled")
-            }
             val sourcePaths = sources.map { it.absolutePath }.toTypedArray()
             val targetPaths = created.map { it.absolutePath }.toTypedArray()
-            val bytesCopied = NativeArchiveBridge.nativeCopyFiles(
-                sourcePaths = sourcePaths,
-                targetPaths = targetPaths,
-                destDirPath = destDir.absolutePath,
-                cancelToken = cancelToken,
-                progressListener = progress.toNative(),
-            )
+            val bytesCopied = withCancelToken { cancelToken ->
+                NativeArchiveBridge.nativeCopyFiles(
+                    sourcePaths = sourcePaths,
+                    targetPaths = targetPaths,
+                    destDirPath = destDir.absolutePath,
+                    cancelToken = cancelToken,
+                    progressListener = progress.toNative(),
+                )
+            }
             if (bytesCopied < 0) {
                 if (job?.isCancelled == true) {
                     throw CancellationException("Operation cancelled")
@@ -162,11 +153,6 @@ class FileOperations(private val shizuku: ShizukuFileBridge? = null) {
                 throw CancellationException("Operation cancelled", t)
             }
             throw IoSupport.mapIo(t, destDir.path)
-        } finally {
-            cancelHandle?.dispose()
-            if (ownsToken) {
-                NativeArchiveBridge.nativeFreeCancelToken(cancelToken)
-            }
         }
     }
 
@@ -238,25 +224,16 @@ class FileOperations(private val shizuku: ShizukuFileBridge? = null) {
             return@withContext count
         }
 
-        val contextToken = currentCoroutineContext()[CancelTokenContext]?.token
-        val cancelToken = contextToken ?: NativeArchiveBridge.nativeCreateCancelToken()
-        val ownsToken = contextToken == null
         val job = currentCoroutineContext()[Job]
-        val cancelHandle = job?.invokeOnCompletion { cause ->
-            if (cause != null) {
-                NativeArchiveBridge.nativeCancelOperation(cancelToken)
-            }
-        }
         try {
-            if (job?.isCancelled == true) {
-                throw CancellationException("Operation cancelled")
-            }
             val paths = files.map { it.absolutePath }.toTypedArray()
-            val deleted = NativeArchiveBridge.nativeDeleteFiles(
-                paths = paths,
-                cancelToken = cancelToken,
-                progressListener = progress.toNative(),
-            )
+            val deleted = withCancelToken { cancelToken ->
+                NativeArchiveBridge.nativeDeleteFiles(
+                    paths = paths,
+                    cancelToken = cancelToken,
+                    progressListener = progress.toNative(),
+                )
+            }
             if (deleted < 0) {
                 if (job?.isCancelled == true) {
                     throw CancellationException("Operation cancelled")
@@ -269,11 +246,6 @@ class FileOperations(private val shizuku: ShizukuFileBridge? = null) {
                 throw CancellationException("Operation cancelled", t)
             }
             throw IoSupport.mapIo(t, files.firstOrNull()?.path.orEmpty())
-        } finally {
-            cancelHandle?.dispose()
-            if (ownsToken) {
-                NativeArchiveBridge.nativeFreeCancelToken(cancelToken)
-            }
         }
     }
 
@@ -284,15 +256,11 @@ class FileOperations(private val shizuku: ShizukuFileBridge? = null) {
             } ?: FolderStats(0, 0, 0)
         }
 
-        val cancelToken = NativeArchiveBridge.nativeCreateCancelToken()
         val job = coroutineContext[Job]
-        val cancelHandle = job?.invokeOnCompletion { cause ->
-            if (cause != null) {
-                NativeArchiveBridge.nativeCancelOperation(cancelToken)
-            }
-        }
         try {
-            val stats = NativeArchiveBridge.nativeFolderStats(dir.absolutePath, cancelToken)
+            val stats = withCancelToken { cancelToken ->
+                NativeArchiveBridge.nativeFolderStats(dir.absolutePath, cancelToken)
+            }
             if (stats != null && stats.size >= 3) {
                 FolderStats(bytes = stats[0], files = stats[1].toInt(), folders = stats[2].toInt())
             } else {
@@ -303,9 +271,6 @@ class FileOperations(private val shizuku: ShizukuFileBridge? = null) {
                 throw CancellationException("Folder stats cancelled", t)
             }
             FolderStats(0, 0, 0)
-        } finally {
-            cancelHandle?.dispose()
-            NativeArchiveBridge.nativeFreeCancelToken(cancelToken)
         }
     }
 
