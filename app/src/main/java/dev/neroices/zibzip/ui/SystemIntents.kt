@@ -11,11 +11,27 @@ import androidx.core.content.FileProvider
 import dev.neroices.zibzip.MainActivity
 import dev.neroices.zibzip.R
 import dev.neroices.zibzip.data.CrashReportManager
+import dev.neroices.zibzip.data.StorageProvider
 import dev.neroices.zibzip.domain.FileTypes
 import dev.neroices.zibzip.zibZipApp
 import java.io.File
 
-private fun Context.uriFor(file: File): Uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
+internal fun Context.uriFor(file: File): Uri {
+    val target = file.canonicalFile
+    val roots = buildList {
+        StorageProvider(this@uriFor).volumes(withStats = false).forEach { add(File(it.path)) }
+        add(cacheDir)
+        add(filesDir)
+        externalCacheDir?.let(::add)
+        addAll(getExternalFilesDirs(null).filterNotNull())
+    }
+    val allowed = roots.any { root ->
+        val base = root.canonicalPath.trimEnd('/')
+        target.path == base || target.path.startsWith("$base/")
+    }
+    if (!allowed) throw SecurityException("Refusing to share a file outside storage: $target")
+    return FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
+}
 
 private fun mimeOf(file: File): String {
     val byName = mimeOf(file.name)
