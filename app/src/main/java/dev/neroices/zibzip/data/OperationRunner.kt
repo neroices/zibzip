@@ -7,6 +7,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -21,6 +22,24 @@ import java.util.concurrent.atomic.AtomicReference
 
 class CancelTokenContext(val token: Long) : kotlin.coroutines.AbstractCoroutineContextElement(Key) {
     companion object Key : kotlin.coroutines.CoroutineContext.Key<CancelTokenContext>
+}
+
+internal suspend fun <T> withCancelToken(block: suspend (Long) -> T): T {
+    val context = currentCoroutineContext()
+    val contextToken = context[CancelTokenContext]?.token
+    val cancelToken = contextToken ?: NativeArchiveBridge.nativeCreateCancelToken()
+    val ownsToken = contextToken == null
+    val job = context[Job]
+    val cancelHandle = job?.invokeOnCompletion { cause ->
+        if (cause != null) NativeArchiveBridge.nativeCancelOperation(cancelToken)
+    }
+    try {
+        if (job?.isCancelled == true) throw CancellationException("Operation cancelled")
+        return block(cancelToken)
+    } finally {
+        cancelHandle?.dispose()
+        if (ownsToken) NativeArchiveBridge.nativeFreeCancelToken(cancelToken)
+    }
 }
 
 sealed interface OpResult {

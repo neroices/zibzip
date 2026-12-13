@@ -5,8 +5,6 @@ import dev.neroices.zibzip.domain.FileItem
 import dev.neroices.zibzip.domain.ProtectedStoragePaths
 import dev.neroices.zibzip.domain.ZibZipException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
@@ -70,32 +68,22 @@ class FileLister(private val shizuku: ShizukuFileBridge? = null) {
 
         if (!root.exists() || !root.isDirectory) return@flow
 
-        val cancelToken = NativeArchiveBridge.nativeCreateCancelToken()
-        val job = currentCoroutineContext()[Job]
-        val cancelHandle = job?.invokeOnCompletion { cause ->
-            if (cause != null) {
-                NativeArchiveBridge.nativeCancelOperation(cancelToken)
-            }
-        }
-        try {
-            val results = NativeArchiveBridge.nativeSearchFiles(
+        val results = withCancelToken { cancelToken ->
+            NativeArchiveBridge.nativeSearchFiles(
                 rootPath = root.absolutePath,
                 query = query,
                 extensions = extensions?.toTypedArray(),
                 showHidden = showHidden,
                 limit = limit,
                 cancelToken = cancelToken,
-            ) ?: return@flow
+            )
+        } ?: return@flow
 
-            val filtered = results.filter {
-                it.name != TrashManager.TRASH_DIR_NAME &&
-                    !it.path.contains("/${TrashManager.TRASH_DIR_NAME}/") &&
-                    accept(it.name, it.isDirectory)
-            }
-            emit(filtered)
-        } finally {
-            cancelHandle?.dispose()
-            NativeArchiveBridge.nativeFreeCancelToken(cancelToken)
+        val filtered = results.filter {
+            it.name != TrashManager.TRASH_DIR_NAME &&
+                !it.path.contains("/${TrashManager.TRASH_DIR_NAME}/") &&
+                accept(it.name, it.isDirectory)
         }
+        emit(filtered)
     }.flowOn(Dispatchers.IO)
 }
