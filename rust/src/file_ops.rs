@@ -368,6 +368,15 @@ pub fn unique_child_path(dest_dir: &Path, name: &std::ffi::OsStr) -> PathBuf {
     base
 }
 
+fn copy_times(source: &Path, target: &Path) {
+    let Ok(modified) = fs::metadata(source).and_then(|m| m.modified()) else {
+        return;
+    };
+    if let Ok(file) = fs::File::open(target) {
+        let _ = file.set_times(fs::FileTimes::new().set_modified(modified));
+    }
+}
+
 pub fn copy_files(
     sources: &[PathBuf],
     targets: &[PathBuf],
@@ -487,6 +496,7 @@ pub fn copy_files(
                             ));
                         }
                     }
+                    copy_times(entry.path(), &target_path);
                 }
             }
         } else if meta.is_file() {
@@ -520,6 +530,7 @@ pub fn copy_files(
                     ));
                 }
             }
+            copy_times(src, target_path);
         }
     }
 

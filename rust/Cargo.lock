@@ -1167,6 +1167,7 @@ dependencies = [
  "rars",
  "sevenz-rust2",
  "tar",
+ "time",
  "walkdir 3.1.1",
  "zip",
  "zstd",

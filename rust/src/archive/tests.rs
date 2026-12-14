@@ -767,6 +767,106 @@ fn test_zip_datetime_millis() {
 }
 
 #[test]
+fn test_zip_roundtrip_preserves_mtime() {
+    let temp_dir = std::env::temp_dir().join(format!(
+        "zibzip_zip_mtime_{}",
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    fs::create_dir_all(&temp_dir).unwrap();
+    let test_file = temp_dir.join("old-photo.jpg");
+    fs::write(&test_file, b"photo").unwrap();
+    let stamp = std::time::UNIX_EPOCH + std::time::Duration::from_secs(1_600_000_000);
+    fs::File::options()
+        .write(true)
+        .open(&test_file)
+        .unwrap()
+        .set_times(fs::FileTimes::new().set_modified(stamp))
+        .unwrap();
+
+    let archive_path = temp_dir.join("photo.zip");
+    create_archive(
+        &[test_file],
+        &archive_path,
+        "ZIP",
+        0,
+        None,
+        CancelToken::null(),
+        |_, _, _| Ok(()),
+    )
+    .unwrap();
+
+    let entries = list_entries(&archive_path, None).unwrap();
+    assert_eq!(entries.len(), 1);
+    assert_eq!(entries[0].last_modified / 1000, 1_600_000_000);
+
+    let dest_dir = temp_dir.join("dest");
+    extract_archive(
+        &archive_path,
+        &dest_dir,
+        None,
+        "",
+        None,
+        0,
+        CancelToken::null(),
+        |_, _, _| Ok(()),
+    )
+    .unwrap();
+    let extracted = dest_dir.join("old-photo.jpg");
+    let modified = fs::metadata(&extracted).unwrap().modified().unwrap();
+    assert_eq!(
+        modified.duration_since(std::time::UNIX_EPOCH).unwrap().as_secs(),
+        1_600_000_000
+    );
+
+    let _ = fs::remove_dir_all(&temp_dir);
+}
+
+#[test]
+fn test_copy_files_preserves_mtime() {
+    let temp_dir = std::env::temp_dir().join(format!(
+        "zibzip_copy_mtime_{}",
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    let src_dir = temp_dir.join("src");
+    let dest_dir = temp_dir.join("dest");
+    fs::create_dir_all(&src_dir).unwrap();
+    fs::create_dir_all(&dest_dir).unwrap();
+    let src = src_dir.join("note.txt");
+    fs::write(&src, b"note").unwrap();
+    let stamp = std::time::UNIX_EPOCH + std::time::Duration::from_secs(1_500_000_000);
+    fs::File::options()
+        .write(true)
+        .open(&src)
+        .unwrap()
+        .set_times(fs::FileTimes::new().set_modified(stamp))
+        .unwrap();
+
+    let target = dest_dir.join("note.txt");
+    crate::file_ops::copy_files(
+        &[src],
+        &[target.clone()],
+        &dest_dir,
+        CancelToken::null(),
+        |_, _, _| Ok(()),
+    )
+    .unwrap();
+
+    let modified = fs::metadata(&target).unwrap().modified().unwrap();
+    assert_eq!(
+        modified.duration_since(std::time::UNIX_EPOCH).unwrap().as_secs(),
+        1_500_000_000
+    );
+
+    let _ = fs::remove_dir_all(&temp_dir);
+}
+
+#[test]
 fn test_ensure_free_space_rejects_impossible_size() {
     let err = super::ensure_free_space(&std::env::temp_dir(), i64::MAX / 2).unwrap_err();
     assert!(

@@ -183,6 +183,12 @@ pub(crate) fn extract_zip(
     Ok(extracted_count)
 }
 
+fn zip_datetime(time: std::time::SystemTime) -> Option<zip::DateTime> {
+    let secs = time.duration_since(std::time::UNIX_EPOCH).ok()?.as_secs() as i64;
+    let offset = time::OffsetDateTime::from_unix_timestamp(secs).ok()?;
+    zip::DateTime::try_from(time::PrimitiveDateTime::new(offset.date(), offset.time())).ok()
+}
+
 pub(crate) fn create_zip(
     sources: &[PathBuf],
     output_path: &Path,
@@ -237,10 +243,18 @@ pub(crate) fn create_zip(
             let rel_str = rel.to_string_lossy().replace('\\', "/");
 
             if entry.file_type().is_dir() {
-                zip.add_directory(format!("{}/", rel_str), options)?;
+                let entry_options = match entry.metadata().ok().and_then(|m| m.modified().ok()).and_then(zip_datetime) {
+                    Some(modified) => options.last_modified_time(modified),
+                    None => options,
+                };
+                zip.add_directory(format!("{}/", rel_str), entry_options)?;
             } else if entry.file_type().is_file() {
                 let name = entry.file_name().to_string_lossy();
-                zip.start_file(rel_str, options)?;
+                let entry_options = match entry.metadata().ok().and_then(|m| m.modified().ok()).and_then(zip_datetime) {
+                    Some(modified) => options.last_modified_time(modified),
+                    None => options,
+                };
+                zip.start_file(rel_str, entry_options)?;
                 let mut reader = BufReader::with_capacity(BUFFER_SIZE, File::open(entry.path())?);
 
                 loop {
@@ -425,10 +439,14 @@ pub fn add_zip_entries(
             };
 
             let name = entry.file_name().to_string_lossy();
+            let entry_options = match entry.metadata().ok().and_then(|m| m.modified().ok()).and_then(zip_datetime) {
+                Some(modified) => options.last_modified_time(modified),
+                None => options,
+            };
             if entry.file_type().is_dir() {
-                zip_out.add_directory(format!("{}/", rel), options)?;
+                zip_out.add_directory(format!("{}/", rel), entry_options)?;
             } else if entry.file_type().is_file() {
-                zip_out.start_file(rel, options)?;
+                zip_out.start_file(rel, entry_options)?;
                 let mut reader = BufReader::with_capacity(BUFFER_SIZE, File::open(entry.path())?);
                 loop {
                     let n = reader.read(&mut buf)?;
