@@ -767,6 +767,60 @@ fn test_zip_datetime_millis() {
 }
 
 #[test]
+#[cfg(unix)]
+fn test_archive_roundtrip_preserves_mode() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let temp_dir = std::env::temp_dir().join(format!(
+        "zibzip_mode_test_{}",
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    fs::create_dir_all(&temp_dir).unwrap();
+    let src = temp_dir.join("secret.sh");
+    fs::write(&src, b"#!/bin/sh\n").unwrap();
+    fs::set_permissions(&src, fs::Permissions::from_mode(0o750)).unwrap();
+
+    for (file_name, format) in [("mode.zip", "ZIP"), ("mode.tar", "TAR")] {
+        let archive_path = temp_dir.join(file_name);
+        create_archive(
+            &[src.clone()],
+            &archive_path,
+            format,
+            0,
+            None,
+            CancelToken::null(),
+            |_, _, _| Ok(()),
+        )
+        .unwrap();
+
+        let dest_dir = temp_dir.join(format!("dest_{}", format));
+        extract_archive(
+            &archive_path,
+            &dest_dir,
+            None,
+            "",
+            None,
+            0,
+            CancelToken::null(),
+            |_, _, _| Ok(()),
+        )
+        .unwrap();
+
+        let mode = fs::metadata(dest_dir.join("secret.sh"))
+            .unwrap()
+            .permissions()
+            .mode()
+            & 0o777;
+        assert_eq!(mode, 0o750, "{} did not preserve the file mode", format);
+    }
+
+    let _ = fs::remove_dir_all(&temp_dir);
+}
+
+#[test]
 fn test_zip_roundtrip_preserves_mtime() {
     let temp_dir = std::env::temp_dir().join(format!(
         "zibzip_zip_mtime_{}",

@@ -258,7 +258,7 @@ pub(crate) fn create_tar(
                     let meta = entry.metadata()?;
                     let mut header = tar::Header::new_gnu();
                     header.set_size(meta.len());
-                    header.set_mode(0o644);
+                    header.set_mode(entry_mode(entry.path()));
                     let mtime = meta
                         .modified()
                         .ok()
@@ -350,6 +350,21 @@ pub(crate) fn create_tar(
     }
 }
 
+fn entry_mode(path: &Path) -> u32 {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::metadata(path)
+            .map(|m| m.permissions().mode() & 0o777)
+            .unwrap_or(0o644)
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = path;
+        0o644
+    }
+}
+
 fn write_tar_entries<W: Write>(
     tar: &mut tar::Builder<W>,
     sources: &[PathBuf],
@@ -384,7 +399,7 @@ fn write_tar_entries<W: Write>(
                 let meta = entry.metadata()?;
                 let mut header = tar::Header::new_gnu();
                 header.set_size(meta.len());
-                header.set_mode(0o644);
+                header.set_mode(entry_mode(entry.path()));
                 let mtime = meta
                     .modified()
                     .ok()

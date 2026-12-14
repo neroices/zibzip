@@ -183,6 +183,19 @@ pub(crate) fn extract_zip(
     Ok(extracted_count)
 }
 
+#[cfg(unix)]
+fn unix_mode(path: &Path) -> Option<u32> {
+    use std::os::unix::fs::PermissionsExt;
+    fs::metadata(path)
+        .ok()
+        .map(|m| m.permissions().mode() & 0o777)
+}
+
+#[cfg(not(unix))]
+fn unix_mode(_path: &Path) -> Option<u32> {
+    None
+}
+
 fn zip_datetime(time: std::time::SystemTime) -> Option<zip::DateTime> {
     let secs = time.duration_since(std::time::UNIX_EPOCH).ok()?.as_secs() as i64;
     let offset = time::OffsetDateTime::from_unix_timestamp(secs).ok()?;
@@ -213,6 +226,7 @@ pub(crate) fn create_zip(
     };
 
     let mut options = SimpleFileOptions::default()
+        .system(zip::System::Unix)
         .compression_method(method)
         .compression_level(comp_level);
 
@@ -243,16 +257,28 @@ pub(crate) fn create_zip(
             let rel_str = rel.to_string_lossy().replace('\\', "/");
 
             if entry.file_type().is_dir() {
-                let entry_options = match entry.metadata().ok().and_then(|m| m.modified().ok()).and_then(zip_datetime) {
-                    Some(modified) => options.last_modified_time(modified),
-                    None => options,
+                let entry_options = {
+                    let mut o = match entry.metadata().ok().and_then(|m| m.modified().ok()).and_then(zip_datetime) {
+                        Some(modified) => options.last_modified_time(modified),
+                        None => options,
+                    };
+                    if let Some(mode) = unix_mode(entry.path()) {
+                        o = o.unix_permissions(mode);
+                    }
+                    o
                 };
                 zip.add_directory(format!("{}/", rel_str), entry_options)?;
             } else if entry.file_type().is_file() {
                 let name = entry.file_name().to_string_lossy();
-                let entry_options = match entry.metadata().ok().and_then(|m| m.modified().ok()).and_then(zip_datetime) {
-                    Some(modified) => options.last_modified_time(modified),
-                    None => options,
+                let entry_options = {
+                    let mut o = match entry.metadata().ok().and_then(|m| m.modified().ok()).and_then(zip_datetime) {
+                        Some(modified) => options.last_modified_time(modified),
+                        None => options,
+                    };
+                    if let Some(mode) = unix_mode(entry.path()) {
+                        o = o.unix_permissions(mode);
+                    }
+                    o
                 };
                 zip.start_file(rel_str, entry_options)?;
                 let mut reader = BufReader::with_capacity(BUFFER_SIZE, File::open(entry.path())?);
@@ -405,6 +431,7 @@ pub fn add_zip_entries(
     };
 
     let mut options = SimpleFileOptions::default()
+        .system(zip::System::Unix)
         .compression_method(method)
         .compression_level(comp_level);
 
@@ -439,9 +466,15 @@ pub fn add_zip_entries(
             };
 
             let name = entry.file_name().to_string_lossy();
-            let entry_options = match entry.metadata().ok().and_then(|m| m.modified().ok()).and_then(zip_datetime) {
-                Some(modified) => options.last_modified_time(modified),
-                None => options,
+            let entry_options = {
+                let mut o = match entry.metadata().ok().and_then(|m| m.modified().ok()).and_then(zip_datetime) {
+                    Some(modified) => options.last_modified_time(modified),
+                    None => options,
+                };
+                if let Some(mode) = unix_mode(entry.path()) {
+                    o = o.unix_permissions(mode);
+                }
+                o
             };
             if entry.file_type().is_dir() {
                 zip_out.add_directory(format!("{}/", rel), entry_options)?;
