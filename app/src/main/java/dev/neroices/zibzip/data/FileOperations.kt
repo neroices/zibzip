@@ -251,26 +251,21 @@ class FileOperations(private val shizuku: ShizukuFileBridge? = null) {
 
     suspend fun folderStats(dir: File): FolderStats = withContext(Dispatchers.IO) {
         if (ProtectedStoragePaths.isRestrictedAndroidPath(dir.absolutePath)) {
-            return@withContext shizuku?.let {
-                runCatching { it.folderStats(dir.absolutePath) }.getOrNull()
-            } ?: FolderStats(0, 0, 0)
+            return@withContext bridgeOrDenied(dir.path).folderStats(dir.absolutePath)
         }
 
         val job = coroutineContext[Job]
         try {
             val stats = withCancelToken { cancelToken ->
                 NativeArchiveBridge.nativeFolderStats(dir.absolutePath, cancelToken)
-            }
-            if (stats != null && stats.size >= 3) {
-                FolderStats(bytes = stats[0], files = stats[1].toInt(), folders = stats[2].toInt())
-            } else {
-                FolderStats(0, 0, 0)
-            }
+            } ?: throw ZibZipException.Io("Could not read folder stats")
+            if (stats.size < 3) throw ZibZipException.Io("Could not read folder stats")
+            FolderStats(bytes = stats[0], files = stats[1].toInt(), folders = stats[2].toInt())
         } catch (t: Throwable) {
             if (job?.isCancelled == true || t is CancellationException) {
                 throw CancellationException("Folder stats cancelled", t)
             }
-            FolderStats(0, 0, 0)
+            throw IoSupport.mapIo(t, dir.path)
         }
     }
 
