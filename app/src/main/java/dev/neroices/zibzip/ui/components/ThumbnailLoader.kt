@@ -39,7 +39,6 @@ object ThumbnailLoader {
         }
     }
 
-    private val noThumbnailCache = object : LruCache<String, Boolean>(2048) {}
     private val apkVersionCache = object : LruCache<String, String>(1024) {}
     private val noApkVersionCache = object : LruCache<String, Boolean>(1024) {}
 
@@ -55,10 +54,6 @@ object ThumbnailLoader {
         return noApkVersionCache.get("$path:$lastModified") == true
     }
 
-    fun hasNoThumbnail(path: String, lastModified: Long): Boolean {
-        return noThumbnailCache.get("$path:$lastModified") == true
-    }
-
     fun put(path: String, lastModified: Long, bitmap: Bitmap) {
         cache.put("$path:$lastModified", bitmap)
     }
@@ -66,7 +61,6 @@ object ThumbnailLoader {
     suspend fun loadThumbnail(context: Context, path: String, kind: FileKind, lastModified: Long): Bitmap? {
         val key = "$path:$lastModified"
         cache.get(key)?.let { return it }
-        if (noThumbnailCache.get(key) == true) return null
 
         return withContext(Dispatchers.IO) {
             readFromDiskCache(context, key)?.let { cached ->
@@ -91,8 +85,6 @@ object ThumbnailLoader {
             if (bitmap != null) {
                 saveToDiskCache(context, key, bitmap)
                 cache.put(key, bitmap)
-            } else {
-                noThumbnailCache.put(key, true)
             }
             bitmap
         }
@@ -353,7 +345,7 @@ fun rememberThumbnail(path: String?, kind: FileKind, lastModified: Long): State<
         )
     if (path != null && shouldLoad) {
         LaunchedEffect(path, lastModified) {
-            if (state.value == null && !ThumbnailLoader.hasNoThumbnail(path, lastModified)) {
+            if (state.value == null) {
                 state.value = ThumbnailLoader.loadThumbnail(context, path, kind, lastModified)
             }
         }
