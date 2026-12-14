@@ -54,10 +54,6 @@ object ThumbnailLoader {
         return noApkVersionCache.get("$path:$lastModified") == true
     }
 
-    fun put(path: String, lastModified: Long, bitmap: Bitmap) {
-        cache.put("$path:$lastModified", bitmap)
-    }
-
     suspend fun loadThumbnail(context: Context, path: String, kind: FileKind, lastModified: Long): Bitmap? {
         val key = "$path:$lastModified"
         cache.get(key)?.let { return it }
