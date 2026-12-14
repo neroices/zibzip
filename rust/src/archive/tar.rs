@@ -10,6 +10,7 @@ use walkdir::WalkDir;
 
 use super::{BUFFER_SIZE, CountingReader};
 use super::format::{ArchiveEntryData, Format, normalize_entry_path};
+use super::TempFileGuard;
 
 pub(crate) fn list_tar(
     archive_path: &Path,
@@ -97,13 +98,7 @@ pub(crate) fn extract_tar(
         let mut entry = entry?;
         let path = entry.path()?;
         let path_str = path.to_string_lossy().to_string();
-        if path_str.contains("..") {
-            return Err("Zip-slip path traversal is unsupported".into());
-        }
         let raw_name = normalize_entry_path(&path_str);
-        if raw_name.contains("..") {
-            return Err("Zip-slip path traversal is unsupported".into());
-        }
         if raw_name.is_empty() || !match_fn(&raw_name) {
             continue;
         }
@@ -116,16 +111,18 @@ pub(crate) fn extract_tar(
         let header = entry.header();
         if header.entry_type().is_symlink() || header.entry_type().is_hard_link() {
             if let Ok(Some(link_target)) = entry.link_name() {
-                let link_str = link_target.to_string_lossy();
-                if link_str.contains("..") || link_target.is_absolute() {
+                if !safe_link_target(&link_target) {
                     return Err("Zip-slip path traversal is unsupported".into());
                 }
             }
         }
 
+        let mode = header.mode().ok();
+        let modified = header.mtime().ok().map(|secs| secs as i64 * 1000);
+
         if header.entry_type().is_dir() {
             if let Some(target) = resolve_target(&rel, true) {
-                fs::create_dir_all(&target)?;
+                super::create_target_dir(&target)?;
                 if let Ok(canon) = target.canonicalize() {
                     if !canon.starts_with(&dest_canonical) {
                         return Err("Zip-slip path traversal is unsupported".into());
@@ -151,8 +148,7 @@ pub(crate) fn extract_tar(
 
         if header.entry_type().is_symlink() {
             if let Ok(Some(link_target)) = entry.link_name() {
-                let link_str = link_target.to_string_lossy();
-                if link_str.contains("..") || link_target.is_absolute() {
+                if !safe_link_target(&link_target) {
                     return Err("Zip-slip path traversal is unsupported".into());
                 }
                 #[cfg(unix)]
@@ -175,11 +171,12 @@ pub(crate) fn extract_tar(
             .file_name()
             .map(|n| n.to_string_lossy())
             .unwrap_or_default();
-        let mut writer = BufWriter::with_capacity(BUFFER_SIZE, File::create(&target)?);
+        let part = super::part_path(&target);
+        let mut guard = super::TempFileGuard(&part, false);
+        let mut writer = BufWriter::with_capacity(BUFFER_SIZE, File::create(&part)?);
 
         loop {
             if cancel_token.is_cancelled() {
-                let _ = fs::remove_file(&target);
                 return Err("Operation cancelled".into());
             }
 
@@ -190,24 +187,26 @@ pub(crate) fn extract_tar(
             writer.write_all(&buf[..n])?;
             let current_done = bytes_read.load(AtomicOrdering::Relaxed).min(total_bytes);
             if on_progress(current_done, total_bytes, &cur_name).is_err() {
-                let _ = fs::remove_file(&target);
                 return Err("Operation cancelled".into());
             }
         }
         writer.flush()?;
+        drop(writer);
+        super::set_modified(&part, modified);
+        super::set_mode(&part, mode);
+        super::commit_part(&part, &target)?;
+        guard.1 = true;
         extracted_count += 1;
     }
 
     Ok(extracted_count)
 }
 
-struct TempFileGuard<'a>(&'a Path, bool);
-impl<'a> Drop for TempFileGuard<'a> {
-    fn drop(&mut self) {
-        if !self.1 {
-            let _ = fs::remove_file(self.0);
-        }
-    }
+fn safe_link_target(target: &Path) -> bool {
+    !target.is_absolute()
+        && target
+            .components()
+            .all(|c| matches!(c, std::path::Component::Normal(_) | std::path::Component::CurDir))
 }
 
 pub(crate) fn create_tar(

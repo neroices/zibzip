@@ -129,7 +129,6 @@ class ArchiveManager {
             }
             output
         } catch (t: Throwable) {
-            output.delete()
             File("${output.path}.part").delete()
             File(output.parentFile, "${output.name}.part").delete()
             if (job?.isCancelled == true || t is CancellationException || t.message?.contains("cancelled", ignoreCase = true) == true) {
@@ -138,7 +137,6 @@ class ArchiveManager {
             throw mapArchiveError(output, password, t)
         } finally {
             if (job?.isCancelled == true) {
-                output.delete()
                 File("${output.path}.part").delete()
                 File(output.parentFile, "${output.name}.part").delete()
             }

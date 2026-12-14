@@ -765,3 +765,100 @@ fn test_zip_datetime_millis() {
     let dt = ::zip::DateTime::from_date_and_time(2024, 1, 2, 3, 4, 4).unwrap();
     assert_eq!(1_704_164_644_000, super::zip::datetime_millis(dt));
 }
+
+#[test]
+fn test_cancelled_overwrite_keeps_existing_file() {
+    let temp_dir = std::env::temp_dir().join(format!(
+        "zibzip_overwrite_cancel_{}",
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    let src_dir = temp_dir.join("src");
+    fs::create_dir_all(&src_dir).unwrap();
+    let src_file = src_dir.join("payload.bin");
+    fs::write(&src_file, vec![9u8; 1024 * 1024]).unwrap();
+
+    let archive_path = temp_dir.join("test.zip");
+    create_archive(
+        &[src_file],
+        &archive_path,
+        "ZIP",
+        0,
+        None,
+        CancelToken::null(),
+        |_, _, _| Ok(()),
+    )
+    .unwrap();
+
+    let dest_dir = temp_dir.join("dest");
+    fs::create_dir_all(&dest_dir).unwrap();
+    let target = dest_dir.join("payload.bin");
+    fs::write(&target, b"original content").unwrap();
+
+    let res = extract_archive(
+        &archive_path,
+        &dest_dir,
+        None,
+        "",
+        None,
+        1,
+        CancelToken::null(),
+        |_, _, _| Err(()),
+    );
+
+    assert!(res.is_err(), "Extraction must stop when cancelled");
+    assert_eq!(fs::read(&target).unwrap(), b"original content");
+    assert!(
+        !dest_dir.join("payload.bin.zibzip-part").exists(),
+        "Staging file must be removed when extraction fails"
+    );
+
+    let _ = fs::remove_dir_all(&temp_dir);
+}
+
+#[test]
+fn test_extract_name_containing_double_dots() {
+    let temp_dir = std::env::temp_dir().join(format!(
+        "zibzip_double_dots_{}",
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    let src_dir = temp_dir.join("src");
+    fs::create_dir_all(&src_dir).unwrap();
+    fs::write(src_dir.join("holiday..2024.txt"), b"vacation").unwrap();
+
+    let archive_path = temp_dir.join("test.zip");
+    create_archive(
+        &[src_dir],
+        &archive_path,
+        "ZIP",
+        0,
+        None,
+        CancelToken::null(),
+        |_, _, _| Ok(()),
+    )
+    .unwrap();
+
+    let dest_dir = temp_dir.join("dest");
+    extract_archive(
+        &archive_path,
+        &dest_dir,
+        None,
+        "",
+        None,
+        0,
+        CancelToken::null(),
+        |_, _, _| Ok(()),
+    )
+    .expect("Names containing two dots are not path traversal");
+    assert_eq!(
+        fs::read(dest_dir.join("src/holiday..2024.txt")).unwrap(),
+        b"vacation"
+    );
+
+    let _ = fs::remove_dir_all(&temp_dir);
+}

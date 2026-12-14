@@ -73,13 +73,14 @@ pub(crate) fn extract_rar(
     let mut done_bytes = 0i64;
     let mut extracted_count = 0i32;
     let pwd_bytes = password.map(|p| p.as_bytes());
+    let staged: std::cell::RefCell<Vec<(PathBuf, PathBuf, Option<i64>)>> =
+        std::cell::RefCell::new(Vec::new());
 
-    archive
+    let result = archive
         .extract_to(
             pwd_bytes,
             |meta| -> Result<Box<dyn Write>, rars::error::Error> {
-                if cancel_token.is_cancelled()
-                {
+                if cancel_token.is_cancelled() {
                     return Err(rars::error::Error::from(std::io::Error::new(
                         std::io::ErrorKind::Interrupted,
                         "Operation cancelled",
@@ -87,19 +88,7 @@ pub(crate) fn extract_rar(
                 }
 
                 let raw_name = String::from_utf8_lossy(&meta.name).replace('\\', "/");
-                if raw_name.contains("..") {
-                    return Err(rars::error::Error::from(std::io::Error::new(
-                        std::io::ErrorKind::InvalidInput,
-                        "Zip-slip path traversal is unsupported",
-                    )));
-                }
                 let norm = normalize_entry_path(&raw_name);
-                if norm.contains("..") {
-                    return Err(rars::error::Error::from(std::io::Error::new(
-                        std::io::ErrorKind::InvalidInput,
-                        "Zip-slip path traversal is unsupported",
-                    )));
-                }
 
                 if !match_fn(&norm) {
                     return Ok(Box::new(std::io::sink()));
@@ -108,14 +97,19 @@ pub(crate) fn extract_rar(
                 let rel = rel_fn(&norm);
                 if let Some(target) = resolve_target(&rel, meta.is_directory) {
                     if meta.is_directory {
-                        let _ = fs::create_dir_all(&target);
+                        let _ = super::create_target_dir(&target);
                         Ok(Box::new(std::io::sink()))
                     } else {
                         if let Some(parent) = target.parent() {
                             let _ = fs::create_dir_all(parent);
                         }
-                        match File::create(&target) {
+                        let modified = meta.modified.map(|ts| {
+                            ts.unix_seconds() * 1000 + i64::from(ts.nanoseconds() / 1_000_000)
+                        });
+                        let part = super::part_path(&target);
+                        match File::create(&part) {
                             Ok(f) => {
+                                staged.borrow_mut().push((part, target, modified));
                                 extracted_count += 1;
                                 if let Some(sz) = member_sizes.get(&norm) {
                                     done_bytes += *sz;
@@ -130,8 +124,23 @@ pub(crate) fn extract_rar(
                     Ok(Box::new(std::io::sink()))
                 }
             },
-        )
-        .map_err(|e| format!("RAR extraction error: {}", e))?;
+        );
+
+    match result {
+        Ok(()) => {
+            for (part, target, modified) in staged.into_inner() {
+                super::set_modified(&part, modified);
+                super::commit_part(&part, &target)
+                    .map_err(|e| format!("RAR extraction error: {}", e))?;
+            }
+        }
+        Err(e) => {
+            for (part, _, _) in staged.into_inner() {
+                let _ = fs::remove_file(part);
+            }
+            return Err(format!("RAR extraction error: {}", e).into());
+        }
+    }
 
     Ok(extracted_count)
 }

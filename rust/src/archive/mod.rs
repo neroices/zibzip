@@ -17,6 +17,67 @@ pub use zip::{add_zip_entries, remove_zip_entries};
 
 pub const BUFFER_SIZE: usize = 256 * 1024;
 
+pub(crate) struct TempFileGuard<'a>(pub(crate) &'a Path, pub(crate) bool);
+
+impl Drop for TempFileGuard<'_> {
+    fn drop(&mut self) {
+        if !self.1 {
+            let _ = fs::remove_file(self.0);
+        }
+    }
+}
+
+pub(crate) fn part_path(target: &Path) -> PathBuf {
+    let mut name = target
+        .file_name()
+        .map(|n| n.to_os_string())
+        .unwrap_or_default();
+    name.push(".zibzip-part");
+    target.with_file_name(name)
+}
+
+pub(crate) fn commit_part(part: &Path, target: &Path) -> std::io::Result<()> {
+    if let Ok(meta) = target.symlink_metadata()
+        && meta.is_dir() {
+            fs::remove_dir_all(target)?;
+        }
+    fs::rename(part, target)
+}
+
+pub(crate) fn create_target_dir(target: &Path) -> std::io::Result<()> {
+    if let Ok(meta) = target.symlink_metadata()
+        && !meta.is_dir() {
+            let part = part_path(target);
+            let _ = fs::remove_dir_all(&part);
+            fs::create_dir(&part)?;
+            let mut guard = TempFileGuard(&part, false);
+            fs::rename(&part, target)?;
+            guard.1 = true;
+        }
+    fs::create_dir_all(target)
+}
+
+pub(crate) fn set_modified(path: &Path, millis: Option<i64>) {
+    let Some(millis) = millis.filter(|m| *m > 0) else {
+        return;
+    };
+    let time = std::time::UNIX_EPOCH + std::time::Duration::from_millis(millis as u64);
+    if let Ok(file) = fs::File::open(path) {
+        let _ = file.set_times(fs::FileTimes::new().set_modified(time));
+    }
+}
+
+#[cfg(unix)]
+pub(crate) fn set_mode(path: &Path, mode: Option<u32>) {
+    use std::os::unix::fs::PermissionsExt;
+    if let Some(mode) = mode {
+        let _ = fs::set_permissions(path, fs::Permissions::from_mode(mode & 0o777));
+    }
+}
+
+#[cfg(not(unix))]
+pub(crate) fn set_mode(_path: &Path, _mode: Option<u32>) {}
+
 pub(crate) struct CountingReader<R> {
     pub(crate) inner: R,
     pub(crate) bytes_read: std::sync::Arc<std::sync::atomic::AtomicI64>,
@@ -176,14 +237,7 @@ pub fn extract_archive_with_format(
         }
 
         match conflict_policy {
-            1 => {
-                if target.is_dir() && !is_dir_entry {
-                    let _ = fs::remove_dir_all(&target);
-                } else if !target.is_dir() && is_dir_entry {
-                    let _ = fs::remove_file(&target);
-                }
-                Some(target)
-            }
+            1 => Some(target), // Overwrite: the extractor stages the replacement first
             2 => None, // Skip
             _ => {
                 // KeepBoth

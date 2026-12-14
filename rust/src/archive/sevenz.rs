@@ -110,17 +110,7 @@ pub(crate) fn extract_sevenz(
             }
 
             let entry_name = entry.name().to_string();
-            if entry_name.contains("..") {
-                return Err(sevenz_rust::Error::Other(
-                    "Zip-slip path traversal is unsupported".into(),
-                ));
-            }
             let raw_name = normalize_entry_path(&entry_name);
-            if raw_name.contains("..") {
-                return Err(sevenz_rust::Error::Other(
-                    "Zip-slip path traversal is unsupported".into(),
-                ));
-            }
             if raw_name.is_empty() || !match_fn(&raw_name) {
                 return Ok(true);
             }
@@ -132,7 +122,7 @@ pub(crate) fn extract_sevenz(
 
             if entry.is_directory {
                 if let Some(target) = resolve_target(&rel, true) {
-                    let _ = fs::create_dir_all(&target);
+                    let _ = super::create_target_dir(&target);
                     if let Ok(canon) = target.canonicalize() {
                         if !canon.starts_with(&dest_canonical) {
                             return Err(sevenz_rust::Error::Other(
@@ -164,15 +154,23 @@ pub(crate) fn extract_sevenz(
                 .file_name()
                 .map(|n| n.to_string_lossy())
                 .unwrap_or_default();
-            let mut writer = match File::create(&target) {
+            let modified = if entry.has_last_modified_date {
+                std::time::SystemTime::from(entry.last_modified_date)
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .map(|d| d.as_millis() as i64)
+                    .ok()
+            } else {
+                None
+            };
+            let part = super::part_path(&target);
+            let mut guard = super::TempFileGuard(&part, false);
+            let mut writer = match File::create(&part) {
                 Ok(f) => f,
                 Err(e) => return Err(sevenz_rust::Error::from(e)),
             };
 
             loop {
-                if cancel_token.is_cancelled()
-                {
-                    let _ = fs::remove_file(&target);
+                if cancel_token.is_cancelled() {
                     return Err(sevenz_rust::Error::Other("Operation cancelled".into()));
                 }
 
@@ -188,11 +186,16 @@ pub(crate) fn extract_sevenz(
                 }
                 done_bytes += n as i64;
                 if on_progress(done_bytes, total_bytes, &cur_name).is_err() {
-                    let _ = fs::remove_file(&target);
                     return Err(sevenz_rust::Error::Other("Operation cancelled".into()));
                 }
             }
             let _ = writer.flush();
+            drop(writer);
+            super::set_modified(&part, modified);
+            if let Err(e) = super::commit_part(&part, &target) {
+                return Err(sevenz_rust::Error::from(e));
+            }
+            guard.1 = true;
             extracted_count += 1;
             Ok(true)
         },

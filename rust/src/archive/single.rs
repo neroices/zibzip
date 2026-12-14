@@ -52,12 +52,13 @@ pub(crate) fn extract_single(
         fs::create_dir_all(parent)?;
     }
 
-    let mut writer = File::create(&target)?;
+    let part = super::part_path(&target);
+    let mut guard = super::TempFileGuard(&part, false);
+    let mut writer = File::create(&part)?;
     let mut buf = vec![0u8; BUFFER_SIZE];
 
     loop {
         if cancel_token.is_cancelled() {
-            let _ = fs::remove_file(&target);
             return Err("Operation cancelled".into());
         }
 
@@ -68,11 +69,13 @@ pub(crate) fn extract_single(
         writer.write_all(&buf[..n])?;
         let current_done = bytes_read.load(AtomicOrdering::Relaxed).min(total_bytes);
         if on_progress(current_done, total_bytes, name).is_err() {
-            let _ = fs::remove_file(&target);
             return Err("Operation cancelled".into());
         }
     }
     writer.flush()?;
+    drop(writer);
+    super::commit_part(&part, &target)?;
+    guard.1 = true;
     let _ = on_progress(total_bytes, total_bytes, name);
     Ok(1)
 }

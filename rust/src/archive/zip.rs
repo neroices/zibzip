@@ -7,6 +7,7 @@ use zip::{ZipArchive, ZipWriter};
 
 use super::BUFFER_SIZE;
 use super::format::{ArchiveEntryData, normalize_entry_path};
+use super::TempFileGuard;
 
 pub(crate) fn datetime_millis(dt: zip::DateTime) -> i64 {
     let (year, month, day) = (dt.year() as i64, dt.month() as i64, dt.day() as i64);
@@ -105,13 +106,7 @@ pub(crate) fn extract_zip(
         };
 
         let entry_name = entry.name()?.to_string();
-        if entry_name.contains("..") {
-            return Err("Zip-slip path traversal is unsupported".into());
-        }
         let raw_name = normalize_entry_path(&entry_name);
-        if raw_name.contains("..") {
-            return Err("Zip-slip path traversal is unsupported".into());
-        }
         if raw_name.is_empty() || !match_fn(&raw_name) {
             continue;
         }
@@ -123,7 +118,7 @@ pub(crate) fn extract_zip(
 
         if entry.is_dir() {
             if let Some(target) = resolve_target(&rel, true) {
-                fs::create_dir_all(&target)?;
+                super::create_target_dir(&target)?;
                 if let Ok(canon) = target.canonicalize() {
                     if !canon.starts_with(&dest_canonical) {
                         return Err("Zip-slip path traversal is unsupported".into());
@@ -154,11 +149,14 @@ pub(crate) fn extract_zip(
             .file_name()
             .map(|n| n.to_string_lossy())
             .unwrap_or_default();
-        let mut writer = BufWriter::with_capacity(BUFFER_SIZE, File::create(&target)?);
+        let modified = entry.last_modified().map(datetime_millis);
+        let mode = entry.unix_mode();
+        let part = super::part_path(&target);
+        let mut guard = super::TempFileGuard(&part, false);
+        let mut writer = BufWriter::with_capacity(BUFFER_SIZE, File::create(&part)?);
 
         loop {
             if cancel_token.is_cancelled() {
-                let _ = fs::remove_file(&target);
                 return Err("Operation cancelled".into());
             }
 
@@ -169,11 +167,15 @@ pub(crate) fn extract_zip(
             writer.write_all(&buf[..n])?;
             done_bytes += n as i64;
             if on_progress(done_bytes, total_bytes, &cur_name).is_err() {
-                let _ = fs::remove_file(&target);
                 return Err("Operation cancelled".into());
             }
         }
         writer.flush()?;
+        drop(writer);
+        super::set_modified(&part, modified);
+        super::set_mode(&part, mode);
+        super::commit_part(&part, &target)?;
+        guard.1 = true;
         extracted_count += 1;
     }
 
@@ -262,15 +264,6 @@ pub(crate) fn create_zip(
 
     zip.finish()?;
     Ok(written_bytes)
-}
-
-struct TempFileGuard<'a>(&'a Path, bool);
-impl<'a> Drop for TempFileGuard<'a> {
-    fn drop(&mut self) {
-        if !self.1 {
-            let _ = fs::remove_file(self.0);
-        }
-    }
 }
 
 pub fn remove_zip_entries(
