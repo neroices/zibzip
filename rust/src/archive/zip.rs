@@ -88,6 +88,7 @@ pub(crate) fn extract_zip(
     let mut done_bytes = 0i64;
     let mut extracted_count = 0i32;
     let mut buf = vec![0u8; BUFFER_SIZE];
+    super::ensure_free_space(dest_dir, total_bytes)?;
 
     for i in 0..zip.len() {
         if cancel_token.is_cancelled() {

@@ -237,6 +237,8 @@ class ArchiveManager {
                 if (password == null) ZibZipException.PasswordRequired(name) else ZibZipException.WrongPassword(name)
             msg.contains("zip-slip", ignoreCase = true) || msg.contains("traversal", ignoreCase = true) ->
                 ZibZipException.Unsupported("Zip-slip path traversal is unsupported")
+            msg.contains("ENOSPC", ignoreCase = true) || msg.contains("no space left", ignoreCase = true) ->
+                ZibZipException.InsufficientSpace(-1, 0)
             msg.contains("corrupt", ignoreCase = true) || msg.contains("invalid", ignoreCase = true) || msg.contains("bad", ignoreCase = true) ->
                 ZibZipException.CorruptedArchive(name, t)
             msg.contains("unsupported", ignoreCase = true) ->

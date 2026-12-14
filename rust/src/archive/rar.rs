@@ -47,7 +47,7 @@ pub(crate) fn list_rar(
 
 pub(crate) fn extract_rar(
     archive_path: &Path,
-    _dest_dir: &Path,
+    dest_dir: &Path,
     password: Option<&str>,
     match_fn: &impl Fn(&str) -> bool,
     rel_fn: &impl Fn(&str) -> String,
@@ -73,6 +73,7 @@ pub(crate) fn extract_rar(
     let mut done_bytes = 0i64;
     let mut extracted_count = 0i32;
     let pwd_bytes = password.map(|p| p.as_bytes());
+    super::ensure_free_space(dest_dir, total_bytes)?;
     let staged: std::cell::RefCell<Vec<(PathBuf, PathBuf, Option<i64>)>> =
         std::cell::RefCell::new(Vec::new());
 

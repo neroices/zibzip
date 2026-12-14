@@ -89,6 +89,7 @@ pub(crate) fn extract_tar(
     let mut tar = tar::Archive::new(stream);
     let mut extracted_count = 0i32;
     let mut buf = vec![0u8; BUFFER_SIZE];
+    let mut since_space_check = 0i64;
 
     for entry in tar.entries()? {
         if cancel_token.is_cancelled() {
@@ -185,6 +186,11 @@ pub(crate) fn extract_tar(
                 break;
             }
             writer.write_all(&buf[..n])?;
+            since_space_check += n as i64;
+            if since_space_check >= super::SPACE_CHECK_BYTES {
+                since_space_check = 0;
+                super::ensure_free_space(dest_dir, 0)?;
+            }
             let current_done = bytes_read.load(AtomicOrdering::Relaxed).min(total_bytes);
             if on_progress(current_done, total_bytes, &cur_name).is_err() {
                 return Err("Operation cancelled".into());

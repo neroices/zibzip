@@ -16,6 +16,42 @@ pub use format::{ArchiveEntryData, Format, detect_format, strip_format_suffix};
 pub use zip::{add_zip_entries, remove_zip_entries};
 
 pub const BUFFER_SIZE: usize = 256 * 1024;
+pub(crate) const SPACE_CHECK_BYTES: i64 = 8 * 1024 * 1024;
+const FREE_SPACE_MARGIN: u64 = 64 * 1024 * 1024;
+
+pub(crate) fn ensure_free_space(
+    dir: &Path,
+    needed: i64,
+) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+    let Some(free) = free_space(dir) else {
+        return Ok(());
+    };
+    let needed = needed.max(0) as u64;
+    if needed.saturating_add(FREE_SPACE_MARGIN) > free {
+        return Err(format!(
+            "No space left on device: need {} bytes, {} available",
+            needed, free
+        )
+        .into());
+    }
+    Ok(())
+}
+
+#[cfg(unix)]
+fn free_space(dir: &Path) -> Option<u64> {
+    use std::os::unix::ffi::OsStrExt;
+    let c_path = std::ffi::CString::new(dir.as_os_str().as_bytes()).ok()?;
+    let mut stat: libc::statvfs = unsafe { std::mem::zeroed() };
+    if unsafe { libc::statvfs(c_path.as_ptr(), &mut stat) } != 0 {
+        return None;
+    }
+    Some(stat.f_bavail as u64 * stat.f_frsize as u64)
+}
+
+#[cfg(not(unix))]
+fn free_space(_dir: &Path) -> Option<u64> {
+    None
+}
 
 pub(crate) struct TempFileGuard<'a>(pub(crate) &'a Path, pub(crate) bool);
 
@@ -344,6 +380,8 @@ pub fn create_archive(
             }
         }
     }
+
+    ensure_free_space(parent, total_bytes)?;
 
     let result = match format_str.to_ascii_uppercase().as_str() {
         "ZIP" => zip::create_zip(

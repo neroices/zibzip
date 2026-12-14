@@ -1162,6 +1162,7 @@ dependencies = [
  "bzip2",
  "flate2",
  "jni",
+ "libc",
  "lzma-rust2",
  "rars",
  "sevenz-rust2",

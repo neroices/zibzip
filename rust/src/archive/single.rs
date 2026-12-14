@@ -12,7 +12,7 @@ use super::format::{Format, strip_format_suffix};
 
 pub(crate) fn extract_single(
     archive_path: &Path,
-    _dest_dir: &Path,
+    dest_dir: &Path,
     format: Format,
     rel_fn: &impl Fn(&str) -> String,
     resolve_target: &impl Fn(&str, bool) -> Option<PathBuf>,
@@ -56,6 +56,7 @@ pub(crate) fn extract_single(
     let mut guard = super::TempFileGuard(&part, false);
     let mut writer = File::create(&part)?;
     let mut buf = vec![0u8; BUFFER_SIZE];
+    let mut since_space_check = 0i64;
 
     loop {
         if cancel_token.is_cancelled() {
@@ -67,6 +68,11 @@ pub(crate) fn extract_single(
             break;
         }
         writer.write_all(&buf[..n])?;
+        since_space_check += n as i64;
+        if since_space_check >= super::SPACE_CHECK_BYTES {
+            since_space_check = 0;
+            super::ensure_free_space(dest_dir, 0)?;
+        }
         let current_done = bytes_read.load(AtomicOrdering::Relaxed).min(total_bytes);
         if on_progress(current_done, total_bytes, name).is_err() {
             return Err("Operation cancelled".into());

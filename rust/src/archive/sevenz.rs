@@ -98,6 +98,7 @@ pub(crate) fn extract_sevenz(
     let mut done_bytes = 0i64;
     let mut extracted_count = 0i32;
     let mut buf = vec![0u8; BUFFER_SIZE];
+    super::ensure_free_space(dest_dir, total_bytes)?;
 
     let file = File::open(archive_path)?;
     sevenz_rust::decompress_with_extract_fn_and_password(

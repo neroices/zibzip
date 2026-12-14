@@ -767,6 +767,16 @@ fn test_zip_datetime_millis() {
 }
 
 #[test]
+fn test_ensure_free_space_rejects_impossible_size() {
+    let err = super::ensure_free_space(&std::env::temp_dir(), i64::MAX / 2).unwrap_err();
+    assert!(
+        err.to_string().contains("No space left"),
+        "unexpected error: {}",
+        err
+    );
+}
+
+#[test]
 fn test_cancelled_overwrite_keeps_existing_file() {
     let temp_dir = std::env::temp_dir().join(format!(
         "zibzip_overwrite_cancel_{}",
