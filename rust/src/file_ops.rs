@@ -542,19 +542,6 @@ pub fn delete_files(
     cancel_token: crate::CancelToken,
     mut on_progress: impl FnMut(i64, i64, &str) -> Result<(), ()>,
 ) -> Result<i64, std::io::Error> {
-    let mut total_items = 0i64;
-    for p in paths {
-        if let Ok(meta) = p.symlink_metadata() {
-            if meta.file_type().is_symlink() {
-                total_items += 1;
-            } else {
-                for _ in WalkDir::new(p) {
-                    total_items += 1;
-                }
-            }
-        }
-    }
-
     let mut deleted = 0i64;
     for p in paths {
         let meta = match p.symlink_metadata() {
@@ -574,7 +561,7 @@ pub fn delete_files(
                 .unwrap_or_default();
             fs::remove_file(p)?;
             deleted += 1;
-            if on_progress(deleted, total_items, &name).is_err() {
+            if on_progress(deleted, 0, &name).is_err() {
                 return Err(std::io::Error::new(
                     std::io::ErrorKind::Interrupted,
                     "Operation cancelled",
@@ -601,7 +588,7 @@ pub fn delete_files(
                     fs::remove_file(path)?;
                 }
                 deleted += 1;
-                if on_progress(deleted, total_items, &name).is_err() {
+                if on_progress(deleted, 0, &name).is_err() {
                     return Err(std::io::Error::new(
                         std::io::ErrorKind::Interrupted,
                         "Operation cancelled",
@@ -621,7 +608,7 @@ pub fn delete_files(
                 .unwrap_or_default();
             fs::remove_file(p)?;
             deleted += 1;
-            if on_progress(deleted, total_items, &name).is_err() {
+            if on_progress(deleted, 0, &name).is_err() {
                 return Err(std::io::Error::new(
                     std::io::ErrorKind::Interrupted,
                     "Operation cancelled",
