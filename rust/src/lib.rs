@@ -62,11 +62,26 @@ where
     }
 }
 
-fn throw_generic_exception(env: &mut Env, msg: impl AsRef<str>) {
-    let _ = env.throw_new(
-        jni_str!("java/lang/Exception"),
-        JNIString::new(msg.as_ref()),
-    );
+fn throw_archive_exception(env: &mut Env, msg: impl AsRef<str>) {
+    let msg = msg.as_ref();
+    let lower = msg.to_ascii_lowercase();
+    let result = if lower.contains("no such file") || lower.contains("not found") {
+        env.throw_new(
+            jni_str!("java/io/FileNotFoundException"),
+            JNIString::new(msg),
+        )
+    } else if lower.contains("permission denied") || lower.contains("operation not permitted") {
+        env.throw_new(
+            jni_str!("java/lang/SecurityException"),
+            JNIString::new(msg),
+        )
+    } else {
+        env.throw_new(
+            jni_str!("java/util/zip/ZipException"),
+            JNIString::new(msg),
+        )
+    };
+    let _ = result;
 }
 
 #[unsafe(no_mangle)]
@@ -243,7 +258,7 @@ pub extern "system" fn Java_dev_neroices_zibzip_data_NativeArchiveBridge_nativeL
         )) {
             Ok(e) => e,
             Err(err) => {
-                throw_generic_exception(env, err);
+                throw_archive_exception(env, err);
                 return Ok(std::ptr::null_mut());
             }
         };
@@ -397,7 +412,7 @@ pub extern "system" fn Java_dev_neroices_zibzip_data_NativeArchiveBridge_nativeE
                 let msg = e.to_string();
                 let is_cancelled = is_token_cancelled() || msg.contains("cancelled");
                 if !tracker.env.exception_check() && !is_cancelled {
-                    throw_generic_exception(tracker.env, msg);
+                    throw_archive_exception(tracker.env, msg);
                 }
                 Ok(-1)
             }
@@ -479,7 +494,7 @@ pub extern "system" fn Java_dev_neroices_zibzip_data_NativeArchiveBridge_nativeC
                 let msg = e.to_string();
                 let is_cancelled = is_token_cancelled() || msg.contains("cancelled");
                 if !tracker.env.exception_check() && !is_cancelled {
-                    throw_generic_exception(tracker.env, msg);
+                    throw_archive_exception(tracker.env, msg);
                 }
                 Ok(-1)
             }
@@ -546,7 +561,7 @@ pub extern "system" fn Java_dev_neroices_zibzip_data_NativeArchiveBridge_nativeR
                 let msg = e.to_string();
                 let is_cancelled = is_token_cancelled() || msg.contains("cancelled");
                 if !tracker.env.exception_check() && !is_cancelled {
-                    throw_generic_exception(tracker.env, msg);
+                    throw_archive_exception(tracker.env, msg);
                 }
                 Ok(-1)
             }
@@ -628,7 +643,7 @@ pub extern "system" fn Java_dev_neroices_zibzip_data_NativeArchiveBridge_nativeA
                 let msg = e.to_string();
                 let is_cancelled = is_token_cancelled() || msg.contains("cancelled");
                 if !tracker.env.exception_check() && !is_cancelled {
-                    throw_generic_exception(tracker.env, msg);
+                    throw_archive_exception(tracker.env, msg);
                 }
                 Ok(-1)
             }

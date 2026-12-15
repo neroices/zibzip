@@ -236,13 +236,16 @@ class ArchiveManager {
             t is kotlinx.coroutines.CancellationException -> t
             msg.contains("cancel", ignoreCase = true) ->
                 kotlinx.coroutines.CancellationException("Operation cancelled", t)
+            t is ZibZipException -> t
             msg.contains("password", ignoreCase = true) || msg.contains("decrypt", ignoreCase = true) || msg.contains("encrypted", ignoreCase = true) ->
                 if (password == null) ZibZipException.PasswordRequired(name) else ZibZipException.WrongPassword(name)
             msg.contains("zip-slip", ignoreCase = true) || msg.contains("traversal", ignoreCase = true) ->
                 ZibZipException.Unsupported("Zip-slip path traversal is unsupported")
             msg.contains("ENOSPC", ignoreCase = true) || msg.contains("no space left", ignoreCase = true) ->
                 ZibZipException.InsufficientSpace(-1, 0)
-            msg.contains("corrupt", ignoreCase = true) || msg.contains("invalid", ignoreCase = true) || msg.contains("bad", ignoreCase = true) ->
+            t is java.io.FileNotFoundException -> ZibZipException.NotFound(archive.path)
+            t is SecurityException -> ZibZipException.PermissionDenied(archive.path)
+            msg.contains("corrupt", ignoreCase = true) ->
                 ZibZipException.CorruptedArchive(name, t)
             msg.contains("unsupported", ignoreCase = true) ->
                 ZibZipException.Unsupported(msg.ifEmpty { "Unsupported archive format" })
@@ -250,7 +253,6 @@ class ArchiveManager {
                 ZibZipException.PermissionDenied(archive.path)
             msg.contains("not found", ignoreCase = true) ->
                 ZibZipException.NotFound(archive.path)
-            t is ZibZipException -> t
             else -> ZibZipException.CorruptedArchive(name, t)
         }
     }
