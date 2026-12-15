@@ -74,7 +74,7 @@ pub(crate) fn extract_sevenz(
     password: Option<&str>,
     match_fn: &impl Fn(&str) -> bool,
     rel_fn: &impl Fn(&str) -> String,
-    resolve_target: &impl Fn(&str, bool) -> Option<PathBuf>,
+    resolve_target: &impl Fn(&str, bool) -> Result<Option<PathBuf>, String>,
     cancel_token: crate::CancelToken,
     mut on_progress: impl FnMut(i64, i64, &str) -> Result<(), ()>,
 ) -> Result<i32, Box<dyn std::error::Error + Send + Sync>> {
@@ -122,7 +122,9 @@ pub(crate) fn extract_sevenz(
             }
 
             if entry.is_directory {
-                if let Some(target) = resolve_target(&rel, true) {
+                if let Some(target) = resolve_target(&rel, true)
+                    .map_err(|msg| sevenz_rust::Error::Other(msg.into()))?
+                {
                     let _ = super::create_target_dir(&target);
                     if let Ok(canon) = target.canonicalize() {
                         if !canon.starts_with(&dest_canonical) {
@@ -135,7 +137,9 @@ pub(crate) fn extract_sevenz(
                 return Ok(true);
             }
 
-            let target = match resolve_target(&rel, false) {
+            let target = match resolve_target(&rel, false)
+                .map_err(|msg| sevenz_rust::Error::Other(msg.into()))?
+            {
                 Some(t) => t,
                 None => return Ok(true),
             };

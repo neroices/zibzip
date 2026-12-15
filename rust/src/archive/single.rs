@@ -15,7 +15,7 @@ pub(crate) fn extract_single(
     dest_dir: &Path,
     format: Format,
     rel_fn: &impl Fn(&str) -> String,
-    resolve_target: &impl Fn(&str, bool) -> Option<PathBuf>,
+    resolve_target: &impl Fn(&str, bool) -> Result<Option<PathBuf>, String>,
     cancel_token: crate::CancelToken,
     mut on_progress: impl FnMut(i64, i64, &str) -> Result<(), ()>,
 ) -> Result<i32, Box<dyn std::error::Error + Send + Sync>> {
@@ -43,7 +43,7 @@ pub(crate) fn extract_single(
     let stem = strip_format_suffix(&file_name, format);
     let name = if stem.is_empty() { "output" } else { stem };
     let rel = rel_fn(name);
-    let target = match resolve_target(&rel, false) {
+    let target = match resolve_target(&rel, false)? {
         Some(t) => t,
         None => return Ok(0),
     };

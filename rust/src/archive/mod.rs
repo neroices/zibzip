@@ -250,38 +250,38 @@ pub fn extract_archive_with_format(
         }
     };
 
-    let resolve_target = |rel_path: &str, is_dir_entry: bool| -> Option<PathBuf> {
+    let resolve_target = |rel_path: &str, is_dir_entry: bool| -> Result<Option<PathBuf>, String> {
         if rel_path.is_empty() {
-            return None;
+            return Ok(None);
         }
         let rel = Path::new(rel_path);
         // Prevent zip-slip traversal by rejecting parent, root, or prefix components
         for comp in rel.components() {
             match comp {
                 std::path::Component::Normal(_) | std::path::Component::CurDir => {}
-                _ => return None,
+                _ => return Err("Zip-slip path traversal is unsupported".into()),
             }
         }
         let target = dest_dir.join(rel);
 
         let exists = target.symlink_metadata().is_ok();
         if !exists {
-            return Some(target);
+            return Ok(Some(target));
         }
         if target.is_dir() && is_dir_entry {
-            return Some(target);
+            return Ok(Some(target));
         }
 
-        match conflict_policy {
+        Ok(match conflict_policy {
             1 => Some(target), // Overwrite: the extractor stages the replacement first
             2 => None, // Skip
             _ => {
                 // KeepBoth
                 let parent = target.parent().unwrap_or(dest_dir);
-                let file_name = target.file_name()?;
+                let file_name = target.file_name().ok_or("Invalid file name")?;
                 Some(crate::file_ops::unique_child_path(parent, file_name))
             }
-        }
+        })
     };
 
     match format {
