@@ -368,7 +368,11 @@ class FileOperations(private val shizuku: ShizukuFileBridge? = null) {
                 if (!copied || !bridge.exists(target.absolutePath)) {
                     throw ZibZipException.Io("Could not move \"${src.name}\"")
                 }
-                bridge.deletePaths(listOf(src.absolutePath))
+                if (bridge.deletePaths(listOf(src.absolutePath)) == 0) {
+                    throw ZibZipException.Io(
+                        "Copied \"${src.name}\" to the destination, but could not remove the original",
+                    )
+                }
                 moved++
             }
             progress.onProgress(moved.toLong(), total, src.name)
