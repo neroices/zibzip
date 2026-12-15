@@ -1,7 +1,10 @@
 package dev.neroices.zibzip.data
 
+import dev.neroices.zibzip.domain.ProgressListener
 import dev.neroices.zibzip.domain.ZibZipException
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -64,6 +67,29 @@ class FileOperationsTest {
             ops.copy(listOf(src), dest)
 
             assertEquals("deep", File(dest, "tree/n/m/f.txt").readText())
+        }
+    }
+
+    @Test
+    fun copy_cancellationRemovesPartialDestination() {
+        runBlocking {
+            val src = tmp.newFile("large.bin").apply { writeBytes(ByteArray(32 * 1024 * 1024)) }
+            val dest = tmp.newFolder("dest")
+            val token = NativeArchiveBridge.nativeCreateCancelToken()
+            try {
+                val failure = runCatching {
+                    withContext(CancelTokenContext(token)) {
+                        ops.copy(listOf(src), dest, ProgressListener { done, _, _ ->
+                            if (done > 0) NativeArchiveBridge.nativeCancelOperation(token)
+                        })
+                    }
+                }.exceptionOrNull()
+
+                assertTrue(failure is CancellationException)
+                assertTrue(dest.listFiles().isNullOrEmpty())
+            } finally {
+                NativeArchiveBridge.nativeFreeCancelToken(token)
+            }
         }
     }
 

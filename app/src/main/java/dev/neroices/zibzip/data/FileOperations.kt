@@ -149,6 +149,12 @@ class FileOperations(private val shizuku: ShizukuFileBridge? = null) {
             }
             created
         } catch (t: Throwable) {
+            for (file in created) {
+                try {
+                    file.deleteRecursively()
+                } catch (_: Throwable) {
+                }
+            }
             if (job?.isCancelled == true || t is CancellationException || t.message?.contains("cancelled", ignoreCase = true) == true) {
                 throw CancellationException("Operation cancelled", t)
             }
@@ -308,14 +314,24 @@ class FileOperations(private val shizuku: ShizukuFileBridge? = null) {
         }
 
         val total = sources.size.toLong()
-        for (i in sources.indices) {
-            currentCoroutineContext().ensureActive()
-            val src = sources[i]
-            val target = created[i]
-            if (!bridge.copyPath(src.absolutePath, target.absolutePath)) {
-                throw ZibZipException.Io("Could not copy \"${src.name}\"")
+        try {
+            for (i in sources.indices) {
+                currentCoroutineContext().ensureActive()
+                val src = sources[i]
+                val target = created[i]
+                if (!bridge.copyPath(src.absolutePath, target.absolutePath)) {
+                    throw ZibZipException.Io("Could not copy \"${src.name}\"")
+                }
+                progress.onProgress((i + 1).toLong(), total, src.name)
             }
-            progress.onProgress((i + 1).toLong(), total, src.name)
+        } catch (t: Throwable) {
+            for (file in created) {
+                try {
+                    bridge.deletePaths(listOf(file.absolutePath))
+                } catch (_: Throwable) {
+                }
+            }
+            throw t
         }
         return created
     }
