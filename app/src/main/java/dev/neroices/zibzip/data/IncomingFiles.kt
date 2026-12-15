@@ -12,6 +12,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
+import java.util.UUID
 
 /**
  * Copies files handed over by other apps into the cache so every viewer keeps working on real paths.
@@ -55,7 +56,7 @@ object IncomingFiles {
                 mime = resolver.getType(uri),
                 head = head.copyOf(headLength),
             )
-            val dir = File(directory(context), System.currentTimeMillis().toString()).apply { mkdirs() }
+            val dir = File(directory(context), UUID.randomUUID().toString()).apply { mkdirs() }
             val file = File(dir, name)
             try {
                 file.outputStream().use { output ->
