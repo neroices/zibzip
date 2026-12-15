@@ -108,6 +108,7 @@ class ArchiveManager {
 
         val sourcePaths = sources.map { it.absolutePath }.toTypedArray()
         val job = currentCoroutineContext()[Job]
+        val outputExisted = output.exists()
 
         try {
             val bytes = withCancelToken { cancelToken ->
@@ -132,11 +133,13 @@ class ArchiveManager {
             File("${output.path}.part").delete()
             File(output.parentFile, "${output.name}.part").delete()
             if (job?.isCancelled == true || t is CancellationException || t.message?.contains("cancelled", ignoreCase = true) == true) {
+                if (!outputExisted) output.delete()
                 throw CancellationException("Operation cancelled", t)
             }
             throw mapArchiveError(output, password, t)
         } finally {
             if (job?.isCancelled == true) {
+                if (!outputExisted) output.delete()
                 File("${output.path}.part").delete()
                 File(output.parentFile, "${output.name}.part").delete()
             }
