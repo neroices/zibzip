@@ -2,6 +2,7 @@ package dev.neroices.zibzip.data
 
 import dev.neroices.zibzip.domain.ProgressListener
 import dev.neroices.zibzip.domain.ZibZipException
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
@@ -163,24 +164,30 @@ class TrashManager(
             }
 
             // 3. Fallback: Copy via native streaming, rename to id, then delete original
+            var removeOriginalError: Throwable? = null
             if (!success) {
-                try {
-                    val copied = fileOps.copy(listOf(file), filesDir, progress)
-                    val copiedFile = copied.firstOrNull()
-                    if (copiedFile != null && copiedFile.exists()) {
-                        if (copiedFile != trashFile) {
-                            copiedFile.renameTo(trashFile)
-                        }
-                        if (trashFile.exists()) {
-                            fileOps.delete(listOf(file), progress)
-                            success = true
-                        } else {
-                            fileOps.delete(listOf(copiedFile), ProgressListener.None)
-                        }
+                val copiedFile = try {
+                    fileOps.copy(listOf(file), filesDir, progress).firstOrNull()
+                } catch (t: Throwable) {
+                    if (t is CancellationException) throw t
+                    null
+                }
+                if (copiedFile != null && copiedFile.exists()) {
+                    if (copiedFile != trashFile && !copiedFile.renameTo(trashFile)) {
+                        throw ZibZipException.Io(
+                            "Copied \"$originalName\" to trash, but could not finalize it",
+                        )
                     }
-                } catch (_: Throwable) {
-                    success = false
-                    trashFile.deleteRecursively()
+                    success = true
+                    try {
+                        fileOps.delete(listOf(file), progress)
+                    } catch (t: Throwable) {
+                        if (t is CancellationException) throw t
+                        removeOriginalError = ZibZipException.Io(
+                            "Copied \"$originalName\" to trash, but could not remove the original",
+                            t,
+                        )
+                    }
                 }
             }
 
@@ -216,6 +223,7 @@ class TrashManager(
                     moved++
                 }
             }
+            removeOriginalError?.let { throw it }
         }
         progress.onProgress(total.toLong(), total.toLong(), "")
         moved

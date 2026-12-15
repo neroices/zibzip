@@ -1,10 +1,12 @@
 package dev.neroices.zibzip.data
 
 import dev.neroices.zibzip.domain.ProgressListener
+import dev.neroices.zibzip.domain.ZibZipException
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeFalse
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -44,6 +46,27 @@ class TrashManagerTest {
         assertFalse(item.isDirectory)
         assertTrue(item.trashFile.exists())
         assertEquals("hello world", item.trashFile.readText())
+    }
+
+    @Test
+    fun moveToTrash_keepsCopy_whenOriginalCannotBeDeleted() = runBlocking {
+        assumeFalse(System.getProperty("user.name") == "root")
+
+        val locked = tmp.newFolder("locked")
+        val source = File(locked, "note.txt").apply { writeText("keep me") }
+        assertTrue(locked.setWritable(false))
+
+        try {
+            val failure = runCatching { trashManager.moveToTrash(listOf(source)) }.exceptionOrNull()
+            assertTrue(failure is ZibZipException.Io)
+            assertEquals("keep me", source.readText())
+
+            val items = trashManager.listTrash()
+            assertEquals(1, items.size)
+            assertEquals("keep me", items.first().trashFile.readText())
+        } finally {
+            locked.setWritable(true)
+        }
     }
 
     @Test
