@@ -15,6 +15,12 @@
   },
   "packageRules": [
     { "matchManagers": ["cargo"], "commitMessagePrefix": "cargo:" },
+    {
+      "matchManagers": ["cargo"],
+      "matchPackageNames": ["bzip2"],
+      "abandonmentThreshold": null,
+      "description": "bzip2 is a thin wrapper; libbz2-rs-sys still ships releases"
+    },
     { "matchManagers": ["gradle"], "commitMessagePrefix": "gradle:" },
     { "matchManagers": ["github-actions"], "commitMessagePrefix": "ci:" },
     {
