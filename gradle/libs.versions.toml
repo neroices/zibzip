@@ -12,7 +12,7 @@ robolectric = "4.18.1"
 detekt = "2.0.0-alpha.8"
 media3 = "1.11.1"
 soraEditor = "0.24.7"
-haze = "2.2.0"
+haze = "2.3.0"
 shizuku = "13.1.5"
 
 [libraries]
