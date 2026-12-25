@@ -1,6 +1,8 @@
+use std::cell::RefCell;
 use std::fs::{self, File};
-use std::io::{BufReader, BufWriter, Read, Write};
+use std::io::{BufReader, BufWriter, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 use walkdir::WalkDir;
 use zip::write::SimpleFileOptions;
 use zip::{ZipArchive, ZipWriter};
@@ -8,6 +10,55 @@ use zip::{ZipArchive, ZipWriter};
 use super::BUFFER_SIZE;
 use super::format::{ArchiveEntryData, normalize_entry_path};
 use super::TempFileGuard;
+
+struct ZipCopyState<F> {
+    cancel_token: crate::CancelToken,
+    done_bytes: i64,
+    total_bytes: i64,
+    current_name: String,
+    on_progress: F,
+}
+
+struct ZipCopyWriter<W, F> {
+    inner: W,
+    state: Rc<RefCell<ZipCopyState<F>>>,
+}
+
+impl<W: Write, F: FnMut(i64, i64, &str) -> Result<(), ()>> Write for ZipCopyWriter<W, F> {
+    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+        let state_handle = Rc::clone(&self.state);
+        let mut state = state_handle.borrow_mut();
+        let ZipCopyState {
+            cancel_token,
+            done_bytes,
+            total_bytes,
+            current_name,
+            on_progress,
+        } = &mut *state;
+        if cancel_token.is_cancelled() {
+            return Err(std::io::Error::other("Operation cancelled"));
+        }
+        let n = self.inner.write(buf)?;
+        if n > 0 {
+            *done_bytes += n as i64;
+            let reported = (*done_bytes).min((*total_bytes).max(0));
+            if on_progress(reported, *total_bytes, current_name.as_str()).is_err() {
+                return Err(std::io::Error::other("Operation cancelled"));
+            }
+        }
+        Ok(n)
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        self.inner.flush()
+    }
+}
+
+impl<W: Seek, F> Seek for ZipCopyWriter<W, F> {
+    fn seek(&mut self, pos: SeekFrom) -> std::io::Result<u64> {
+        self.inner.seek(pos)
+    }
+}
 
 pub(crate) fn datetime_millis(dt: zip::DateTime) -> i64 {
     let (year, month, day) = (dt.year() as i64, dt.month() as i64, dt.day() as i64);
@@ -315,7 +366,7 @@ pub fn remove_zip_entries(
     archive_path: &Path,
     paths_to_remove: &[String],
     cancel_token: crate::CancelToken,
-    mut on_progress: impl FnMut(i64, i64, &str) -> Result<(), ()>,
+    on_progress: impl FnMut(i64, i64, &str) -> Result<(), ()>,
 ) -> Result<i32, Box<dyn std::error::Error + Send + Sync>> {
     let part_name = format!(
         "{}.tmp_edit",
@@ -328,13 +379,35 @@ pub fn remove_zip_entries(
     let mut guard = TempFileGuard(&part_path, false);
     let file = File::open(archive_path)?;
     let mut zip_in = ZipArchive::new(BufReader::with_capacity(BUFFER_SIZE, file))?;
-    let out_file = File::create(&part_path)?;
-    let mut zip_out = ZipWriter::new(BufWriter::with_capacity(BUFFER_SIZE, out_file));
 
-    let total = zip_in.len();
+    let mut total_bytes = 0i64;
+    for i in 0..zip_in.len() {
+        let entry = zip_in.by_index_raw(i)?;
+        let name = normalize_entry_path(&entry.name()?);
+        let remove = paths_to_remove
+            .iter()
+            .any(|p| name == *p || name.starts_with(&format!("{}/", p)));
+        if !remove {
+            total_bytes += entry.compressed_size() as i64;
+        }
+    }
+
+    let state = Rc::new(RefCell::new(ZipCopyState {
+        cancel_token,
+        done_bytes: 0,
+        total_bytes,
+        current_name: String::new(),
+        on_progress,
+    }));
+    let out_file = File::create(&part_path)?;
+    let writer = ZipCopyWriter {
+        inner: BufWriter::with_capacity(BUFFER_SIZE, out_file),
+        state: Rc::clone(&state),
+    };
+    let mut zip_out = ZipWriter::new(writer);
     let mut removed_count = 0i32;
 
-    for i in 0..total {
+    for i in 0..zip_in.len() {
         if cancel_token.is_cancelled() {
             return Err("Operation cancelled".into());
         }
@@ -348,15 +421,19 @@ pub fn remove_zip_entries(
 
         if remove {
             removed_count += 1;
-            let _ = on_progress(i as i64 + 1, total as i64, &name);
             continue;
         }
 
+        state.borrow_mut().current_name = name;
         zip_out.raw_copy_file(entry)?;
-        let _ = on_progress(i as i64 + 1, total as i64, &name);
     }
 
-    zip_out.finish()?;
+    if cancel_token.is_cancelled() {
+        return Err("Operation cancelled".into());
+    }
+    let mut writer = zip_out.finish()?;
+    writer.flush()?;
+    drop(writer);
     fs::rename(&part_path, archive_path)?;
     guard.1 = true;
     Ok(removed_count)
@@ -369,7 +446,7 @@ pub fn add_zip_entries(
     level: i32,
     password: Option<&str>,
     cancel_token: crate::CancelToken,
-    mut on_progress: impl FnMut(i64, i64, &str) -> Result<(), ()>,
+    on_progress: impl FnMut(i64, i64, &str) -> Result<(), ()>,
 ) -> Result<i32, Box<dyn std::error::Error + Send + Sync>> {
     let part_name = format!(
         "{}.tmp_edit",
@@ -382,21 +459,28 @@ pub fn add_zip_entries(
     let mut guard = TempFileGuard(&part_path, false);
     let file = File::open(archive_path)?;
     let mut zip_in = ZipArchive::new(BufReader::with_capacity(BUFFER_SIZE, file))?;
-    let out_file = File::create(&part_path)?;
-    let mut zip_out = ZipWriter::new(BufWriter::with_capacity(BUFFER_SIZE, out_file));
 
     let mut buf = vec![0u8; BUFFER_SIZE];
     let inner_clean = inner_dir.trim_matches('/');
 
     // Collect paths to be added so we don't write duplicate entries
     let mut new_entry_paths = std::collections::HashSet::new();
+    let mut source_bytes = 0i64;
     for src in source_paths {
         let root_parent = src.parent().unwrap_or(src);
-        for entry in WalkDir::new(src).into_iter().flatten() {
+        for entry in WalkDir::new(src) {
+            if cancel_token.is_cancelled() {
+                return Err("Operation cancelled".into());
+            }
+            let entry = entry?;
             let entry_path = entry.path();
             if entry_path == part_path || entry_path == archive_path {
                 continue;
             }
+            if entry.file_type().is_file()
+                && let Ok(meta) = entry.metadata() {
+                    source_bytes += meta.len() as i64;
+                }
             let rel_from_root = entry_path
                 .strip_prefix(root_parent)
                 .unwrap_or(entry_path);
@@ -410,6 +494,29 @@ pub fn add_zip_entries(
         }
     }
 
+    let mut total_bytes = source_bytes;
+    for i in 0..zip_in.len() {
+        let entry = zip_in.by_index_raw(i)?;
+        let name = normalize_entry_path(&entry.name()?);
+        if !new_entry_paths.contains(&name) {
+            total_bytes += entry.compressed_size() as i64;
+        }
+    }
+
+    let state = Rc::new(RefCell::new(ZipCopyState {
+        cancel_token,
+        done_bytes: 0,
+        total_bytes,
+        current_name: String::new(),
+        on_progress,
+    }));
+    let out_file = File::create(&part_path)?;
+    let writer = ZipCopyWriter {
+        inner: BufWriter::with_capacity(BUFFER_SIZE, out_file),
+        state: Rc::clone(&state),
+    };
+    let mut zip_out = ZipWriter::new(writer);
+
     // First copy existing entries with raw copying (preserves encryption/compression)
     for i in 0..zip_in.len() {
         if cancel_token.is_cancelled() {
@@ -421,6 +528,7 @@ pub fn add_zip_entries(
         if new_entry_paths.contains(&name) {
             continue;
         }
+        state.borrow_mut().current_name = name;
         zip_out.raw_copy_file(entry)?;
     }
 
@@ -472,8 +580,9 @@ pub fn add_zip_entries(
             if !seen_new_paths.insert(normalize_entry_path(&rel)) {
                 continue;
             }
+            let name = entry.file_name().to_string_lossy().to_string();
+            state.borrow_mut().current_name = name;
 
-            let name = entry.file_name().to_string_lossy();
             let entry_options = {
                 let mut o = match entry.metadata().ok().and_then(|m| m.modified().ok()).and_then(zip_datetime) {
                     Some(modified) => options.last_modified_time(modified),
@@ -490,6 +599,9 @@ pub fn add_zip_entries(
                 zip_out.start_file(rel, entry_options)?;
                 let mut reader = BufReader::with_capacity(BUFFER_SIZE, File::open(entry.path())?);
                 loop {
+                    if cancel_token.is_cancelled() {
+                        return Err("Operation cancelled".into());
+                    }
                     let n = reader.read(&mut buf)?;
                     if n == 0 {
                         break;
@@ -497,12 +609,16 @@ pub fn add_zip_entries(
                     zip_out.write_all(&buf[..n])?;
                 }
                 added_count += 1;
-                let _ = on_progress(added_count as i64, source_paths.len() as i64, &name);
             }
         }
     }
 
-    zip_out.finish()?;
+    if cancel_token.is_cancelled() {
+        return Err("Operation cancelled".into());
+    }
+    let mut writer = zip_out.finish()?;
+    writer.flush()?;
+    drop(writer);
     fs::rename(&part_path, archive_path)?;
     guard.1 = true;
     Ok(added_count)

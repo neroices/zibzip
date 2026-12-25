@@ -1289,3 +1289,82 @@ fn test_tar_xz_cancel_during_compression_cleans_temp() {
 
     let _ = fs::remove_dir_all(&temp_dir);
 }
+
+#[test]
+fn test_zip_edit_cancellation_interrupts_large_copy() {
+    let temp_dir = std::env::temp_dir().join(format!(
+        "zibzip_zip_edit_cancel_{}",
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    fs::create_dir_all(&temp_dir).unwrap();
+    let big_file = temp_dir.join("big.bin");
+    fs::write(&big_file, vec![5u8; 1024 * 1024]).unwrap();
+
+    let zip_path = temp_dir.join("data.zip");
+    create_archive(
+        &[big_file.clone()],
+        &zip_path,
+        "ZIP",
+        0,
+        None,
+        CancelToken::null(),
+        |_, _, _| Ok(()),
+    )
+    .unwrap();
+    let before = list_entries(&zip_path, None).unwrap();
+    assert_eq!(before.len(), 1);
+
+    let remove_res = remove_zip_entries(
+        &zip_path,
+        &["missing.txt".to_string()],
+        CancelToken::null(),
+        |_, _, _| Err(()),
+    );
+    assert!(remove_res.is_err(), "remove must stop when progress fails");
+    let after_remove = list_entries(&zip_path, None).unwrap();
+    assert_eq!(after_remove.len(), 1);
+    assert!(!temp_dir.join("data.zip.tmp_edit").exists());
+
+    let add_res = add_zip_entries(
+        &zip_path,
+        "",
+        &[big_file.clone()],
+        0,
+        None,
+        CancelToken::null(),
+        |_, _, _| Err(()),
+    );
+    assert!(add_res.is_err(), "add must stop when progress fails");
+    let after_add = list_entries(&zip_path, None).unwrap();
+    assert_eq!(after_add.len(), 1);
+    assert!(!temp_dir.join("data.zip.tmp_edit").exists());
+
+    let empty_zip = temp_dir.join("empty.zip");
+    create_archive(
+        &[],
+        &empty_zip,
+        "ZIP",
+        0,
+        None,
+        CancelToken::null(),
+        |_, _, _| Ok(()),
+    )
+    .unwrap();
+    let append_res = add_zip_entries(
+        &empty_zip,
+        "",
+        &[big_file],
+        0,
+        None,
+        CancelToken::null(),
+        |_, _, _| Err(()),
+    );
+    assert!(append_res.is_err(), "append must stop when progress fails");
+    assert!(list_entries(&empty_zip, None).unwrap().is_empty());
+    assert!(!temp_dir.join("empty.zip.tmp_edit").exists());
+
+    let _ = fs::remove_dir_all(&temp_dir);
+}
