@@ -232,6 +232,7 @@ pub(crate) fn create_tar(
         let writer = BufWriter::with_capacity(BUFFER_SIZE, tar_file);
         let mut tar = tar::Builder::new(writer);
         let mut written_bytes = 0i64;
+        let mut seen_entries = std::collections::HashSet::new();
 
         for src in sources {
             let root_parent = src.parent().unwrap_or(src);
@@ -250,6 +251,10 @@ pub(crate) fn create_tar(
                 let rel = entry_path
                     .strip_prefix(root_parent)
                     .unwrap_or(entry_path);
+                let rel_key = rel.to_string_lossy().replace('\\', "/");
+                if !seen_entries.insert(rel_key) {
+                    continue;
+                }
 
                 if entry.file_type().is_dir() {
                     tar.append_dir(rel, entry.path())?;
@@ -375,6 +380,7 @@ fn write_tar_entries<W: Write>(
     on_progress: &mut impl FnMut(i64, i64, &str) -> Result<(), ()>,
 ) -> Result<i64, Box<dyn std::error::Error + Send + Sync>> {
     let mut written_bytes = 0i64;
+    let mut seen_entries = std::collections::HashSet::new();
     for src in sources {
         let root_parent = src.parent().unwrap_or(src);
 
@@ -391,6 +397,10 @@ fn write_tar_entries<W: Write>(
             let rel = entry_path
                 .strip_prefix(root_parent)
                 .unwrap_or(entry_path);
+            let rel_key = rel.to_string_lossy().replace('\\', "/");
+            if !seen_entries.insert(rel_key) {
+                continue;
+            }
 
             if entry.file_type().is_dir() {
                 tar.append_dir(rel, entry.path())?;

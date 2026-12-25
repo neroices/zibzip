@@ -219,6 +219,7 @@ pub(crate) fn create_sevenz(
 ) -> Result<i64, Box<dyn std::error::Error + Send + Sync>> {
     let mut writer = sevenz_rust::ArchiveWriter::create(part_path)?;
     let mut written_bytes = 0i64;
+    let mut seen_entries = std::collections::HashSet::new();
 
     for src in sources {
         let root_parent = src.parent().unwrap_or(src);
@@ -237,7 +238,7 @@ pub(crate) fn create_sevenz(
                 .strip_prefix(root_parent)
                 .unwrap_or(entry_path);
             let rel_str = rel.to_string_lossy().replace('\\', "/");
-            if rel_str.is_empty() {
+            if rel_str.is_empty() || !seen_entries.insert(rel_str.clone()) {
                 continue;
             }
 

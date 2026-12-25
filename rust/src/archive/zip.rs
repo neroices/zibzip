@@ -237,6 +237,7 @@ pub(crate) fn create_zip(
 
     let mut written_bytes = 0i64;
     let mut buf = vec![0u8; BUFFER_SIZE];
+    let mut seen_entries = std::collections::HashSet::new();
 
     for src in sources {
         let root_parent = src.parent().unwrap_or(src);
@@ -255,6 +256,9 @@ pub(crate) fn create_zip(
                 .strip_prefix(root_parent)
                 .unwrap_or(entry_path);
             let rel_str = rel.to_string_lossy().replace('\\', "/");
+            if !seen_entries.insert(rel_str.clone()) {
+                continue;
+            }
 
             if entry.file_type().is_dir() {
                 let entry_options = {
@@ -441,6 +445,7 @@ pub fn add_zip_entries(
         }
 
     let mut added_count = 0i32;
+    let mut seen_new_paths = std::collections::HashSet::new();
 
     for src in source_paths {
         let root_parent = src.parent().unwrap_or(src);
@@ -464,6 +469,9 @@ pub fn add_zip_entries(
             } else {
                 format!("{}/{}", inner_clean, rel_str.trim_start_matches('/'))
             };
+            if !seen_new_paths.insert(normalize_entry_path(&rel)) {
+                continue;
+            }
 
             let name = entry.file_name().to_string_lossy();
             let entry_options = {

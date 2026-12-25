@@ -1081,3 +1081,106 @@ fn test_extract_rejects_symlink_parent_escape() {
 
     let _ = fs::remove_dir_all(&temp_dir);
 }
+
+#[test]
+fn test_create_deduplicates_same_named_sources() {
+    let temp_dir = std::env::temp_dir().join(format!(
+        "zibzip_dedup_{}",
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    let dir_a = temp_dir.join("a");
+    let dir_b = temp_dir.join("b");
+    fs::create_dir_all(&dir_a).unwrap();
+    fs::create_dir_all(&dir_b).unwrap();
+    let first = dir_a.join("same.txt");
+    let second = dir_b.join("same.txt");
+    fs::write(&first, b"first").unwrap();
+    fs::write(&second, b"second").unwrap();
+
+    for (name, format) in [
+        ("out.zip", "ZIP"),
+        ("out.tar", "TAR"),
+        ("out.tar.xz", "TAR.XZ"),
+        ("out.7z", "7Z"),
+    ] {
+        let archive_path = temp_dir.join(name);
+        create_archive(
+            &[first.clone(), second.clone()],
+            &archive_path,
+            format,
+            1,
+            None,
+            CancelToken::null(),
+            |_, _, _| Ok(()),
+        )
+        .unwrap_or_else(|e| panic!("{} creation failed: {}", format, e));
+
+        let entries = list_entries(&archive_path, None).unwrap();
+        let same: Vec<_> = entries.iter().filter(|e| e.path == "same.txt").collect();
+        assert_eq!(same.len(), 1, "{} wrote duplicate paths", format);
+
+        let dest_dir = temp_dir.join(format!("dest_{format}"));
+        extract_archive(
+            &archive_path,
+            &dest_dir,
+            None,
+            "",
+            None,
+            0,
+            CancelToken::null(),
+            |_, _, _| Ok(()),
+        )
+        .unwrap();
+        assert_eq!(fs::read(dest_dir.join("same.txt")).unwrap(), b"first");
+    }
+
+    let init_file = temp_dir.join("init.txt");
+    fs::write(&init_file, b"initial").unwrap();
+    let zip_path = temp_dir.join("edit.zip");
+    create_archive(
+        &[init_file],
+        &zip_path,
+        "ZIP",
+        0,
+        None,
+        CancelToken::null(),
+        |_, _, _| Ok(()),
+    )
+    .unwrap();
+    let added_a = dir_a.join("added.txt");
+    let added_b = dir_b.join("added.txt");
+    fs::write(&added_a, b"first added").unwrap();
+    fs::write(&added_b, b"second added").unwrap();
+    let added = add_zip_entries(
+        &zip_path,
+        "",
+        &[added_a, added_b],
+        0,
+        None,
+        CancelToken::null(),
+        |_, _, _| Ok(()),
+    )
+    .unwrap();
+    assert_eq!(added, 1);
+    let entries = list_entries(&zip_path, None).unwrap();
+    let added_matches: Vec<_> = entries.iter().filter(|e| e.path == "added.txt").collect();
+    assert_eq!(added_matches.len(), 1);
+    let dest_dir = temp_dir.join("dest_added");
+    extract_archive(
+        &zip_path,
+        &dest_dir,
+        None,
+        "",
+        None,
+        0,
+        CancelToken::null(),
+        |_, _, _| Ok(()),
+    )
+    .unwrap();
+    assert_eq!(fs::read(dest_dir.join("added.txt")).unwrap(), b"first added");
+
+    let _ = fs::remove_dir_all(&temp_dir);
+}
