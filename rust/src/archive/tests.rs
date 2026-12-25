@@ -1026,3 +1026,58 @@ fn test_extract_name_containing_double_dots() {
 
     let _ = fs::remove_dir_all(&temp_dir);
 }
+
+#[test]
+#[cfg(unix)]
+fn test_extract_rejects_symlink_parent_escape() {
+    let temp_dir = std::env::temp_dir().join(format!(
+        "zibzip_symlink_parent_{}",
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    let src_root = temp_dir.join("src");
+    let escape_dir = src_root.join("escape");
+    fs::create_dir_all(&escape_dir).unwrap();
+    fs::write(escape_dir.join("pwned.txt"), b"escaped").unwrap();
+
+    for (archive_name, format) in [("trap.zip", "ZIP"), ("trap.tar", "TAR")] {
+        let archive_path = temp_dir.join(archive_name);
+        create_archive(
+            &[escape_dir.clone()],
+            &archive_path,
+            format,
+            0,
+            None,
+            CancelToken::null(),
+            |_, _, _| Ok(()),
+        )
+        .unwrap();
+
+        let dest_dir = temp_dir.join(format!("dest_{format}"));
+        let outside = temp_dir.join(format!("outside_{format}"));
+        fs::create_dir_all(&dest_dir).unwrap();
+        fs::create_dir_all(&outside).unwrap();
+        std::os::unix::fs::symlink(&outside, dest_dir.join("escape")).unwrap();
+
+        let res = extract_archive(
+            &archive_path,
+            &dest_dir,
+            None,
+            "",
+            None,
+            0,
+            CancelToken::null(),
+            |_, _, _| Ok(()),
+        );
+        assert!(res.is_err(), "{} must reject writes through escaping symlink", format);
+        assert!(
+            !outside.join("pwned.txt").exists(),
+            "{} escaped the destination directory",
+            format
+        );
+    }
+
+    let _ = fs::remove_dir_all(&temp_dir);
+}

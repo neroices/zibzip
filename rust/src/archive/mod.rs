@@ -93,6 +93,29 @@ pub(crate) fn create_target_dir(target: &Path) -> std::io::Result<()> {
     fs::create_dir_all(target)
 }
 
+pub(crate) fn ensure_parent_within_destination(
+    dest_dir: &Path,
+    dest_canonical: &Path,
+    target: &Path,
+) -> Result<(), String> {
+    let mut ancestor = target.parent().unwrap_or(dest_dir);
+    loop {
+        match ancestor.canonicalize() {
+            Ok(canonical) if canonical.starts_with(dest_canonical) => return Ok(()),
+            Ok(_) => return Err("Zip-slip path traversal is unsupported".into()),
+            Err(_) => {
+                if ancestor == dest_dir {
+                    return Err("Could not resolve extraction destination".into());
+                }
+                match ancestor.parent() {
+                    Some(parent) if parent.starts_with(dest_dir) => ancestor = parent,
+                    _ => return Err("Zip-slip path traversal is unsupported".into()),
+                }
+            }
+        }
+    }
+}
+
 pub(crate) fn set_modified(path: &Path, millis: Option<i64>) {
     let Some(millis) = millis.filter(|m| *m > 0) else {
         return;
@@ -250,6 +273,7 @@ pub fn extract_archive_with_format(
         }
     };
 
+    let dest_canonical = dest_dir.canonicalize()?;
     let resolve_target = |rel_path: &str, is_dir_entry: bool| -> Result<Option<PathBuf>, String> {
         if rel_path.is_empty() {
             return Ok(None);
@@ -263,6 +287,7 @@ pub fn extract_archive_with_format(
             }
         }
         let target = dest_dir.join(rel);
+        ensure_parent_within_destination(dest_dir, &dest_canonical, &target)?;
 
         let exists = target.symlink_metadata().is_ok();
         if !exists {
