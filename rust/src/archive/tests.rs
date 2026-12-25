@@ -1246,3 +1246,46 @@ fn test_tar_extract_hard_link_entry() {
 
     let _ = fs::remove_dir_all(&temp_dir);
 }
+
+#[test]
+fn test_tar_xz_cancel_during_compression_cleans_temp() {
+    let temp_dir = std::env::temp_dir().join(format!(
+        "zibzip_tar_xz_cancel_{}",
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    fs::create_dir_all(&temp_dir).unwrap();
+    let source = temp_dir.join("large.bin");
+    let source_len = 1024 * 1024;
+    fs::write(&source, vec![3u8; source_len]).unwrap();
+    let archive_path = temp_dir.join("cancel.tar.xz");
+
+    let res = create_archive(
+        &[source],
+        &archive_path,
+        "TAR.XZ",
+        1,
+        None,
+        CancelToken::null(),
+        |done, _, _| {
+            if done > source_len as i64 {
+                Err(())
+            } else {
+                Ok(())
+            }
+        },
+    );
+    assert!(res.is_err(), "cancellation during XZ compression must fail");
+    assert!(!archive_path.exists());
+    let leftovers: Vec<String> = fs::read_dir(&temp_dir)
+        .unwrap()
+        .filter_map(|e| e.ok())
+        .map(|e| e.file_name().to_string_lossy().to_string())
+        .filter(|name| name.starts_with("cancel.tar.xz"))
+        .collect();
+    assert!(leftovers.is_empty(), "temporary files left behind: {:?}", leftovers);
+
+    let _ = fs::remove_dir_all(&temp_dir);
+}

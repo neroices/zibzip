@@ -255,6 +255,8 @@ pub(crate) fn create_tar(
     on_progress: &mut impl FnMut(i64, i64, &str) -> Result<(), ()>,
 ) -> Result<i64, Box<dyn std::error::Error + Send + Sync>> {
     if format_str.to_ascii_uppercase().as_str() == "TAR.XZ" {
+        let work_dir = part_path.parent().unwrap_or(Path::new("."));
+        super::ensure_free_space(work_dir, total_bytes.saturating_mul(2))?;
         let tar_temp_path = part_path.with_extension("tar.tmp");
         let tar_guard = TempFileGuard(&tar_temp_path, false);
         let tar_file = File::create(&tar_temp_path)?;
@@ -316,17 +318,44 @@ pub(crate) fn create_tar(
         let mut writer = tar.into_inner()?;
         writer.flush()?;
         drop(writer);
+        let temp_len = fs::metadata(&tar_temp_path)?.len() as i64;
+        let compression_total = total_bytes.saturating_add(temp_len);
+        let out_name = output_path
+            .file_name()
+            .map(|n| n.to_string_lossy().to_string())
+            .unwrap_or_default();
         let mut tar_reader = BufReader::with_capacity(BUFFER_SIZE, File::open(&tar_temp_path)?);
         let out_file = File::create(part_path)?;
         let mut xz_writer = lzma_rust2::XzWriter::new(
             BufWriter::with_capacity(BUFFER_SIZE, out_file),
             lzma_rust2::XzOptions::with_preset(level.clamp(0, 9) as u32),
         )?;
-        std::io::copy(&mut tar_reader, &mut xz_writer)?;
+        let mut copy_buf = vec![0u8; BUFFER_SIZE];
+        let mut copied_bytes = 0i64;
+        loop {
+            if cancel_token.is_cancelled() {
+                return Err("Operation cancelled".into());
+            }
+            let n = tar_reader.read(&mut copy_buf)?;
+            if n == 0 {
+                break;
+            }
+            xz_writer.write_all(&copy_buf[..n])?;
+            copied_bytes += n as i64;
+            let done = total_bytes
+                .saturating_add(copied_bytes)
+                .min(compression_total);
+            if on_progress(done, compression_total, &out_name).is_err() {
+                return Err("Operation cancelled".into());
+            }
+        }
         let mut w = xz_writer.finish()?;
         w.flush()?;
         drop(tar_reader);
         drop(tar_guard);
+        if on_progress(compression_total, compression_total, &out_name).is_err() {
+            return Err("Operation cancelled".into());
+        }
         return Ok(written_bytes);
     }
 
