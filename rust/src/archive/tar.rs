@@ -147,6 +147,35 @@ pub(crate) fn extract_tar(
             }
         }
 
+        if header.entry_type().is_hard_link() {
+            let link_target = entry
+                .link_name()?
+                .ok_or("TAR hard link is missing its target")?;
+            if !safe_link_target(&link_target) {
+                return Err("Zip-slip path traversal is unsupported".into());
+            }
+            let link_rel = rel_fn(&normalize_entry_path(&link_target.to_string_lossy()));
+            if link_rel.is_empty() {
+                return Err("TAR hard link target is empty".into());
+            }
+            let link_src = dest_dir.join(&link_rel);
+            super::ensure_parent_within_destination(dest_dir, &dest_canonical, &link_src)?;
+            let link_canonical = link_src
+                .canonicalize()
+                .map_err(|_| "TAR hard link target is missing")?;
+            if !link_canonical.starts_with(&dest_canonical) {
+                return Err("Zip-slip path traversal is unsupported".into());
+            }
+            let part = super::part_path(&target);
+            let mut guard = super::TempFileGuard(&part, false);
+            let _ = fs::remove_file(&part);
+            fs::hard_link(&link_src, &part)?;
+            super::commit_part(&part, &target)?;
+            guard.1 = true;
+            extracted_count += 1;
+            continue;
+        }
+
         if header.entry_type().is_symlink() {
             if let Ok(Some(link_target)) = entry.link_name() {
                 if !safe_link_target(&link_target) {

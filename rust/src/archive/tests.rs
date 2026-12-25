@@ -1184,3 +1184,65 @@ fn test_create_deduplicates_same_named_sources() {
 
     let _ = fs::remove_dir_all(&temp_dir);
 }
+
+#[test]
+fn test_tar_extract_hard_link_entry() {
+    let temp_dir = std::env::temp_dir().join(format!(
+        "zibzip_hardlink_{}",
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    fs::create_dir_all(&temp_dir).unwrap();
+    let tar_path = temp_dir.join("links.tar");
+    {
+        let tar_file = fs::File::create(&tar_path).unwrap();
+        let mut builder = ::tar::Builder::new(tar_file);
+
+        let mut header = ::tar::Header::new_gnu();
+        header.set_size(11);
+        header.set_mode(0o644);
+        header.set_entry_type(::tar::EntryType::Regular);
+        header.set_cksum();
+        builder
+            .append_data(&mut header, "real.txt", &mut &b"linked data"[..])
+            .unwrap();
+
+        let mut link_header = ::tar::Header::new_gnu();
+        link_header.set_size(0);
+        link_header.set_entry_type(::tar::EntryType::Link);
+        link_header.set_cksum();
+        builder
+            .append_link(&mut link_header, "alias.txt", "real.txt")
+            .unwrap();
+        builder.finish().unwrap();
+    }
+
+    let dest_dir = temp_dir.join("dest");
+    fs::create_dir_all(&dest_dir).unwrap();
+    let count = extract_archive(
+        &tar_path,
+        &dest_dir,
+        None,
+        "",
+        None,
+        0,
+        CancelToken::null(),
+        |_, _, _| Ok(()),
+    )
+    .expect("hard link entry should extract");
+    assert_eq!(count, 2);
+    assert_eq!(fs::read(dest_dir.join("real.txt")).unwrap(), b"linked data");
+    assert_eq!(fs::read(dest_dir.join("alias.txt")).unwrap(), b"linked data");
+
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        let real = fs::metadata(dest_dir.join("real.txt")).unwrap();
+        let alias = fs::metadata(dest_dir.join("alias.txt")).unwrap();
+        assert_eq!(real.ino(), alias.ino(), "alias should be a hard link");
+    }
+
+    let _ = fs::remove_dir_all(&temp_dir);
+}
