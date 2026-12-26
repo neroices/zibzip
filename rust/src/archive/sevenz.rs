@@ -246,12 +246,20 @@ pub(crate) fn create_sevenz(
                 let archive_entry = sevenz_rust::ArchiveEntry::from_path(entry.path(), rel_str);
                 writer.push_archive_entry::<&[u8]>(archive_entry, None)?;
             } else if entry.file_type().is_file() {
-                let name = entry.file_name().to_string_lossy();
-                let meta = entry.metadata()?;
+                let name = entry.file_name().to_string_lossy().to_string();
                 let archive_entry = sevenz_rust::ArchiveEntry::from_path(entry.path(), rel_str);
                 let file = File::open(entry.path())?;
-                writer.push_archive_entry(archive_entry, Some(file))?;
-                written_bytes += meta.len() as i64;
+                {
+                    let mut progress_reader = super::ProgressReader {
+                        inner: file,
+                        cancel_token,
+                        total_bytes,
+                        written_bytes: &mut written_bytes,
+                        current_name: &name,
+                        on_progress,
+                    };
+                    writer.push_archive_entry(archive_entry, Some(&mut progress_reader))?;
+                }
                 if on_progress(written_bytes, total_bytes, &name).is_err() {
                     return Err("Operation cancelled".into());
                 }

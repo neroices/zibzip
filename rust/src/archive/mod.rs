@@ -150,6 +150,33 @@ impl<R: std::io::Read> std::io::Read for CountingReader<R> {
     }
 }
 
+pub(crate) struct ProgressReader<'a, R, F> {
+    pub(crate) inner: R,
+    pub(crate) cancel_token: crate::CancelToken,
+    pub(crate) total_bytes: i64,
+    pub(crate) written_bytes: &'a mut i64,
+    pub(crate) current_name: &'a str,
+    pub(crate) on_progress: &'a mut F,
+}
+
+impl<R: std::io::Read, F: FnMut(i64, i64, &str) -> Result<(), ()>> std::io::Read
+    for ProgressReader<'_, R, F>
+{
+    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        if self.cancel_token.is_cancelled() {
+            return Err(std::io::Error::other("Operation cancelled"));
+        }
+        let n = self.inner.read(buf)?;
+        if n > 0 {
+            *self.written_bytes += n as i64;
+            if (self.on_progress)(*self.written_bytes, self.total_bytes, self.current_name).is_err() {
+                return Err(std::io::Error::other("Operation cancelled"));
+            }
+        }
+        Ok(n)
+    }
+}
+
 pub fn list_entries(
     archive_path: &Path,
     password: Option<&str>,

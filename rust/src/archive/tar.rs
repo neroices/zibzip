@@ -257,6 +257,7 @@ pub(crate) fn create_tar(
     if format_str.to_ascii_uppercase().as_str() == "TAR.XZ" {
         let work_dir = part_path.parent().unwrap_or(Path::new("."));
         super::ensure_free_space(work_dir, total_bytes.saturating_mul(2))?;
+        let progress_total = total_bytes.saturating_mul(2);
         let tar_temp_path = part_path.with_extension("tar.tmp");
         let tar_guard = TempFileGuard(&tar_temp_path, false);
         let tar_file = File::create(&tar_temp_path)?;
@@ -286,11 +287,11 @@ pub(crate) fn create_tar(
                 if !seen_entries.insert(rel_key) {
                     continue;
                 }
+                let name = entry.file_name().to_string_lossy().to_string();
 
                 if entry.file_type().is_dir() {
                     tar.append_dir(rel, entry.path())?;
                 } else if entry.file_type().is_file() {
-                    let name = entry.file_name().to_string_lossy();
                     let meta = entry.metadata()?;
                     let mut header = tar::Header::new_gnu();
                     header.set_size(meta.len());
@@ -306,9 +307,18 @@ pub(crate) fn create_tar(
 
                     let mut reader =
                         BufReader::with_capacity(BUFFER_SIZE, File::open(entry.path())?);
-                    tar.append_data(&mut header, rel, &mut reader)?;
-                    written_bytes += meta.len() as i64;
-                    if on_progress(written_bytes, total_bytes, &name).is_err() {
+                    {
+                        let mut progress_reader = super::ProgressReader {
+                            inner: &mut reader,
+                            cancel_token,
+                            total_bytes: progress_total,
+                            written_bytes: &mut written_bytes,
+                            current_name: &name,
+                            on_progress,
+                        };
+                        tar.append_data(&mut header, rel, &mut progress_reader)?;
+                    }
+                    if on_progress(written_bytes, progress_total, &name).is_err() {
                         return Err("Operation cancelled".into());
                     }
                 }
@@ -478,8 +488,17 @@ fn write_tar_entries<W: Write>(
                 header.set_cksum();
 
                 let mut reader = BufReader::with_capacity(BUFFER_SIZE, File::open(entry.path())?);
-                tar.append_data(&mut header, rel, &mut reader)?;
-                written_bytes += meta.len() as i64;
+                {
+                    let mut progress_reader = super::ProgressReader {
+                        inner: &mut reader,
+                        cancel_token,
+                        total_bytes,
+                        written_bytes: &mut written_bytes,
+                        current_name: &name,
+                        on_progress,
+                    };
+                    tar.append_data(&mut header, rel, &mut progress_reader)?;
+                }
                 if on_progress(written_bytes, total_bytes, &name).is_err() {
                     return Err("Operation cancelled".into());
                 }

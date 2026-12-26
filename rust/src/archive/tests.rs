@@ -1368,3 +1368,47 @@ fn test_zip_edit_cancellation_interrupts_large_copy() {
 
     let _ = fs::remove_dir_all(&temp_dir);
 }
+
+#[test]
+fn test_create_reports_progress_inside_large_file() {
+    let temp_dir = std::env::temp_dir().join(format!(
+        "zibzip_create_progress_{}",
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    fs::create_dir_all(&temp_dir).unwrap();
+    let source = temp_dir.join("large.bin");
+    fs::write(&source, vec![7u8; 1024 * 1024]).unwrap();
+
+    for (name, format) in [
+        ("out.tar", "TAR"),
+        ("out.tar.xz", "TAR.XZ"),
+        ("out.7z", "7Z"),
+    ] {
+        let archive_path = temp_dir.join(name);
+        let mut calls = 0;
+        create_archive(
+            &[source.clone()],
+            &archive_path,
+            format,
+            1,
+            None,
+            CancelToken::null(),
+            |_, _, _| {
+                calls += 1;
+                Ok(())
+            },
+        )
+        .unwrap_or_else(|e| panic!("{} creation failed: {}", format, e));
+        assert!(
+            calls > 2,
+            "{} should report progress while reading a large file, got {} call(s)",
+            format,
+            calls
+        );
+    }
+
+    let _ = fs::remove_dir_all(&temp_dir);
+}
