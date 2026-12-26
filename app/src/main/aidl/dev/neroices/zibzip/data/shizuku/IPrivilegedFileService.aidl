@@ -17,4 +17,5 @@ interface IPrivilegedFileService {
     ParcelFileDescriptor openFileDescriptor(String path, boolean write) = 10;
     long[] folderStats(String path) = 11;
     String sha256(String path) = 12;
+    boolean isSameFile(String path1, String path2) = 13;
 }

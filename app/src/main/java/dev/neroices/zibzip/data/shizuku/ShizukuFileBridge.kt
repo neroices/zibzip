@@ -10,6 +10,7 @@ import android.os.ParcelFileDescriptor
 import android.os.RemoteException
 import dev.neroices.zibzip.BuildConfig
 import dev.neroices.zibzip.data.FolderStats
+import dev.neroices.zibzip.data.ShizukuFileAccess
 import dev.neroices.zibzip.domain.FileItem
 import dev.neroices.zibzip.domain.ShizukuAccessReason
 import dev.neroices.zibzip.domain.ZibZipException
@@ -61,7 +62,7 @@ enum class ShizukuStatus {
 }
 
 /** Coordinates Shizuku permission, UserService binding, and file access for restricted Android folders. */
-class ShizukuFileBridge(private val context: Context) {
+class ShizukuFileBridge(private val context: Context) : ShizukuFileAccess {
 
     private val appContext = context.applicationContext
     private val serviceMutex = Mutex()
@@ -214,11 +215,11 @@ class ShizukuFileBridge(private val context: Context) {
         }
     }
 
-    suspend fun exists(path: String): Boolean = withContext(Dispatchers.IO) {
+    override suspend fun exists(path: String): Boolean = withContext(Dispatchers.IO) {
         callRemote(path) { it.exists(path) }
     }
 
-    suspend fun isDirectory(path: String): Boolean = withContext(Dispatchers.IO) {
+    override suspend fun isDirectory(path: String): Boolean = withContext(Dispatchers.IO) {
         callRemote(path) { it.isDirectory(path) }
     }
 
@@ -274,28 +275,28 @@ class ShizukuFileBridge(private val context: Context) {
         matches
     }
 
-    suspend fun mkdirs(path: String): Boolean = withContext(Dispatchers.IO) {
+    override suspend fun mkdirs(path: String): Boolean = withContext(Dispatchers.IO) {
         callRemote(path) { it.mkdirs(path) }
     }
 
-    suspend fun createFile(path: String): Boolean = withContext(Dispatchers.IO) {
+    override suspend fun createFile(path: String): Boolean = withContext(Dispatchers.IO) {
         callRemote(path) { it.createFile(path) }
     }
 
-    suspend fun renameTo(srcPath: String, destPath: String): Boolean = withContext(Dispatchers.IO) {
+    override suspend fun renameTo(srcPath: String, destPath: String): Boolean = withContext(Dispatchers.IO) {
         callRemote(srcPath) { it.renameTo(srcPath, destPath) }
     }
 
-    suspend fun deletePaths(paths: List<String>): Int = withContext(Dispatchers.IO) {
+    override suspend fun deletePaths(paths: List<String>): Int = withContext(Dispatchers.IO) {
         if (paths.isEmpty()) return@withContext 0
         callRemote(paths.first()) { it.deletePaths(paths.toTypedArray()) }
     }
 
-    suspend fun copyPath(srcPath: String, destPath: String): Boolean = withContext(Dispatchers.IO) {
+    override suspend fun copyPath(srcPath: String, destPath: String): Boolean = withContext(Dispatchers.IO) {
         callRemote(srcPath) { it.copyPath(srcPath, destPath) }
     }
 
-    suspend fun folderStats(path: String): FolderStats = withContext(Dispatchers.IO) {
+    override suspend fun folderStats(path: String): FolderStats = withContext(Dispatchers.IO) {
         val raw = callRemote(path) { it.folderStats(path) }
         if (raw.size >= 3) {
             FolderStats(bytes = raw[0], files = raw[1].toInt(), folders = raw[2].toInt())
@@ -304,8 +305,12 @@ class ShizukuFileBridge(private val context: Context) {
         }
     }
 
-    suspend fun sha256(path: String): String = withContext(Dispatchers.IO) {
+    override suspend fun sha256(path: String): String = withContext(Dispatchers.IO) {
         callRemote(path) { it.sha256(path) }
+    }
+
+    override suspend fun isSameFile(path1: String, path2: String): Boolean = withContext(Dispatchers.IO) {
+        callRemote(path1) { it.isSameFile(path1, path2) }
     }
 
     suspend fun readText(path: String): String = withContext(Dispatchers.IO) {

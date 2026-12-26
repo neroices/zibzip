@@ -10,6 +10,7 @@ import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.IOException
 import java.io.OutputStreamWriter
+import java.nio.file.Files
 import java.security.MessageDigest
 import kotlin.system.exitProcess
 
@@ -153,6 +154,12 @@ class ShizukuUserService @Suppress("unused") constructor() : IPrivilegedFileServ
             }
         }
         return digest.digest().joinToString("") { "%02x".format(it) }
+    }
+
+    override fun isSameFile(path1: String, path2: String): Boolean = try {
+        Files.isSameFile(File(path1).toPath(), File(path2).toPath())
+    } catch (_: IOException) {
+        false
     }
 
     private fun copyRecursively(src: File, dest: File): Boolean {

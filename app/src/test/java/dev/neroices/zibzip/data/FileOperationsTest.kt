@@ -171,6 +171,38 @@ class FileOperationsTest {
     }
 
     @Test
+    fun rename_restrictedAllowsCaseOnlyRenameOfSameFile() = runBlocking {
+        val source = File("/storage/emulated/0/Android/data/com.example/files/Photo.jpg")
+        val targetPath = "/storage/emulated/0/Android/data/com.example/files/photo.jpg"
+        val bridge = FakeBridge().apply {
+            existing += targetPath
+            sameFile = true
+        }
+        val ops = FileOperations(bridge)
+
+        val renamed = ops.rename(source, "photo.jpg")
+
+        assertEquals("photo.jpg", renamed.name)
+        assertEquals(1, bridge.renameCalls)
+    }
+
+    @Test
+    fun rename_restrictedRejectsDifferentExistingTarget() = runBlocking {
+        val source = File("/storage/emulated/0/Android/data/com.example/files/Photo.jpg")
+        val targetPath = "/storage/emulated/0/Android/data/com.example/files/photo.jpg"
+        val bridge = FakeBridge().apply {
+            existing += targetPath
+            sameFile = false
+        }
+        val ops = FileOperations(bridge)
+
+        val failure = runCatching { ops.rename(source, "photo.jpg") }.exceptionOrNull()
+
+        assertTrue(failure is ZibZipException.AlreadyExists)
+        assertEquals(0, bridge.renameCalls)
+    }
+
+    @Test
     fun createFolder_rejectsDuplicates() {
         runBlocking {
             ops.createFolder(tmp.root, "docs")
@@ -210,6 +242,35 @@ class FileOperationsTest {
         val expected = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
         val actual = ops.sha256(file)
         assertEquals(expected, actual)
+    }
+
+    private class FakeBridge : ShizukuFileAccess {
+        val existing = mutableSetOf<String>()
+        var sameFile = false
+        var renameCalls = 0
+
+        override suspend fun exists(path: String): Boolean = path in existing
+
+        override suspend fun isDirectory(path: String): Boolean = true
+
+        override suspend fun mkdirs(path: String): Boolean = true
+
+        override suspend fun createFile(path: String): Boolean = false
+
+        override suspend fun renameTo(srcPath: String, destPath: String): Boolean {
+            renameCalls++
+            return true
+        }
+
+        override suspend fun deletePaths(paths: List<String>): Int = paths.size
+
+        override suspend fun copyPath(srcPath: String, destPath: String): Boolean = true
+
+        override suspend fun folderStats(path: String): FolderStats = FolderStats(0L, 0, 0)
+
+        override suspend fun sha256(path: String): String = ""
+
+        override suspend fun isSameFile(path1: String, path2: String): Boolean = sameFile
     }
 }
 

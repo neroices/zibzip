@@ -1,6 +1,5 @@
 package dev.neroices.zibzip.data
 
-import dev.neroices.zibzip.data.shizuku.ShizukuFileBridge
 import dev.neroices.zibzip.domain.ProgressListener
 import dev.neroices.zibzip.domain.ProtectedStoragePaths
 import dev.neroices.zibzip.domain.ZibZipException
@@ -18,12 +17,25 @@ import java.security.MessageDigest
 
 data class FolderStats(val bytes: Long, val files: Int, val folders: Int)
 
+interface ShizukuFileAccess {
+    suspend fun exists(path: String): Boolean
+    suspend fun isDirectory(path: String): Boolean
+    suspend fun mkdirs(path: String): Boolean
+    suspend fun createFile(path: String): Boolean
+    suspend fun renameTo(srcPath: String, destPath: String): Boolean
+    suspend fun deletePaths(paths: List<String>): Int
+    suspend fun copyPath(srcPath: String, destPath: String): Boolean
+    suspend fun folderStats(path: String): FolderStats
+    suspend fun sha256(path: String): String
+    suspend fun isSameFile(path1: String, path2: String): Boolean
+}
+
 /**
  * File operations (create, rename, copy, move, delete).
  */
-class FileOperations(private val shizuku: ShizukuFileBridge? = null) {
+class FileOperations(private val shizuku: ShizukuFileAccess? = null) {
 
-    private fun bridgeOrDenied(path: String): ShizukuFileBridge =
+    private fun bridgeOrDenied(path: String): ShizukuFileAccess =
         shizuku ?: throw ZibZipException.PermissionDenied(path)
 
     suspend fun createFolder(parent: File, name: String): File {
@@ -94,8 +106,9 @@ class FileOperations(private val shizuku: ShizukuFileBridge? = null) {
 
     private suspend fun renameRestricted(file: File, target: File, clean: String): File {
         val bridge = bridgeOrDenied(file.path)
-        // Without shell-side identity checks, a case-only rename could replace a different file.
-        if (bridge.exists(target.absolutePath)) {
+        if (bridge.exists(target.absolutePath) &&
+            !bridge.isSameFile(file.absolutePath, target.absolutePath)
+        ) {
             throw ZibZipException.AlreadyExists(clean)
         }
         if (!bridge.renameTo(file.absolutePath, target.absolutePath)) {
