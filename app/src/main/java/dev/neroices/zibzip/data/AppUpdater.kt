@@ -135,7 +135,7 @@ internal fun selectBestApkAsset(
         val needle = abi.lowercase()
         apks.firstOrNull { needle in it.name.lowercase() }?.let { return it }
     }
-    return apks.firstOrNull { "universal" in it.name.lowercase() } ?: apks.first()
+    return apks.firstOrNull { "universal" in it.name.lowercase() }
 }
 
 internal fun parsePublishedAt(raw: String): Long =

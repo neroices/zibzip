@@ -63,6 +63,18 @@ class AppUpdaterTest {
             "app-universal-release.apk",
             selectBestApkAsset(assets, listOf("riscv64"))?.name,
         )
+
+        val splitOnly = listOf(
+            GitHubAssetDto("app-arm64-v8a-release.apk", "https://example.com/v8.apk", 150),
+        )
+        assertNull(selectBestApkAsset(splitOnly, listOf("x86_64")))
+        assertNull(
+            selectLatestUpdate(
+                releases = listOf(GitHubReleaseDto(tagName = "v0.3.0", assets = splitOnly)),
+                currentVersion = "0.2.0",
+                supportedAbis = listOf("x86_64"),
+            ),
+        )
     }
 
     @Test
