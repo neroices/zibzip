@@ -4,6 +4,8 @@ import dev.neroices.zibzip.domain.ProgressListener
 import dev.neroices.zibzip.domain.ZibZipException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.Transient
@@ -107,6 +109,7 @@ class TrashManager(
         var moved = 0
         val total = files.size
         for ((index, file) in files.withIndex()) {
+            currentCoroutineContext().ensureActive()
             if (!file.exists()) continue
             progress.onProgress(index.toLong(), total.toLong(), file.name)
 
@@ -136,13 +139,18 @@ class TrashManager(
             val infoFile = File(infoDir, "$id.json")
 
             val size = if (file.isDirectory) {
-                runCatching {
+                try {
                     fileOps.folderStats(file).bytes
-                }.getOrDefault(0L)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    0L
+                }
             } else {
                 file.length()
             }
 
+            currentCoroutineContext().ensureActive()
             val isDir = file.isDirectory
             val originalPath = file.absolutePath
             val originalName = file.name

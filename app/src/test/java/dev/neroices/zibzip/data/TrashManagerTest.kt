@@ -2,6 +2,11 @@ package dev.neroices.zibzip.data
 
 import dev.neroices.zibzip.domain.ProgressListener
 import dev.neroices.zibzip.domain.ZibZipException
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -67,6 +72,26 @@ class TrashManagerTest {
         } finally {
             locked.setWritable(true)
         }
+    }
+
+    @Test
+    fun moveToTrash_abortsWhenCancelledBeforeMove() = runBlocking {
+        val folder = tmp.newFolder("cancelled_folder")
+        File(folder, "keep.txt").writeText("still here")
+        val job = Job()
+        val scope = CoroutineScope(job + Dispatchers.Default)
+        val result = scope.async {
+            trashManager.moveToTrash(
+                files = listOf(folder),
+                progress = ProgressListener { _, _, _ -> job.cancel() },
+            )
+        }
+
+        val failure = runCatching { result.await() }.exceptionOrNull()
+        assertTrue(failure is CancellationException)
+        assertTrue(folder.exists())
+        assertEquals("still here", File(folder, "keep.txt").readText())
+        assertTrue(trashManager.listTrash().isEmpty())
     }
 
     @Test
