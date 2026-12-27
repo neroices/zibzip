@@ -1,33 +1,40 @@
 package dev.neroices.zibzip.ui.components
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.KeyboardActionHandler
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.TextObfuscationMode
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.NoteAdd
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.BugReport
-import androidx.compose.material.icons.rounded.CreateNewFolder
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.DeleteForever
 import androidx.compose.material.icons.rounded.Description
@@ -37,16 +44,27 @@ import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Restore
 import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -62,12 +80,14 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -79,6 +99,27 @@ import dev.neroices.zibzip.data.FolderStats
 import dev.neroices.zibzip.domain.FileItem
 import java.text.NumberFormat
 
+internal val DialogShape = RoundedCornerShape(24.dp)
+internal val SheetShape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
+internal val FieldShape = RoundedCornerShape(14.dp)
+internal val ActionButtonShape = RoundedCornerShape(12.dp)
+
+private const val MAX_ENTRY_NAME_BYTES = 255
+
+@StringRes
+internal fun validateEntryNameError(name: String): Int? {
+    val clean = name.trim()
+    if (clean.isEmpty()) return null
+    if (clean == "." || clean == ".." || clean.contains('/') || clean.contains('\u0000')) {
+        return R.string.dialog_name_invalid
+    }
+    if (clean.toByteArray(Charsets.UTF_8).size > MAX_ENTRY_NAME_BYTES) {
+        return R.string.dialog_name_too_long
+    }
+    return null
+}
+
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PopupDialogContainer(
     onDismiss: () -> Unit,
@@ -89,6 +130,9 @@ fun PopupDialogContainer(
     subtitle: String? = null,
     confirmLabel: String,
     cancelLabel: String? = null,
+    neutralLabel: String? = null,
+    onNeutral: (() -> Unit)? = null,
+    neutralDestructive: Boolean = false,
     confirmEnabled: Boolean = true,
     destructive: Boolean = false,
     onConfirm: () -> Unit,
@@ -103,24 +147,25 @@ fun PopupDialogContainer(
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
+                .imePadding()
                 .padding(horizontal = 24.dp, vertical = 20.dp),
             contentAlignment = Alignment.Center,
         ) {
             val maxDialogHeight = maxHeight
             Surface(
                 modifier = Modifier
-                    .widthIn(min = 280.dp, max = 360.dp)
+                    .widthIn(min = 280.dp, max = 400.dp)
                     .fillMaxWidth()
                     .heightIn(max = maxDialogHeight)
                     .wrapContentHeight(),
-                shape = RoundedCornerShape(20.dp),
+                shape = DialogShape,
                 color = cs.surfaceContainerHigh,
                 tonalElevation = 6.dp,
             ) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(20.dp),
+                        .padding(22.dp),
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -129,8 +174,8 @@ fun PopupDialogContainer(
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(36.dp)
-                                .clip(RoundedCornerShape(10.dp))
+                                .size(40.dp)
+                                .clip(RoundedCornerShape(12.dp))
                                 .background(iconContainerColor),
                             contentAlignment = Alignment.Center,
                         ) {
@@ -138,15 +183,18 @@ fun PopupDialogContainer(
                                 imageVector = icon,
                                 contentDescription = null,
                                 tint = iconContentColor,
-                                modifier = Modifier.size(20.dp),
+                                modifier = Modifier.size(22.dp),
                             )
                         }
-                        Column(Modifier.weight(1f)) {
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
                             Text(
                                 text = title,
                                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
                                 color = cs.onSurface,
-                                maxLines = 1,
+                                maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
                             )
                             if (!subtitle.isNullOrBlank()) {
@@ -161,7 +209,7 @@ fun PopupDialogContainer(
                         }
                     }
 
-                    Spacer(Modifier.height(14.dp))
+                    Spacer(Modifier.height(16.dp))
 
                     Column(
                         modifier = Modifier
@@ -171,90 +219,118 @@ fun PopupDialogContainer(
                         content()
                     }
 
-                    BoxWithConstraints(
+                    val confirmColors = ButtonDefaults.buttonColors(
+                        containerColor = if (destructive) cs.error else cs.primary,
+                        contentColor = if (destructive) cs.onError else cs.onPrimary,
+                        disabledContainerColor = cs.surfaceContainerHighest.copy(alpha = 0.5f),
+                        disabledContentColor = cs.onSurface.copy(alpha = 0.38f),
+                    )
+
+                    FlowRow(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(top = 16.dp),
+                            .padding(top = 18.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        itemVerticalAlignment = Alignment.CenterVertically,
                     ) {
-                        val fontScale = LocalDensity.current.fontScale
-                        val longestLabel = maxOf(confirmLabel.length, cancelText.length)
-                        val shouldStack = maxWidth < 250.dp ||
-                            (longestLabel > 10 && (maxWidth < 300.dp || fontScale > 1.05f)) ||
-                            fontScale > 1.25f
-
-                        val confirmColors = ButtonDefaults.buttonColors(
-                            containerColor = if (destructive) cs.error else cs.primary,
-                            contentColor = if (destructive) cs.onError else cs.onPrimary,
-                            disabledContainerColor = cs.surfaceContainerHighest.copy(alpha = 0.5f),
-                            disabledContentColor = cs.onSurface.copy(alpha = 0.38f),
-                        )
-
-                        if (shouldStack) {
-                            Column(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalArrangement = Arrangement.spacedBy(6.dp),
-                            ) {
-                                Button(
-                                    onClick = onConfirm,
-                                    enabled = confirmEnabled,
-                                    modifier = Modifier.fillMaxWidth(),
-                                    shape = RoundedCornerShape(12.dp),
-                                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
-                                    colors = confirmColors,
-                                ) {
-                                    Text(
-                                        text = confirmLabel,
-                                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                                    )
-                                }
+                        TextButton(
+                            onClick = onDismiss,
+                            shape = ActionButtonShape,
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                        ) {
+                            Text(
+                                text = cancelText,
+                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        if (!neutralLabel.isNullOrBlank() && onNeutral != null) {
+                            if (neutralDestructive) {
                                 TextButton(
-                                    onClick = onDismiss,
-                                    modifier = Modifier.fillMaxWidth(),
-                                    shape = RoundedCornerShape(12.dp),
-                                ) {
-                                    Text(
-                                        text = cancelText,
-                                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
-                                    )
-                                }
-                            }
-                        } else {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                TextButton(
-                                    onClick = onDismiss,
-                                    shape = RoundedCornerShape(12.dp),
+                                    onClick = onNeutral,
+                                    shape = ActionButtonShape,
+                                    colors = ButtonDefaults.textButtonColors(contentColor = cs.error),
                                     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
                                 ) {
                                     Text(
-                                        text = cancelText,
-                                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
-                                        maxLines = 1,
-                                    )
-                                }
-                                Button(
-                                    onClick = onConfirm,
-                                    enabled = confirmEnabled,
-                                    shape = RoundedCornerShape(12.dp),
-                                    contentPadding = PaddingValues(horizontal = 18.dp, vertical = 8.dp),
-                                    colors = confirmColors,
-                                ) {
-                                    Text(
-                                        text = confirmLabel,
+                                        text = neutralLabel,
                                         style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
                                         maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            } else {
+                                OutlinedButton(
+                                    onClick = onNeutral,
+                                    shape = ActionButtonShape,
+                                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                                ) {
+                                    Text(
+                                        text = neutralLabel,
+                                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
                                     )
                                 }
                             }
+                        }
+                        Button(
+                            onClick = onConfirm,
+                            enabled = confirmEnabled,
+                            shape = ActionButtonShape,
+                            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 8.dp),
+                            colors = confirmColors,
+                        ) {
+                            Text(
+                                text = confirmLabel,
+                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
                         }
                     }
                 }
             }
         }
     }
+}
+
+@Composable
+internal fun PasswordField(
+    state: TextFieldState,
+    label: String,
+    modifier: Modifier = Modifier,
+    placeholder: String? = null,
+    isError: Boolean = false,
+    supportingText: String? = null,
+    imeAction: ImeAction = ImeAction.Done,
+    onDone: (() -> Unit)? = null,
+) {
+    var visible by remember { mutableStateOf(false) }
+    OutlinedSecureTextField(
+        state = state,
+        label = { Text(label) },
+        placeholder = placeholder?.let { hint -> { Text(hint) } },
+        trailingIcon = {
+            IconButton(onClick = { visible = !visible }) {
+                Icon(
+                    imageVector = if (visible) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                    contentDescription = stringResource(
+                        if (visible) R.string.dialog_hide_password else R.string.dialog_show_password,
+                    ),
+                )
+            }
+        },
+        textObfuscationMode = if (visible) TextObfuscationMode.Visible else TextObfuscationMode.RevealLastTyped,
+        isError = isError,
+        supportingText = supportingText?.let { msg -> { Text(msg) } },
+        keyboardOptions = KeyboardOptions(imeAction = imeAction),
+        onKeyboardAction = onDone?.let { action -> KeyboardActionHandler { action() } },
+        shape = FieldShape,
+        modifier = modifier.fillMaxWidth(),
+    )
 }
 
 /** Single text field dialog (new folder, new file, rename). */
@@ -277,6 +353,9 @@ fun NameDialog(
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
 
+    val errorRes = validateEntryNameError(value.text)
+    val canConfirm = value.text.isNotBlank() && errorRes == null
+
     val resolvedIcon = icon ?: if (selectStem) Icons.Rounded.DriveFileRenameOutline else Icons.AutoMirrored.Rounded.NoteAdd
     val resolvedSubtitle = subtitle ?: stringResource(
         if (selectStem) R.string.dialog_rename_hint else R.string.dialog_new_file_hint,
@@ -290,14 +369,19 @@ fun NameDialog(
         title = title,
         subtitle = resolvedSubtitle,
         confirmLabel = confirmLabel,
-        confirmEnabled = value.text.isNotBlank(),
+        confirmEnabled = canConfirm,
         onConfirm = { onConfirm(value.text) },
     ) {
         OutlinedTextField(
             value = value,
             onValueChange = { value = it },
             singleLine = true,
-            shape = RoundedCornerShape(16.dp),
+            label = { Text(stringResource(R.string.dialog_name_label)) },
+            isError = errorRes != null,
+            supportingText = errorRes?.let { res -> { Text(stringResource(res)) } },
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(onDone = { if (canConfirm) onConfirm(value.text) }),
+            shape = FieldShape,
             modifier = Modifier
                 .fillMaxWidth()
                 .focusRequester(focus),
@@ -318,13 +402,14 @@ fun ConfirmDialog(
     isTrash: Boolean = false,
 ) {
     val cs = MaterialTheme.colorScheme
+    val locale = LocalLocale.current.platformLocale
     val icon = when {
         isTrash -> Icons.Rounded.Delete
         destructive -> Icons.Rounded.DeleteForever
         else -> Icons.Rounded.Info
     }
-    val iconContainerColor = cs.primaryContainer
-    val iconContentColor = cs.primary
+    val iconContainerColor = if (destructive) cs.errorContainer else cs.primaryContainer
+    val iconContentColor = if (destructive) cs.error else cs.primary
 
     PopupDialogContainer(
         onDismiss = onDismiss,
@@ -334,7 +419,7 @@ fun ConfirmDialog(
         title = title,
         subtitle = subtitle,
         confirmLabel = confirmLabel,
-        destructive = false,
+        destructive = destructive,
         onConfirm = onConfirm,
     ) {
         if (!items.isNullOrEmpty()) {
@@ -344,7 +429,6 @@ fun ConfirmDialog(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                // "Includes" block with file list
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.Top,
@@ -377,7 +461,9 @@ fun ConfirmDialog(
                         }
                         if (items.size > 3) {
                             val moreCount = items.size - displayed.size
-                            val formattedMore = NumberFormat.getIntegerInstance().format(moreCount)
+                            val formattedMore = remember(moreCount, locale) {
+                                NumberFormat.getIntegerInstance(locale).format(moreCount)
+                            }
                             Text(
                                 text = stringResource(R.string.dialog_more_items, formattedMore),
                                 style = MaterialTheme.typography.bodyMedium.copy(
@@ -391,7 +477,6 @@ fun ConfirmDialog(
                     }
                 }
 
-                // "Restore" / "Warning" block
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.Top,
@@ -399,7 +484,7 @@ fun ConfirmDialog(
                     Icon(
                         imageVector = if (isTrash) Icons.Rounded.Restore else Icons.Rounded.Warning,
                         contentDescription = null,
-                        tint = cs.onSurfaceVariant,
+                        tint = if (destructive && !isTrash) cs.error else cs.onSurfaceVariant,
                         modifier = Modifier
                             .padding(top = 2.dp)
                             .size(20.dp),
@@ -409,7 +494,7 @@ fun ConfirmDialog(
                         Text(
                             text = stringResource(if (isTrash) R.string.dialog_restore_title else R.string.dialog_warning_title),
                             style = MaterialTheme.typography.labelMedium,
-                            color = cs.onSurfaceVariant,
+                            color = if (destructive && !isTrash) cs.error else cs.onSurfaceVariant,
                         )
                         Spacer(Modifier.height(4.dp))
                         Text(
@@ -445,6 +530,14 @@ fun PasswordDialog(
 ) {
     val cs = MaterialTheme.colorScheme
     val passwordState = rememberTextFieldState()
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focus.requestFocus() }
+
+    val submit = {
+        if (passwordState.text.isNotEmpty()) {
+            onConfirm(passwordState.text.toString())
+        }
+    }
 
     PopupDialogContainer(
         onDismiss = onDismiss,
@@ -455,35 +548,37 @@ fun PasswordDialog(
         subtitle = archiveName,
         confirmLabel = stringResource(R.string.dialog_unlock),
         confirmEnabled = passwordState.text.isNotEmpty(),
-        onConfirm = { onConfirm(passwordState.text.toString()) },
+        onConfirm = submit,
     ) {
-        OutlinedSecureTextField(
+        PasswordField(
             state = passwordState,
-            label = { Text(stringResource(R.string.dialog_password_label)) },
-            shape = RoundedCornerShape(16.dp),
+            label = stringResource(R.string.dialog_password_label),
             isError = wrong,
-            supportingText = if (wrong) ({ Text(stringResource(R.string.dialog_wrong_password)) }) else null,
-            modifier = Modifier.fillMaxWidth(),
+            supportingText = if (wrong) stringResource(R.string.dialog_wrong_password) else null,
+            onDone = submit,
+            modifier = Modifier.focusRequester(focus),
         )
     }
 }
 
 @Composable
-fun SectionLabel(text: String) {
+fun SectionLabel(text: String, modifier: Modifier = Modifier) {
     Text(
         text = text,
         style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(top = 12.dp, bottom = 4.dp),
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = modifier.padding(top = 14.dp, bottom = 6.dp),
     )
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun <T> ChipRow(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit) {
     val cs = MaterialTheme.colorScheme
-    Row(
-        modifier = Modifier.horizontalScroll(rememberScrollState()),
+    FlowRow(
+        modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         options.forEach { (value, label) ->
             FilterChip(
@@ -499,6 +594,221 @@ fun <T> ChipRow(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Un
     }
 }
 
+@Composable
+internal fun <T> FormSegmentedSelector(
+    label: String,
+    options: List<Pair<T, String>>,
+    selected: T,
+    onSelect: (T) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val cs = MaterialTheme.colorScheme
+    Column(modifier = modifier.fillMaxWidth()) {
+        SectionLabel(label)
+        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+            options.forEachIndexed { index, (value, optionLabel) ->
+                SegmentedButton(
+                    selected = selected == value,
+                    onClick = { onSelect(value) },
+                    shape = SegmentedButtonDefaults.itemShape(index = index, count = options.size),
+                    colors = SegmentedButtonDefaults.colors(
+                        activeContainerColor = cs.primaryContainer,
+                        activeContentColor = cs.onPrimaryContainer,
+                        inactiveContainerColor = cs.surfaceContainerHigh,
+                        inactiveContentColor = cs.onSurfaceVariant,
+                    ),
+                ) {
+                    Text(
+                        text = optionLabel,
+                        style = MaterialTheme.typography.labelMedium,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun FormToggleRow(
+    title: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+    subtitle: String? = null,
+) {
+    val cs = MaterialTheme.colorScheme
+    Surface(
+        shape = FieldShape,
+        color = cs.surfaceContainerHigh,
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(FieldShape)
+            .toggleable(
+                value = checked,
+                role = Role.Switch,
+                onValueChange = onCheckedChange,
+            ),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 52.dp)
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = cs.onSurface,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (!subtitle.isNullOrBlank()) {
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = cs.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            Switch(
+                checked = checked,
+                onCheckedChange = null,
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = cs.onPrimary,
+                    checkedTrackColor = cs.primary,
+                    uncheckedThumbColor = cs.outline,
+                    uncheckedTrackColor = cs.surfaceContainerHighest,
+                ),
+            )
+        }
+    }
+}
+
+@Composable
+internal fun SheetHeader(
+    icon: ImageVector,
+    title: String,
+    subtitle: String? = null,
+    modifier: Modifier = Modifier,
+    trailing: (@Composable () -> Unit)? = null,
+) {
+    val cs = MaterialTheme.colorScheme
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(42.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(cs.primaryContainer),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = cs.primary,
+                modifier = Modifier.size(22.dp),
+            )
+        }
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                color = cs.onSurface,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (!subtitle.isNullOrBlank()) {
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = cs.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        if (trailing != null) {
+            trailing()
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun SheetFooter(
+    confirmLabel: String,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit,
+    modifier: Modifier = Modifier,
+    cancelLabel: String? = null,
+    confirmEnabled: Boolean = true,
+    confirmIcon: ImageVector? = null,
+) {
+    val cs = MaterialTheme.colorScheme
+    val cancelText = cancelLabel ?: stringResource(R.string.action_cancel)
+    Column(modifier = modifier.fillMaxWidth()) {
+        HorizontalDivider(
+            color = cs.outlineVariant.copy(alpha = 0.35f),
+            modifier = Modifier.padding(bottom = 12.dp),
+        )
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            itemVerticalAlignment = Alignment.CenterVertically,
+        ) {
+            TextButton(
+                onClick = onDismiss,
+                shape = ActionButtonShape,
+                modifier = Modifier.heightIn(min = 44.dp),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+            ) {
+                Text(
+                    text = cancelText,
+                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Button(
+                onClick = onConfirm,
+                enabled = confirmEnabled,
+                shape = ActionButtonShape,
+                modifier = Modifier.heightIn(min = 44.dp),
+                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp),
+            ) {
+                if (confirmIcon != null) {
+                    Icon(
+                        imageVector = confirmIcon,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(Modifier.width(6.dp))
+                }
+                Text(
+                    text = confirmLabel,
+                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
 
 /**
  * File details view. Delegates to [dev.neroices.zibzip.ui.files.DetailsBottomSheet].
@@ -549,7 +859,9 @@ fun CrashReportDialog(
         onConfirm = onCopy,
     ) {
         Column(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Text(
@@ -583,103 +895,71 @@ fun CrashReportDialog(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = cs.surfaceContainerHighest,
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(14.dp))
-                        .clickable { onSaveToFile() },
+                FilledTonalButton(
+                    onClick = onSaveToFile,
+                    shape = ActionButtonShape,
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                    modifier = Modifier.weight(1f),
                 ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.FileDownload,
-                            contentDescription = null,
-                            tint = cs.onSurface,
-                            modifier = Modifier.size(18.dp),
-                        )
-                        Text(
-                            text = stringResource(R.string.crash_dialog_save_to_file),
-                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                            color = cs.onSurface,
-                        )
-                    }
+                    Icon(
+                        imageVector = Icons.Rounded.FileDownload,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = stringResource(R.string.crash_dialog_save_to_file),
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
 
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = cs.surfaceContainerHighest,
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(14.dp))
-                        .clickable { onShare() },
+                FilledTonalButton(
+                    onClick = onShare,
+                    shape = ActionButtonShape,
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                    modifier = Modifier.weight(1f),
                 ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Share,
-                            contentDescription = null,
-                            tint = cs.onSurface,
-                            modifier = Modifier.size(18.dp),
-                        )
-                        Text(
-                            text = stringResource(R.string.action_share),
-                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                            color = cs.onSurface,
-                        )
-                    }
+                    Icon(
+                        imageVector = Icons.Rounded.Share,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = stringResource(R.string.action_share),
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
             }
 
-            Surface(
-                shape = RoundedCornerShape(14.dp),
-                color = cs.surfaceContainerHighest,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
-                    .clickable { onReportOnGithub() },
+            OutlinedButton(
+                onClick = onReportOnGithub,
+                shape = ActionButtonShape,
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                modifier = Modifier.fillMaxWidth(),
             ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_github),
-                            contentDescription = null,
-                            tint = cs.onSurface,
-                            modifier = Modifier.size(20.dp),
-                        )
-                        Text(
-                            text = stringResource(R.string.crash_dialog_report_github),
-                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                            color = cs.onSurface,
-                        )
-                    }
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
-                        contentDescription = null,
-                        tint = cs.onSurfaceVariant,
-                        modifier = Modifier.size(16.dp),
-                    )
-                }
+                Icon(
+                    painter = painterResource(R.drawable.ic_github),
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = stringResource(R.string.crash_dialog_report_github),
+                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp),
+                )
             }
         }
     }

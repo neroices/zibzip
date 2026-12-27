@@ -647,6 +647,7 @@ private fun MainSettingsPage(
                                 }
                                 if (!started) app.toast(resources.getString(R.string.op_too_many_running))
                             },
+                            destructive = true,
                             isTrash = true,
                         )
                     }

@@ -207,6 +207,9 @@
     <string name="sort_field_type">Type</string>
 
     <!-- Dialogs, updater, and audio player -->
+    <string name="dialog_name_label">Name</string>
+    <string name="dialog_name_invalid">Name can\u2019t contain / or be . or ..</string>
+    <string name="dialog_name_too_long">Name is too long</string>
     <string name="dialog_rename_hint">Enter a new name for this item</string>
     <string name="dialog_new_folder_hint">Enter a name for the new folder</string>
     <string name="dialog_new_file_hint">Enter a name for the new file</string>
@@ -218,6 +221,8 @@
     <string name="dialog_password_required">Password required</string>
     <string name="dialog_unlock">Unlock</string>
     <string name="dialog_password_label">Password</string>
+    <string name="dialog_show_password">Show password</string>
+    <string name="dialog_hide_password">Hide password</string>
     <string name="dialog_wrong_password">Wrong password</string>
     <string name="crash_dialog_title">Crash Detected</string>
     <string name="crash_dialog_subtitle">ZibZip crashed in the previous session</string>
@@ -229,7 +234,7 @@
     <string name="folder_picker_subtitle">Choose folder to extract to</string>
     <string name="folder_picker_root">Root</string>
     <string name="folder_picker_no_subfolders">No subfolders</string>
-    <string name="folder_picker_empty_hint">Tap \u201CSelect this folder\u201D below or create a new one.</string>
+    <string name="folder_picker_empty_hint">Tap \u201CSelect folder\u201D below or create a new one.</string>
     <string name="folder_picker_parent">Parent folder</string>
     <string name="folder_picker_select">Select folder</string>
     <string name="update_downloading_title">Downloading update</string>

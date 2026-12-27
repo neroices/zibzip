@@ -436,6 +436,7 @@ private fun ViewerDialogs(vm: ArchivesViewModel, state: ViewerState) {
             confirmLabel = stringResource(R.string.action_remove),
             onDismiss = vm::dismissDialog,
             onConfirm = vm::deleteSelectedEntries,
+            destructive = true,
         )
     }
 }
