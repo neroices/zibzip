@@ -95,6 +95,22 @@ class TrashManagerTest {
     }
 
     @Test
+    fun finalizeTrashCopy_deletesStagedCopyWhenRenameFails() = runBlocking {
+        val staged = tmp.newFolder("staged")
+        File(staged, "note.txt").writeText("orphan")
+        val missingParent = File(tmp.root, "missing")
+        val trashTarget = File(missingParent, "trash-id")
+
+        val failure = runCatching {
+            trashManager.finalizeTrashCopy(staged, trashTarget, "staged")
+        }.exceptionOrNull()
+
+        assertTrue(failure is ZibZipException.Io)
+        assertFalse(staged.exists())
+        assertFalse(trashTarget.exists())
+    }
+
+    @Test
     fun restore_restoresToOriginalLocation() = runBlocking {
         val folder = tmp.newFolder("documents")
         val doc = File(folder, "notes.md").apply { writeText("meeting notes") }

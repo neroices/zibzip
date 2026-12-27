@@ -181,11 +181,7 @@ class TrashManager(
                     null
                 }
                 if (copiedFile != null && copiedFile.exists()) {
-                    if (copiedFile != trashFile && !copiedFile.renameTo(trashFile)) {
-                        throw ZibZipException.Io(
-                            "Copied \"$originalName\" to trash, but could not finalize it",
-                        )
-                    }
+                    finalizeTrashCopy(copiedFile, trashFile, originalName)
                     success = true
                     try {
                         fileOps.delete(listOf(file), progress)
@@ -235,6 +231,19 @@ class TrashManager(
         }
         progress.onProgress(total.toLong(), total.toLong(), "")
         moved
+    }
+
+    internal suspend fun finalizeTrashCopy(copiedFile: File, trashFile: File, originalName: String) {
+        if (copiedFile == trashFile || copiedFile.renameTo(trashFile)) return
+        try {
+            fileOps.delete(listOf(copiedFile))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+        }
+        throw ZibZipException.Io(
+            "Copied \"$originalName\" to trash, but could not finalize it",
+        )
     }
 
     /** Lists all items currently in trash across all storage roots. Includes self-healing for missing metadata. */
