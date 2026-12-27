@@ -171,6 +171,16 @@ class FileOperationsTest {
     }
 
     @Test
+    fun createFile_restrictedMapsFailedCreateToIo() = runBlocking {
+        val parent = File("/storage/emulated/0/Android/data/com.example/files")
+        val ops = FileOperations(FakeBridge())
+
+        val failure = runCatching { ops.createFile(parent, "new.txt") }.exceptionOrNull()
+
+        assertTrue(failure is ZibZipException.Io)
+    }
+
+    @Test
     fun rename_restrictedAllowsCaseOnlyRenameOfSameFile() = runBlocking {
         val source = File("/storage/emulated/0/Android/data/com.example/files/Photo.jpg")
         val targetPath = "/storage/emulated/0/Android/data/com.example/files/photo.jpg"

@@ -100,7 +100,10 @@ class FileOperations(private val shizuku: ShizukuFileAccess? = null) {
     private suspend fun createFileRestricted(parent: File, target: File, clean: String): File {
         val bridge = bridgeOrDenied(parent.path)
         if (bridge.exists(target.absolutePath)) throw ZibZipException.AlreadyExists(clean)
-        if (!bridge.createFile(target.absolutePath)) throw ZibZipException.AlreadyExists(clean)
+        if (!bridge.createFile(target.absolutePath)) {
+            if (bridge.exists(target.absolutePath)) throw ZibZipException.AlreadyExists(clean)
+            throw ZibZipException.Io("Could not create \"$clean\"")
+        }
         return target
     }
 
