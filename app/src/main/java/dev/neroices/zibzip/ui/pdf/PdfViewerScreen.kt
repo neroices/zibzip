@@ -42,6 +42,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
@@ -51,9 +52,6 @@ import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.FormatListNumbered
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.PictureAsPdf
-import dev.neroices.zibzip.ui.components.MascotExpression
-import dev.neroices.zibzip.ui.components.ZibbyMascot
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -63,8 +61,11 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberSliderState
+import dev.neroices.zibzip.ui.components.FieldShape
+import dev.neroices.zibzip.ui.components.MascotExpression
+import dev.neroices.zibzip.ui.components.PopupDialogContainer
+import dev.neroices.zibzip.ui.components.ZibbyMascot
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -98,6 +99,7 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -794,6 +796,7 @@ private fun JumpToPageDialog(
     onDismiss: () -> Unit,
     onJump: (Int) -> Unit,
 ) {
+    val cs = MaterialTheme.colorScheme
     val sliderRange = 1f..pageCount.coerceAtLeast(2).toFloat()
     val sliderState = rememberSliderState(
         value = currentPage.toFloat().coerceIn(sliderRange.start, sliderRange.endInclusive),
@@ -801,56 +804,56 @@ private fun JumpToPageDialog(
         trackRange = sliderRange,
     )
     var textValue by remember { mutableStateOf(currentPage.toString()) }
+    val submit = {
+        val page = textValue.toIntOrNull() ?: sliderState.value.toInt()
+        onJump(page.coerceIn(1, pageCount))
+    }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.pdf_go_to_page_title)) },
-        text = {
-            Column(
+    PopupDialogContainer(
+        onDismiss = onDismiss,
+        icon = Icons.Rounded.FormatListNumbered,
+        iconContainerColor = cs.primaryContainer,
+        iconContentColor = cs.primary,
+        title = stringResource(R.string.pdf_go_to_page_title),
+        subtitle = stringResource(R.string.pdf_page_of, currentPage, pageCount),
+        confirmLabel = stringResource(R.string.action_go),
+        confirmEnabled = pageCount > 0,
+        onConfirm = submit,
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            OutlinedTextField(
+                value = textValue,
+                onValueChange = { input ->
+                    val digits = input.filter { it.isDigit() }
+                    textValue = digits
+                    digits.toIntOrNull()?.let {
+                        sliderState.value = it.coerceIn(1, pageCount).toFloat()
+                    }
+                },
+                label = { Text(stringResource(R.string.pdf_page_range_label, pageCount)) },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Number,
+                    imeAction = ImeAction.Done,
+                ),
+                keyboardActions = KeyboardActions(onDone = { submit() }),
+                shape = FieldShape,
                 modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-            ) {
-                OutlinedTextField(
-                    value = textValue,
-                    onValueChange = { input ->
-                        val digits = input.filter { it.isDigit() }
-                        textValue = digits
-                        digits.toIntOrNull()?.let {
-                            sliderState.value = it.coerceIn(1, pageCount).toFloat()
-                        }
+            )
+
+            if (pageCount > 1) {
+                Slider(
+                    state = sliderState,
+                    onValueChange = {
+                        sliderState.value = it
+                        textValue = it.toInt().toString()
                     },
-                    label = { Text(stringResource(R.string.pdf_page_range_label, pageCount)) },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.fillMaxWidth(),
                 )
-
-                if (pageCount > 1) {
-                    Slider(
-                        state = sliderState,
-                        onValueChange = {
-                            sliderState.value = it
-                            textValue = it.toInt().toString()
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
             }
-        },
-        confirmButton = {
-            TextButton(
-                onClick = {
-                    val page = textValue.toIntOrNull() ?: sliderState.value.toInt()
-                    onJump(page.coerceIn(1, pageCount))
-                },
-            ) {
-                Text(stringResource(R.string.action_go))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.action_cancel))
-            }
-        },
-    )
+        }
+    }
 }

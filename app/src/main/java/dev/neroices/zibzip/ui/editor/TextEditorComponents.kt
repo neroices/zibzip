@@ -29,6 +29,7 @@ import androidx.compose.material.icons.automirrored.rounded.WrapText
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.FormatLineSpacing
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
@@ -38,29 +39,28 @@ import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Share
-import dev.neroices.zibzip.ui.components.MascotExpression
-import dev.neroices.zibzip.ui.components.ZibbyMascot
+import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material.icons.rounded.ZoomIn
 import androidx.compose.material.icons.rounded.ZoomOut
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import dev.neroices.zibzip.ui.components.FloatingDropdownMenu
-import dev.neroices.zibzip.ui.components.FloatingMenuItem
-import dev.neroices.zibzip.ui.components.ToolbarIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import dev.neroices.zibzip.ui.components.FloatingDropdownMenu
+import dev.neroices.zibzip.ui.components.FloatingMenuItem
+import dev.neroices.zibzip.ui.components.MascotExpression
+import dev.neroices.zibzip.ui.components.PopupDialogContainer
+import dev.neroices.zibzip.ui.components.ToolbarIconButton
+import dev.neroices.zibzip.ui.components.ZibbyMascot
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -600,131 +600,114 @@ internal fun TextEditorDialogs(
     totalLines: Int,
     fileLength: Long,
 ) {
+    val cs = MaterialTheme.colorScheme
+
     if (showSaveConfirmDialog) {
-        AlertDialog(
-            onDismissRequest = onDismissSaveConfirmDialog,
-            title = { Text(stringResource(R.string.editor_save_changes_title)) },
-            text = { Text(stringResource(R.string.editor_save_confirm_message, fileName)) },
-            confirmButton = {
-                Button(onClick = onConfirmSave) {
-                    Text(stringResource(R.string.editor_save))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = onDismissSaveConfirmDialog) {
-                    Text(stringResource(R.string.action_cancel))
-                }
-            },
-        )
+        PopupDialogContainer(
+            onDismiss = onDismissSaveConfirmDialog,
+            icon = Icons.Rounded.Save,
+            iconContainerColor = cs.primaryContainer,
+            iconContentColor = cs.primary,
+            title = stringResource(R.string.editor_save_changes_title),
+            confirmLabel = stringResource(R.string.editor_save),
+            onConfirm = onConfirmSave,
+        ) {
+            Text(
+                text = stringResource(R.string.editor_save_confirm_message, fileName),
+                style = MaterialTheme.typography.bodyMedium,
+                color = cs.onSurfaceVariant,
+            )
+        }
     }
 
     if (showUnsavedDialog) {
-        AlertDialog(
-            onDismissRequest = onDismissUnsavedDialog,
-            title = { Text(stringResource(R.string.editor_save_changes_title)) },
-            text = { Text(stringResource(R.string.editor_unsaved_message, fileName)) },
-            confirmButton = {
-                Button(onClick = onConfirmSaveAndClose) {
-                    Text(stringResource(R.string.editor_save_and_exit))
-                }
-            },
-            dismissButton = {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TextButton(onClick = onConfirmDiscard) {
-                        Text(stringResource(R.string.editor_discard))
-                    }
-                    TextButton(onClick = onDismissUnsavedDialog) {
-                        Text(stringResource(R.string.action_cancel))
-                    }
-                }
-            },
-        )
+        PopupDialogContainer(
+            onDismiss = onDismissUnsavedDialog,
+            icon = Icons.Rounded.Save,
+            iconContainerColor = cs.primaryContainer,
+            iconContentColor = cs.primary,
+            title = stringResource(R.string.editor_save_changes_title),
+            confirmLabel = stringResource(R.string.editor_save_and_exit),
+            neutralLabel = stringResource(R.string.editor_discard),
+            onNeutral = onConfirmDiscard,
+            neutralDestructive = true,
+            onConfirm = onConfirmSaveAndClose,
+        ) {
+            Text(
+                text = stringResource(R.string.editor_unsaved_message, fileName),
+                style = MaterialTheme.typography.bodyMedium,
+                color = cs.onSurfaceVariant,
+            )
+        }
     }
 
     if (showLargeFileEditDialog) {
-        AlertDialog(
-            onDismissRequest = onDismissLargeFileDialog,
-            title = { Text(stringResource(R.string.editor_large_file_warning_title)) },
-            text = {
-                Text(
-                    stringResource(
-                        R.string.editor_large_file_warning_message,
-                        formatSize(fileLength),
-                        pluralStringResource(R.plurals.editor_lines, totalLines, totalLines),
-                    ),
-                )
-            },
-            confirmButton = {
-                Button(onClick = onConfirmLargeFileEdit) {
-                    Text(stringResource(R.string.editor_edit_anyway))
-                }
-            },
-            dismissButton = {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = onOpenExternalLargeFile) {
-                        Text(stringResource(R.string.editor_open_external))
-                    }
-                    TextButton(onClick = onDismissLargeFileDialog) {
-                        Text(stringResource(R.string.action_cancel))
-                    }
-                }
-            },
-        )
+        PopupDialogContainer(
+            onDismiss = onDismissLargeFileDialog,
+            icon = Icons.Rounded.Warning,
+            iconContainerColor = cs.tertiaryContainer,
+            iconContentColor = cs.onTertiaryContainer,
+            title = stringResource(R.string.editor_large_file_warning_title),
+            confirmLabel = stringResource(R.string.editor_edit_anyway),
+            neutralLabel = stringResource(R.string.editor_open_external),
+            onNeutral = onOpenExternalLargeFile,
+            onConfirm = onConfirmLargeFileEdit,
+        ) {
+            Text(
+                text = stringResource(
+                    R.string.editor_large_file_warning_message,
+                    formatSize(fileLength),
+                    pluralStringResource(R.plurals.editor_lines, totalLines, totalLines),
+                ),
+                style = MaterialTheme.typography.bodyMedium,
+                color = cs.onSurfaceVariant,
+            )
+        }
     }
 
     if (showFileTooLargeDialog) {
-        AlertDialog(
-            onDismissRequest = onDismissFileTooLargeDialog,
-            title = { Text(stringResource(R.string.editor_file_too_large_title)) },
-            text = {
-                Text(
-                    stringResource(
-                        R.string.editor_file_too_large_dialog_message,
-                        formatSize(fileSize),
-                        formatSize(MAX_SUPPORTED_FILE_SIZE),
-                    ),
-                )
-            },
-            confirmButton = {
-                Button(onClick = onOpenExternalFileTooLarge) {
-                    Text(stringResource(R.string.editor_open_external))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = onDismissFileTooLargeDialog) {
-                    Text(stringResource(R.string.action_close))
-                }
-            },
-        )
+        PopupDialogContainer(
+            onDismiss = onDismissFileTooLargeDialog,
+            icon = Icons.Rounded.Warning,
+            iconContainerColor = cs.errorContainer,
+            iconContentColor = cs.error,
+            title = stringResource(R.string.editor_file_too_large_title),
+            confirmLabel = stringResource(R.string.editor_open_external),
+            cancelLabel = stringResource(R.string.action_close),
+            onConfirm = onOpenExternalFileTooLarge,
+        ) {
+            Text(
+                text = stringResource(
+                    R.string.editor_file_too_large_dialog_message,
+                    formatSize(fileSize),
+                    formatSize(MAX_SUPPORTED_FILE_SIZE),
+                ),
+                style = MaterialTheme.typography.bodyMedium,
+                color = cs.onSurfaceVariant,
+            )
+        }
     }
 
     if (showLargeFileOpenDialog) {
-        AlertDialog(
-            onDismissRequest = onDismissLargeFileOpenDialog,
-            title = { Text(stringResource(R.string.editor_open_large_file_title)) },
-            text = {
-                Text(
-                    stringResource(
-                        R.string.editor_open_large_file_message,
-                        formatSize(fileSize),
-                    ),
-                )
-            },
-            confirmButton = {
-                Button(onClick = onConfirmLargeFileOpen) {
-                    Text(stringResource(R.string.editor_open_anyway))
-                }
-            },
-            dismissButton = {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = onOpenExternalLargeFileOpen) {
-                        Text(stringResource(R.string.editor_open_external))
-                    }
-                    TextButton(onClick = onDismissLargeFileOpenDialog) {
-                        Text(stringResource(R.string.action_cancel))
-                    }
-                }
-            },
-        )
+        PopupDialogContainer(
+            onDismiss = onDismissLargeFileOpenDialog,
+            icon = Icons.Rounded.Description,
+            iconContainerColor = cs.tertiaryContainer,
+            iconContentColor = cs.onTertiaryContainer,
+            title = stringResource(R.string.editor_open_large_file_title),
+            confirmLabel = stringResource(R.string.editor_open_anyway),
+            neutralLabel = stringResource(R.string.editor_open_external),
+            onNeutral = onOpenExternalLargeFileOpen,
+            onConfirm = onConfirmLargeFileOpen,
+        ) {
+            Text(
+                text = stringResource(
+                    R.string.editor_open_large_file_message,
+                    formatSize(fileSize),
+                ),
+                style = MaterialTheme.typography.bodyMedium,
+                color = cs.onSurfaceVariant,
+            )
+        }
     }
 }
