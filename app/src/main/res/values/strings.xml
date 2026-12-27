@@ -237,6 +237,7 @@
     <string name="folder_picker_empty_hint">Tap \u201CSelect folder\u201D below or create a new one.</string>
     <string name="folder_picker_parent">Parent folder</string>
     <string name="folder_picker_select">Select folder</string>
+    <string name="folder_picker_select_named">Select \u201C%1$s\u201D</string>
     <string name="update_downloading_title">Downloading update</string>
     <string name="update_ready_title">Ready to install</string>
     <string name="update_available_title">Update available</string>
