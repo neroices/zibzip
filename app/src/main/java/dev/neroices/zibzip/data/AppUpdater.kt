@@ -25,6 +25,7 @@ import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URI
+import java.security.MessageDigest
 import kotlin.coroutines.coroutineContext
 
 @Serializable
@@ -55,6 +56,7 @@ data class UpdateRelease(
     val downloadUrl: String,
     val sizeBytes: Long,
     val publishedAt: Long = 0L,
+    val checksumUrl: String = "",
 )
 
 sealed interface UpdateState {
@@ -138,8 +140,24 @@ internal fun selectBestApkAsset(
     return apks.firstOrNull { "universal" in it.name.lowercase() }
 }
 
+private const val CHECKSUM_ASSET_NAME = "SHA256SUMS.txt"
+
 internal fun parsePublishedAt(raw: String): Long =
     runCatching { java.time.Instant.parse(raw).toEpochMilli() }.getOrDefault(0L)
+
+internal fun parseSha256ForFile(sumsText: String, fileName: String): String? {
+    for (rawLine in sumsText.lineSequence()) {
+        val line = rawLine.trim()
+        if (line.isEmpty()) continue
+        val separator = line.indexOfFirst { it.isWhitespace() }
+        if (separator <= 0) continue
+        val hash = line.substring(0, separator)
+        if (hash.length != 64 || !hash.all { it in '0'..'9' || it.lowercaseChar() in 'a'..'f' }) continue
+        val name = line.substring(separator).trim().removePrefix("*")
+        if (name == fileName) return hash.lowercase()
+    }
+    return null
+}
 
 internal fun selectLatestUpdate(
     releases: List<GitHubReleaseDto>,
@@ -160,6 +178,10 @@ internal fun selectLatestUpdate(
         if (prevBest == null || tagSemVer > prevBest) {
             bestVer = tagSemVer
             val cleanVersion = dto.tagName.trim().removePrefix("v").removePrefix("V")
+            val checksumUrl = dto.assets
+                .firstOrNull { it.name.equals(CHECKSUM_ASSET_NAME, ignoreCase = true) }
+                ?.browserDownloadUrl
+                .orEmpty()
             bestRelease = UpdateRelease(
                 versionName = cleanVersion,
                 tagName = dto.tagName,
@@ -170,6 +192,7 @@ internal fun selectLatestUpdate(
                 downloadUrl = asset.browserDownloadUrl,
                 sizeBytes = asset.size,
                 publishedAt = parsePublishedAt(dto.publishedAt),
+                checksumUrl = checksumUrl,
             )
         }
     }
@@ -299,14 +322,38 @@ class AppUpdater(
             }
             mkdirs()
         }
+        val expectedSha256 = fetchChecksum(release)
         return downloadToFile(
             downloadUrl = release.downloadUrl,
             fileName = release.apkName,
             fallbackTotalBytes = release.sizeBytes,
             dir = dir,
             userAgent = "zibzip/${BuildConfig.VERSION_NAME}",
+            expectedSha256 = expectedSha256,
             onProgress = onProgress,
         )
+    }
+
+    private fun fetchChecksum(release: UpdateRelease): String {
+        if (release.checksumUrl.isBlank()) {
+            throw IOException("Missing SHA-256 checksum for ${release.apkName}")
+        }
+        val conn = (URI.create(release.checksumUrl).toURL().openConnection() as HttpURLConnection).apply {
+            requestMethod = "GET"
+            instanceFollowRedirects = true
+            connectTimeout = CONNECT_TIMEOUT_MS
+            readTimeout = READ_TIMEOUT_MS
+            setRequestProperty("User-Agent", "zibzip/${BuildConfig.VERSION_NAME}")
+        }
+        return try {
+            val code = conn.responseCode
+            if (code !in 200..299) throw IOException("Checksum download failed with HTTP $code")
+            val payload = conn.inputStream.bufferedReader().use { it.readText() }
+            parseSha256ForFile(payload, release.apkName)
+                ?: throw IOException("No SHA-256 checksum found for ${release.apkName}")
+        } finally {
+            conn.disconnect()
+        }
     }
 
     private fun installApk(apkFile: File): Boolean {
@@ -348,11 +395,13 @@ internal suspend fun downloadToFile(
     fallbackTotalBytes: Long,
     dir: File,
     userAgent: String,
+    expectedSha256: String,
     onProgress: (downloaded: Long, total: Long) -> Unit,
 ): File {
     val safeName = fileName.replace(Regex("[^A-Za-z0-9._-]"), "_")
     val partFile = File(dir, "$safeName.part")
     val targetFile = File(dir, safeName)
+    val digest = MessageDigest.getInstance("SHA-256")
 
     val conn = (URI.create(downloadUrl).toURL().openConnection() as HttpURLConnection).apply {
         requestMethod = "GET"
@@ -378,6 +427,7 @@ internal suspend fun downloadToFile(
                     val read = input.read(buffer)
                     if (read < 0) break
                     output.write(buffer, 0, read)
+                    digest.update(buffer, 0, read)
                     downloaded += read
                     val now = System.currentTimeMillis()
                     if (now - lastEmitAt >= 120L) {
@@ -389,6 +439,10 @@ internal suspend fun downloadToFile(
         }
         if (expectedLength > 0L && downloaded != expectedLength) {
             throw IOException("Incomplete download ($downloaded / $expectedLength bytes)")
+        }
+        val actualSha256 = digest.digest().joinToString("") { "%02x".format(it) }
+        if (!actualSha256.equals(expectedSha256.trim(), ignoreCase = true)) {
+            throw IOException("Downloaded file failed SHA-256 verification")
         }
         onProgress(downloaded, maxOf(total, downloaded))
         if (!partFile.renameTo(targetFile)) {
