@@ -17,6 +17,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -867,11 +868,16 @@ fun PasteBar(count: Int, cut: Boolean, onPaste: () -> Unit, onCancel: () -> Unit
 
 /** Progress for the running operation, with speed and cancel. */
 @Composable
-fun OperationCard(state: OpState.Running, onCancel: () -> Unit, modifier: Modifier = Modifier) {
+fun OperationCard(
+    state: OpState.Running,
+    onCancel: () -> Unit,
+    modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null,
+) {
     val cs = MaterialTheme.colorScheme
     FloatingBlurSurface(
         shape = RoundedCornerShape(24.dp),
-        modifier = modifier,
+        modifier = modifier.let { base -> if (onClick != null) base.clickable(onClick = onClick) else base },
     ) {
         Column(Modifier.padding(start = 16.dp, end = 12.dp, top = 12.dp, bottom = 16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -950,6 +956,7 @@ fun OperationsContainer(
     onCancelTask: (String) -> Unit,
     onCancelAll: () -> Unit,
     modifier: Modifier = Modifier,
+    onOpenTask: ((String) -> Unit)? = null,
 ) {
     if (tasks.isEmpty()) return
 
@@ -958,6 +965,7 @@ fun OperationsContainer(
         OperationCard(
             state = task,
             onCancel = { onCancelTask(task.id) },
+            onClick = onOpenTask?.let { cb -> { cb(task.id) } },
             modifier = modifier,
         )
     } else {
@@ -965,6 +973,7 @@ fun OperationsContainer(
             tasks = tasks,
             onCancelTask = onCancelTask,
             onCancelAll = onCancelAll,
+            onOpenTask = onOpenTask,
             modifier = modifier,
         )
     }
@@ -976,6 +985,7 @@ fun MultiOperationCard(
     onCancelTask: (String) -> Unit,
     onCancelAll: () -> Unit,
     modifier: Modifier = Modifier,
+    onOpenTask: ((String) -> Unit)? = null,
 ) {
     val cs = MaterialTheme.colorScheme
     FloatingBlurSurface(
@@ -1028,7 +1038,11 @@ fun MultiOperationCard(
                             color = cs.outlineVariant.copy(alpha = 0.5f),
                         )
                     }
-                    OperationTaskRow(task = task, onCancel = { onCancelTask(task.id) })
+                    OperationTaskRow(
+                        task = task,
+                        onCancel = { onCancelTask(task.id) },
+                        onClick = onOpenTask?.let { cb -> { cb(task.id) } },
+                    )
                 }
             }
         }
@@ -1036,9 +1050,17 @@ fun MultiOperationCard(
 }
 
 @Composable
-private fun OperationTaskRow(task: OpState.Running, onCancel: () -> Unit) {
+private fun OperationTaskRow(
+    task: OpState.Running,
+    onCancel: () -> Unit,
+    onClick: (() -> Unit)? = null,
+) {
     val cs = MaterialTheme.colorScheme
-    Column(Modifier.fillMaxWidth()) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .let { base -> if (onClick != null) base.clickable(onClick = onClick) else base },
+    ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 text = task.title,

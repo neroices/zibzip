@@ -1,6 +1,7 @@
 package dev.neroices.zibzip.data
 
 import android.content.Context
+import dev.neroices.zibzip.domain.ArchiveFormat
 import dev.neroices.zibzip.domain.SortField
 import dev.neroices.zibzip.domain.SortOption
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -28,6 +29,8 @@ data class AppSettings(
     val keepScreenOn: Boolean = false,
     val autoCheckUpdates: Boolean = true,
     val pinnedShortcuts: List<String> = emptyList(),
+    val compressFormat: ArchiveFormat = ArchiveFormat.SEVEN_Z,
+    val compressLevel: Int = 5,
 )
 
 internal fun normalizeShortcutPath(path: String): String {
@@ -75,6 +78,8 @@ class SettingsStore(context: Context) {
             .putBoolean(KEY_KEEP_SCREEN_ON, next.keepScreenOn)
             .putBoolean(KEY_AUTO_CHECK_UPDATES, next.autoCheckUpdates)
             .putString(KEY_PINNED_SHORTCUTS, Json.encodeToString(next.pinnedShortcuts))
+            .putString(KEY_COMPRESS_FORMAT, next.compressFormat.name)
+            .putInt(KEY_COMPRESS_LEVEL, next.compressLevel)
             .apply()
     }
 
@@ -97,6 +102,8 @@ class SettingsStore(context: Context) {
         pinnedShortcuts = prefs.getString(KEY_PINNED_SHORTCUTS, null)?.let { raw ->
             runCatching { Json.decodeFromString<List<String>>(raw) }.getOrNull()
         }.orEmpty().map(::normalizeShortcutPath).filter { it.isNotEmpty() }.distinct(),
+        compressFormat = enumOr(prefs.getString(KEY_COMPRESS_FORMAT, null), ArchiveFormat.SEVEN_Z),
+        compressLevel = prefs.getInt(KEY_COMPRESS_LEVEL, 5).coerceIn(0, 9),
     )
 
     private inline fun <reified T : Enum<T>> enumOr(name: String?, default: T): T =
@@ -117,5 +124,7 @@ class SettingsStore(context: Context) {
         const val KEY_KEEP_SCREEN_ON = "keep_screen_on"
         const val KEY_AUTO_CHECK_UPDATES = "auto_check_updates"
         const val KEY_PINNED_SHORTCUTS = "pinned_shortcuts"
+        const val KEY_COMPRESS_FORMAT = "compress_format"
+        const val KEY_COMPRESS_LEVEL = "compress_level"
     }
 }

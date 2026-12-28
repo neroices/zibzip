@@ -44,6 +44,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -54,24 +55,28 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.neroices.zibzip.R
 import dev.neroices.zibzip.domain.ArchiveEntryItem
 import dev.neroices.zibzip.domain.ArchiveTree
+import dev.neroices.zibzip.domain.ConflictPolicy
 import dev.neroices.zibzip.domain.FileKind
 import dev.neroices.zibzip.domain.FileTypes
+import dev.neroices.zibzip.domain.ZibZipException
 import dev.neroices.zibzip.domain.formatSize
 import dev.neroices.zibzip.ui.components.ConfirmDialog
 import dev.neroices.zibzip.ui.components.EmptyState
-import dev.neroices.zibzip.ui.archive.ExtractDialog
 import dev.neroices.zibzip.ui.components.FileRow
 import dev.neroices.zibzip.ui.components.FloatingDropdownMenu
 import dev.neroices.zibzip.ui.components.FloatingMenuItem
 import dev.neroices.zibzip.ui.components.LoadingState
 import dev.neroices.zibzip.ui.components.MascotExpression
-import dev.neroices.zibzip.ui.components.PasswordDialog
+import dev.neroices.zibzip.ui.fileops.ArchivePasswordSheet
+import dev.neroices.zibzip.ui.fileops.ExtractSheet
+import dev.neroices.zibzip.ui.fileops.FileOperationProgressHost
 import dev.neroices.zibzip.ui.itemsLabel
 import dev.neroices.zibzip.ui.components.ToolbarIconButton
 import dev.neroices.zibzip.ui.components.mouseDragScroll
 import dev.neroices.zibzip.ui.components.formatDate
 import dev.neroices.zibzip.ui.files.FloatingBarClearance
 import dev.neroices.zibzip.ui.files.LocalFloatingBarClearance
+import dev.neroices.zibzip.zibZipApp
 
 @Composable
 fun ArchivesScreen(vm: ArchivesViewModel, modifier: Modifier = Modifier) {
@@ -406,29 +411,53 @@ private fun ViewerTopBar(vm: ArchivesViewModel, state: ViewerState, canAdd: Bool
     }
 }
 
+private data class PendingViewerExtract(
+    val selectionOnly: Boolean,
+    val destPath: String,
+    val conflict: ConflictPolicy,
+    val keepScreenOn: Boolean,
+    val wrongPassword: Boolean = false,
+)
+
 @Composable
 private fun ViewerDialogs(vm: ArchivesViewModel, state: ViewerState) {
+    val app = LocalContext.current.zibZipApp
     val settings by vm.settings.collectAsStateWithLifecycle()
+    var pendingPasswordExtract by remember(state.path) { mutableStateOf<PendingViewerExtract?>(null) }
+    var lastExtractAttempt by remember(state.path) { mutableStateOf<PendingViewerExtract?>(null) }
+
     when (val dialog = state.dialog) {
         null -> Unit
-        is ViewerDialog.Password -> PasswordDialog(
+        is ViewerDialog.Password -> ArchivePasswordSheet(
             archiveName = state.name,
-            wrong = dialog.wrong,
+            wrongPassword = dialog.wrong,
+            confirmLabel = stringResource(R.string.dialog_unlock),
             onDismiss = vm::dismissDialog,
             onConfirm = vm::setPassword,
         )
 
-        is ViewerDialog.Extract -> ExtractDialog(
-            archiveName = state.name,
-            folderName = vm.folderNameFor(state.name),
-            selectionOnly = dialog.selectionOnly,
-            initialPath = java.io.File(state.path).parent,
-            initialKeepScreenOn = settings.keepScreenOn,
-            onDismiss = vm::dismissDialog,
-            onConfirm = { destPath, conflict, password, keepScreenOn ->
-                vm.extract(dialog.selectionOnly, destPath, conflict, password, keepScreenOn)
-            },
-        )
+        is ViewerDialog.Extract -> {
+            val baseDir = java.io.File(state.path).parent ?: app.storage.primaryRoot.path
+            ExtractSheet(
+                archiveName = state.name,
+                folderName = vm.folderNameFor(state.name),
+                archiveSizeBytes = state.totalSize.takeIf { it > 0L },
+                baseDirPath = baseDir,
+                selectionOnly = dialog.selectionOnly,
+                initialKeepScreenOn = settings.keepScreenOn,
+                onDismiss = vm::dismissDialog,
+                onConfirm = { destPath, conflict, keepScreenOn ->
+                    val request = PendingViewerExtract(dialog.selectionOnly, destPath, conflict, keepScreenOn)
+                    if (state.hasEncrypted && state.password == null) {
+                        vm.dismissDialog()
+                        pendingPasswordExtract = request
+                    } else {
+                        lastExtractAttempt = request
+                        vm.extract(dialog.selectionOnly, destPath, conflict, state.password, keepScreenOn)
+                    }
+                },
+            )
+        }
 
         ViewerDialog.DeleteEntries -> ConfirmDialog(
             title = pluralStringResource(R.plurals.archive_remove_entries_title, state.selection.size, state.selection.size),
@@ -439,4 +468,32 @@ private fun ViewerDialogs(vm: ArchivesViewModel, state: ViewerState) {
             destructive = true,
         )
     }
+
+    pendingPasswordExtract?.let { request ->
+        ArchivePasswordSheet(
+            archiveName = state.name,
+            wrongPassword = request.wrongPassword,
+            confirmLabel = stringResource(R.string.action_extract),
+            onDismiss = { pendingPasswordExtract = null },
+            onConfirm = { password ->
+                pendingPasswordExtract = null
+                lastExtractAttempt = request.copy(wrongPassword = false)
+                vm.extract(request.selectionOnly, request.destPath, request.conflict, password, request.keepScreenOn)
+            },
+        )
+    }
+
+    FileOperationProgressHost(
+        app = app,
+        priority = 1,
+        onRetryPassword = { error ->
+            val attempt = lastExtractAttempt
+            if (attempt != null && (error is ZibZipException.PasswordRequired || error is ZibZipException.WrongPassword)) {
+                pendingPasswordExtract = attempt.copy(wrongPassword = error is ZibZipException.WrongPassword)
+                true
+            } else {
+                false
+            }
+        },
+    )
 }

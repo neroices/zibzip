@@ -14,7 +14,9 @@ import dev.neroices.zibzip.domain.FileCategory
 import dev.neroices.zibzip.domain.FileClipboard
 import dev.neroices.zibzip.domain.FileItem
 import dev.neroices.zibzip.domain.FileTypes
+import dev.neroices.zibzip.domain.OperationKind
 import dev.neroices.zibzip.domain.ProgressListener
+import dev.neroices.zibzip.domain.ProtectedStoragePaths
 import dev.neroices.zibzip.domain.SortField
 import dev.neroices.zibzip.domain.SortOption
 import dev.neroices.zibzip.domain.ZibZipException
@@ -426,10 +428,17 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    fun delete(items: List<FileItem>) {
+    fun delete(items: List<FileItem>, permanent: Boolean? = null) {
         dismissDialog()
         val files = items.map { File(it.path) }
-        val useTrash = app.settings.settings.value.useTrash && !files.any { app.trash.isInsideTrash(it) }
+        val forcePermanent = files.any {
+            app.trash.isInsideTrash(it) || ProtectedStoragePaths.isRestrictedAndroidPath(it.path)
+        }
+        val useTrash = when {
+            forcePermanent -> false
+            permanent != null -> !permanent
+            else -> app.settings.settings.value.useTrash
+        }
         val res = app.resources
         val actionTitle = if (useTrash) {
             res.getString(R.string.op_moving_to_trash)
@@ -455,16 +464,44 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         level: Int,
         password: String?,
         keepScreenOn: Boolean = false,
+        destDirPath: String? = null,
+        encryptHeader: Boolean = false,
+        deleteSources: Boolean = false,
     ) {
         dismissDialog()
-        app.settings.update { it.copy(keepScreenOn = keepScreenOn) }
-        val dir = items.firstOrNull()?.let { File(it.path).parentFile } ?: app.storage.primaryRoot
+        app.settings.update {
+            it.copy(
+                keepScreenOn = keepScreenOn,
+                compressFormat = format,
+                compressLevel = if (format.hasLevel) level else it.compressLevel,
+            )
+        }
+        val dir = destDirPath?.takeIf { it.isNotBlank() }?.let(::File)
+            ?: items.firstOrNull()?.let { File(it.path).parentFile }
+            ?: app.storage.primaryRoot
         val clean = baseName.trim().ifEmpty { app.getString(R.string.default_archive_name) }
         val fileName = if (clean.lowercase().endsWith(format.primarySuffix)) clean else clean + format.primarySuffix
         val files = items.map { File(it.path) }
-        if (startOp(app.getString(R.string.op_compressing_to, fileName), keepScreenOn = keepScreenOn) { p ->
+        val effectivePassword = password?.takeIf { it.isNotEmpty() }
+        if (startOp(
+                app.getString(R.string.op_compressing_to, fileName),
+                keepScreenOn = keepScreenOn,
+                kind = OperationKind.Compress,
+            ) { p ->
                 val out = IoSupport.uniqueChild(dir, fileName)
-                app.archives.create(files, out, format, level, password?.takeIf { it.isNotEmpty() }, p)
+                app.archives.create(
+                    sources = files,
+                    output = out,
+                    format = format,
+                    level = level,
+                    password = effectivePassword,
+                    progress = p,
+                    encryptHeader = encryptHeader,
+                )
+                if (deleteSources && files.isNotEmpty()) {
+                    app.archives.verifyArchive(out, effectivePassword)
+                    app.fileOps.delete(files)
+                }
                 app.getString(R.string.op_created_named, out.name)
             }
         ) clearSelection()
@@ -482,13 +519,19 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         val file = File(archive.path)
         val dest = File(destPath)
         val res = app.resources
-        if (startOp(res.getString(R.string.op_extracting_named, file.name), keepScreenOn = keepScreenOn) { p ->
+        if (startOp(
+                res.getString(R.string.op_extracting_named, file.name),
+                keepScreenOn = keepScreenOn,
+                kind = OperationKind.Extract,
+            ) { p ->
+                val resolver = if (conflict == ConflictPolicy.Ask) app.runner.createConflictResolver() else null
                 val count = app.archives.extract(
                     archive = file,
                     destDir = dest,
                     password = password?.takeIf { it.isNotEmpty() },
                     conflict = conflict,
                     progress = p,
+                    conflictResolver = resolver,
                 )
                 res.getQuantityString(R.plurals.op_extracted_files_to, count, count, dest.name)
             }
@@ -502,9 +545,10 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         title: String,
         keepScreenOn: Boolean = false,
         trackSpeed: Boolean = true,
+        kind: OperationKind = OperationKind.Other,
         block: suspend (ProgressListener) -> String,
     ): Boolean {
-        val started = app.runner.start(title, keepScreenOn, trackSpeed, block)
+        val started = app.runner.start(title, keepScreenOn, trackSpeed, kind, block)
         if (!started) app.toast(app.getString(R.string.op_too_many_running))
         return started
     }

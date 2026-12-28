@@ -466,7 +466,7 @@
     <string name="archive_extract_subfolder">Extract into subfolder \u201C%1$s\u201D</string>
     <string name="archive_if_file_exists">If file exists</string>
     <string name="archive_password_if_protected">Password (if protected)</string>
-    <string name="archive_options_section">Options</string>
+    <string name="archive_optional_hint">Optional</string>
     <string name="archive_keep_screen_on">Keep screen on</string>
     <string name="archives_found_count">%1$d found</string>
     <string name="archives_found_scanning">%1$d found · scanning…</string>

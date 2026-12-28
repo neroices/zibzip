@@ -16,6 +16,7 @@ import dev.neroices.zibzip.domain.FileClipboard
 import dev.neroices.zibzip.domain.FileItem
 import dev.neroices.zibzip.domain.FileKind
 import dev.neroices.zibzip.domain.FileTypes
+import dev.neroices.zibzip.domain.OperationKind
 import dev.neroices.zibzip.domain.ZibZipException
 import dev.neroices.zibzip.domain.ProgressListener
 import dev.neroices.zibzip.ui.openFile
@@ -287,9 +288,10 @@ class ArchivesViewModel(application: Application) : AndroidViewModel(application
         title: String,
         keepScreenOn: Boolean = false,
         trackSpeed: Boolean = true,
+        kind: OperationKind = OperationKind.Other,
         block: suspend (ProgressListener) -> String,
     ): Boolean {
-        val started = app.runner.start(title, keepScreenOn, trackSpeed, block)
+        val started = app.runner.start(title, keepScreenOn, trackSpeed, kind, block)
         if (!started) app.toast(app.getString(R.string.op_too_many_running))
         return started
     }
@@ -307,10 +309,21 @@ class ArchivesViewModel(application: Application) : AndroidViewModel(application
         val selection = if (selectionOnly) v.selection else null
         val base = if (selectionOnly) v.dir else ""
         val pw = (password ?: v.password)?.takeIf { it.isNotEmpty() }
-        val started = startOp(app.getString(R.string.op_extracting_named, file.name), keepScreenOn = keepScreenOn) { p ->
+        val started = startOp(
+            app.getString(R.string.op_extracting_named, file.name),
+            keepScreenOn = keepScreenOn,
+            kind = OperationKind.Extract,
+        ) { p ->
+            val resolver = if (conflict == ConflictPolicy.Ask) app.runner.createConflictResolver() else null
             val n = app.archives.extract(
-                archive = file, destDir = dest, selection = selection, basePath = base,
-                password = pw, conflict = conflict, progress = p,
+                archive = file,
+                destDir = dest,
+                selection = selection,
+                basePath = base,
+                password = pw,
+                conflict = conflict,
+                progress = p,
+                conflictResolver = resolver,
             )
             app.resources.getQuantityString(R.plurals.op_extracted_files_to, n, n, dest.name)
         }

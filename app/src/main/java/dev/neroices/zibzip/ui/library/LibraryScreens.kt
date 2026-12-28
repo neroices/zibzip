@@ -520,8 +520,20 @@ private fun LibraryHub(
             suggestedArchiveName = vm::suggestedArchiveName,
             onDismiss = vm::dismissDialog,
             onRename = vm::rename,
-            onDelete = vm::delete,
-            onCompress = vm::compress,
+            onDelete = { items, permanent -> vm.delete(items, permanent) },
+            onCompress = { items, name, destDirPath, format, level, password, hideNames, deleteSources, keepScreenOn ->
+                vm.compress(
+                    items = items,
+                    baseName = name,
+                    format = format,
+                    level = level,
+                    password = password,
+                    keepScreenOn = keepScreenOn,
+                    destDirPath = destDirPath,
+                    encryptHeader = hideNames,
+                    deleteSources = deleteSources,
+                )
+            },
             onExtract = vm::extract,
         )
     }
@@ -848,8 +860,20 @@ private fun LibraryFileListScreen(
             suggestedArchiveName = vm::suggestedArchiveName,
             onDismiss = vm::dismissDialog,
             onRename = vm::rename,
-            onDelete = vm::delete,
-            onCompress = vm::compress,
+            onDelete = { items, permanent -> vm.delete(items, permanent) },
+            onCompress = { items, name, destDirPath, format, level, password, hideNames, deleteSources, keepScreenOn ->
+                vm.compress(
+                    items = items,
+                    baseName = name,
+                    format = format,
+                    level = level,
+                    password = password,
+                    keepScreenOn = keepScreenOn,
+                    destDirPath = destDirPath,
+                    encryptHeader = hideNames,
+                    deleteSources = deleteSources,
+                )
+            },
             onExtract = vm::extract,
         )
     }

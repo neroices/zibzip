@@ -5,37 +5,69 @@ import androidx.compose.material.icons.automirrored.rounded.NoteAdd
 import androidx.compose.material.icons.rounded.CreateNewFolder
 import androidx.compose.material.icons.rounded.DriveFileRenameOutline
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.neroices.zibzip.R
 import dev.neroices.zibzip.ZibZipApp
 import dev.neroices.zibzip.data.AppSettings
 import dev.neroices.zibzip.domain.ArchiveFormat
 import dev.neroices.zibzip.domain.ConflictPolicy
 import dev.neroices.zibzip.domain.FileItem
-import dev.neroices.zibzip.domain.formatSize
-import dev.neroices.zibzip.ui.archive.CompressDialog
-import dev.neroices.zibzip.ui.archive.ExtractDialog
-import dev.neroices.zibzip.ui.components.ConfirmDialog
+import dev.neroices.zibzip.domain.ProtectedStoragePaths
+import dev.neroices.zibzip.domain.ZibZipException
 import dev.neroices.zibzip.ui.components.NameDialog
+import dev.neroices.zibzip.ui.fileops.ArchivePasswordSheet
+import dev.neroices.zibzip.ui.fileops.CompressSheet
+import dev.neroices.zibzip.ui.fileops.DeleteSheet
+import dev.neroices.zibzip.ui.fileops.ExtractSheet
+import dev.neroices.zibzip.ui.fileops.FileInfoSheet
+import dev.neroices.zibzip.ui.fileops.FileOperationProgressHost
 import dev.neroices.zibzip.zibZipApp
+import kotlinx.coroutines.launch
 import java.io.File
+
+private data class PendingExtractRequest(
+    val archive: FileItem,
+    val destPath: String,
+    val conflict: ConflictPolicy,
+    val keepScreenOn: Boolean,
+    val wrongPassword: Boolean = false,
+)
 
 @Composable
 internal fun FilesDialogs(vm: FilesViewModel, dialog: FileDialog?, settings: AppSettings) {
     val app = LocalContext.current.zibZipApp
+    val ui by vm.ui.collectAsStateWithLifecycle()
     FileDialogsHost(
         app = app,
         dialog = dialog,
         settings = settings,
+        currentDirPath = ui.path,
         suggestedArchiveName = vm::suggestedArchiveName,
         onDismiss = vm::dismissDialog,
         onCreateFolder = vm::createFolder,
         onCreateFile = vm::createFile,
         onRename = vm::rename,
-        onDelete = vm::delete,
-        onCompress = vm::compress,
+        onDelete = { items, permanent -> vm.delete(items, permanent) },
+        onCompress = { items, name, destDirPath, format, level, password, hideNames, deleteSources, keepScreenOn ->
+            vm.compress(
+                items = items,
+                baseName = name,
+                format = format,
+                level = level,
+                password = password,
+                keepScreenOn = keepScreenOn,
+                destDirPath = destDirPath,
+                encryptHeader = hideNames,
+                deleteSources = deleteSources,
+            )
+        },
         onExtract = vm::extract,
     )
 }
@@ -48,12 +80,27 @@ internal fun FileDialogsHost(
     suggestedArchiveName: (List<FileItem>) -> String,
     onDismiss: () -> Unit,
     onRename: (FileItem, String) -> Unit,
-    onDelete: (List<FileItem>) -> Unit,
-    onCompress: (List<FileItem>, String, ArchiveFormat, Int, String?, Boolean) -> Unit,
+    onDelete: (List<FileItem>, Boolean) -> Unit,
+    onCompress: (
+        items: List<FileItem>,
+        name: String,
+        destDirPath: String,
+        format: ArchiveFormat,
+        level: Int,
+        password: String?,
+        hideFileNames: Boolean,
+        deleteSources: Boolean,
+        keepScreenOn: Boolean,
+    ) -> Unit,
     onExtract: (FileItem, String, ConflictPolicy, String?, Boolean) -> Unit,
+    currentDirPath: String? = null,
     onCreateFolder: (String) -> Unit = {},
     onCreateFile: (String) -> Unit = {},
 ) {
+    val scope = rememberCoroutineScope()
+    var pendingPasswordExtract by remember { mutableStateOf<PendingExtractRequest?>(null) }
+    var lastExtractAttempt by remember { mutableStateOf<PendingExtractRequest?>(null) }
+
     when (dialog) {
         null -> Unit
         FileDialog.NewFolder -> NameDialog(
@@ -86,52 +133,110 @@ internal fun FileDialogsHost(
         )
 
         is FileDialog.Delete -> {
-            val useTrash = settings.useTrash && !dialog.items.any { app.trash.isInsideTrash(File(it.path)) }
-            val totalBytes = dialog.items.sumOf { it.size }
-            ConfirmDialog(
-                title = pluralStringResource(
-                    if (useTrash) R.plurals.dialog_move_trash_title else R.plurals.dialog_delete_items_title,
-                    dialog.items.size,
-                    dialog.items.size,
-                ),
-                subtitle = stringResource(R.string.dialog_total_size, formatSize(totalBytes)),
-                message = stringResource(if (useTrash) R.string.dialog_restore_message else R.string.dialog_delete_irreversible),
-                confirmLabel = stringResource(if (useTrash) R.string.action_move_to_trash else R.string.action_delete),
-                onDismiss = onDismiss,
-                onConfirm = { onDelete(dialog.items) },
-                destructive = !useTrash,
+            val mustBePermanent = dialog.items.any { item ->
+                app.trash.isInsideTrash(File(item.path)) ||
+                    ProtectedStoragePaths.isRestrictedAndroidPath(item.path)
+            }
+            DeleteSheet(
                 items = dialog.items,
-                isTrash = useTrash,
+                mustDeletePermanently = mustBePermanent,
+                defaultPermanent = !settings.useTrash,
+                folderStats = { path -> app.fileOps.folderStats(File(path)) },
+                onDismiss = onDismiss,
+                onConfirm = { permanent -> onDelete(dialog.items, permanent) },
             )
         }
 
-        is FileDialog.Details -> DetailsBottomSheet(
+        is FileDialog.Details -> FileInfoSheet(
             items = dialog.items,
             folderStats = { path -> app.fileOps.folderStats(File(path)) },
-            onDismiss = onDismiss,
             calculateSha256 = { path -> app.fileOps.sha256(File(path)) },
+            onDismiss = onDismiss,
         )
 
-        is FileDialog.Compress -> CompressDialog(
-            items = dialog.items,
-            suggestedName = suggestedArchiveName(dialog.items),
-            initialKeepScreenOn = settings.keepScreenOn,
-            onDismiss = onDismiss,
-            onConfirm = { name, format, level, password, keepScreenOn ->
-                onCompress(dialog.items, name, format, level, password, keepScreenOn)
-            },
-        )
+        is FileDialog.Compress -> {
+            val initialDest = currentDirPath
+                ?: dialog.items.firstOrNull()?.let { File(it.path).parent }
+                ?: app.storage.primaryRoot.path
+            CompressSheet(
+                items = dialog.items,
+                suggestedBaseName = suggestedArchiveName(dialog.items),
+                initialDestPath = initialDest,
+                initialFormat = settings.compressFormat,
+                initialLevel = settings.compressLevel,
+                initialKeepScreenOn = settings.keepScreenOn,
+                onDismiss = onDismiss,
+                onConfirm = { name, destDirPath, format, level, password, hideFileNames, deleteSources, keepScreenOn ->
+                    onCompress(
+                        dialog.items,
+                        name,
+                        destDirPath,
+                        format,
+                        level,
+                        password,
+                        hideFileNames,
+                        deleteSources,
+                        keepScreenOn,
+                    )
+                },
+            )
+        }
 
-        is FileDialog.Extract -> ExtractDialog(
-            archiveName = dialog.archive.name,
-            folderName = ArchiveFormat.detect(dialog.archive.name)?.stripSuffix(dialog.archive.name) ?: dialog.archive.name,
-            selectionOnly = false,
-            initialPath = File(dialog.archive.path).parent,
-            initialKeepScreenOn = settings.keepScreenOn,
-            onDismiss = onDismiss,
-            onConfirm = { destPath, conflict, password, keepScreenOn ->
-                onExtract(dialog.archive, destPath, conflict, password, keepScreenOn)
+        is FileDialog.Extract -> {
+            val folderName = (ArchiveFormat.detect(dialog.archive.name)?.stripSuffix(dialog.archive.name)
+                ?: File(dialog.archive.name).nameWithoutExtension)
+                .ifBlank { stringResource(R.string.archive_default_extract_folder) }
+            val baseDir = File(dialog.archive.path).parent ?: app.storage.primaryRoot.path
+            ExtractSheet(
+                archiveName = dialog.archive.name,
+                folderName = folderName,
+                archiveSizeBytes = dialog.archive.size,
+                baseDirPath = baseDir,
+                selectionOnly = false,
+                initialKeepScreenOn = settings.keepScreenOn,
+                onDismiss = onDismiss,
+                onConfirm = { destPath, conflict, keepScreenOn ->
+                    val request = PendingExtractRequest(dialog.archive, destPath, conflict, keepScreenOn)
+                    onDismiss()
+                    scope.launch {
+                        val needsPassword = app.archives.requiresPassword(File(dialog.archive.path))
+                        if (needsPassword) {
+                            pendingPasswordExtract = request
+                        } else {
+                            lastExtractAttempt = request
+                            onExtract(dialog.archive, destPath, conflict, null, keepScreenOn)
+                        }
+                    }
+                },
+            )
+        }
+    }
+
+    pendingPasswordExtract?.let { request ->
+        ArchivePasswordSheet(
+            archiveName = request.archive.name,
+            wrongPassword = request.wrongPassword,
+            confirmLabel = stringResource(R.string.action_extract),
+            onDismiss = { pendingPasswordExtract = null },
+            onConfirm = { password ->
+                pendingPasswordExtract = null
+                lastExtractAttempt = request.copy(wrongPassword = false)
+                onExtract(request.archive, request.destPath, request.conflict, password, request.keepScreenOn)
             },
         )
     }
+
+    FileOperationProgressHost(
+        app = app,
+        priority = 0,
+        onRetryPassword = { error ->
+            val attempt = lastExtractAttempt
+            if (attempt != null && (error is ZibZipException.PasswordRequired || error is ZibZipException.WrongPassword)) {
+                pendingPasswordExtract = attempt.copy(wrongPassword = error is ZibZipException.WrongPassword)
+                true
+            } else {
+                false
+            }
+        },
+    )
 }

@@ -93,6 +93,7 @@ import dev.neroices.zibzip.data.withToggledPinnedShortcut
 import dev.neroices.zibzip.domain.FileItem
 import dev.neroices.zibzip.domain.FilePickRequest
 import dev.neroices.zibzip.domain.OpState
+import dev.neroices.zibzip.domain.OperationKind
 import dev.neroices.zibzip.zibZipApp
 import dev.neroices.zibzip.ui.archive.ArchiveViewerScreen
 import dev.neroices.zibzip.ui.archive.ArchivesViewModel
@@ -116,6 +117,7 @@ import dev.neroices.zibzip.ui.components.OperationsContainer
 import dev.neroices.zibzip.ui.components.PasteBar
 import dev.neroices.zibzip.ui.components.PickFilesBar
 import dev.neroices.zibzip.ui.components.UpdateBottomSheet
+import dev.neroices.zibzip.ui.fileops.FileOpHostCoordinator
 import dev.neroices.zibzip.ui.files.FileDialog
 import dev.neroices.zibzip.ui.files.FileDetailsScreen
 import dev.neroices.zibzip.ui.files.FilesScreen
@@ -158,6 +160,7 @@ fun ZibZipRoot(
     val viewerState by archivesVm.viewer.collectAsStateWithLifecycle()
     val libraryUi by libraryVm.ui.collectAsStateWithLifecycle()
     val runningTasks by app.runner.tasks.collectAsStateWithLifecycle()
+    val pillTasks = rememberMinimizedPillTasks(runningTasks)
     val clipboardState by filesVm.clipboard.collectAsStateWithLifecycle()
     val settings by app.settings.settings.collectAsStateWithLifecycle()
     val importing by app.importing.collectAsStateWithLifecycle()
@@ -176,7 +179,7 @@ fun ZibZipRoot(
     var navBaseHeightPx by remember { mutableIntStateOf(0) }
     var expandedAudioHeightPx by remember { mutableIntStateOf(0) }
     var tasksHeightPx by remember { mutableIntStateOf(0) }
-    val hasTasks = runningTasks.isNotEmpty()
+    val hasTasks = pillTasks.isNotEmpty()
 
     var screen by rememberSaveable { mutableStateOf(AppScreen.Files) }
     var trashReturnScreen by rememberSaveable { mutableStateOf(AppScreen.Files) }
@@ -510,9 +513,10 @@ fun ZibZipRoot(
                     ) {
                         BlurredSnackbarHost(snackbar)
                         OperationsContainer(
-                            tasks = runningTasks,
+                            tasks = pillTasks,
                             onCancelTask = { id -> app.runner.cancel(id) },
                             onCancelAll = app.runner::cancelAll,
+                            onOpenTask = { id -> expandArchiveTaskIfEligible(pillTasks, id) },
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .onSizeChanged { tasksHeightPx = it.height },
@@ -667,6 +671,25 @@ fun ZibZipRoot(
             app = app,
             suppressed = pendingCrashReport != null,
         )
+    }
+}
+
+@Composable
+private fun rememberMinimizedPillTasks(runningTasks: List<OpState.Running>): List<OpState.Running> {
+    val minimizedTaskIds by FileOpHostCoordinator.minimizedTaskIds.collectAsStateWithLifecycle()
+    val preferredTaskId by FileOpHostCoordinator.preferredTaskId.collectAsStateWithLifecycle()
+    val expandedSheetTaskId = remember(runningTasks, minimizedTaskIds, preferredTaskId) {
+        FileOpHostCoordinator.activeSheetTaskId(runningTasks, minimizedTaskIds, preferredTaskId)
+    }
+    return remember(runningTasks, expandedSheetTaskId) {
+        runningTasks.filterNot { it.id == expandedSheetTaskId }
+    }
+}
+
+private fun expandArchiveTaskIfEligible(tasks: List<OpState.Running>, taskId: String) {
+    val task = tasks.firstOrNull { it.id == taskId } ?: return
+    if (task.kind == OperationKind.Compress || task.kind == OperationKind.Extract) {
+        FileOpHostCoordinator.expandTask(taskId)
     }
 }
 
