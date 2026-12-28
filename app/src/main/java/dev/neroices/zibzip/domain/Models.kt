@@ -318,6 +318,8 @@ fun interface ProgressListener {
 }
 
 /** State of the single long-running operation the app allows at a time. */
+enum class OperationKind { Compress, Extract, Other }
+
 sealed interface OpState {
     data object Idle : OpState
 
@@ -330,8 +332,25 @@ sealed interface OpState {
         val speedBytesPerSec: Long = 0,
         val id: String = java.util.UUID.randomUUID().toString(),
         val keepScreenOn: Boolean = false,
+        val kind: OperationKind = OperationKind.Other,
+        val paused: Boolean = false,
     ) : OpState {
         val fraction: Float? get() = if (total > 0) (done.toDouble() / total.toDouble()).toFloat().coerceIn(0f, 1f) else null
         val percentage: Int get() = fraction?.let { (it * 100).toInt() } ?: 0
+    }
+
+    @Immutable
+    data class Failed(
+        val id: String,
+        val title: String,
+        val kind: OperationKind,
+        val done: Long,
+        val total: Long,
+        val current: String,
+        val message: String,
+        val error: Throwable? = null,
+    ) : OpState {
+        val fraction: Float get() = if (total > 0) (done.toDouble() / total.toDouble()).toFloat().coerceIn(0f, 1f) else 0f
+        val percentage: Int get() = (fraction * 100).toInt()
     }
 }
