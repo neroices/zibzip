@@ -51,7 +51,7 @@ pub(crate) fn extract_rar(
     password: Option<&str>,
     match_fn: &impl Fn(&str) -> bool,
     rel_fn: &impl Fn(&str) -> String,
-    resolve_target: &impl Fn(&str, bool) -> Result<Option<PathBuf>, String>,
+    resolve_target: &impl Fn(&str, bool, i64, i64) -> Result<Option<PathBuf>, String>,
     cancel_token: crate::CancelToken,
     mut on_progress: impl FnMut(i64, i64, &str) -> Result<(), ()>,
 ) -> Result<i32, Box<dyn std::error::Error + Send + Sync>> {
@@ -96,7 +96,12 @@ pub(crate) fn extract_rar(
                 }
 
                 let rel = rel_fn(&norm);
-                let target = resolve_target(&rel, meta.is_directory)
+                let incoming_size = member_sizes.get(&norm).copied().unwrap_or(0);
+                let incoming_modified = meta
+                    .modified
+                    .map(|ts| ts.unix_seconds() * 1000 + i64::from(ts.nanoseconds() / 1_000_000))
+                    .unwrap_or(0);
+                let target = resolve_target(&rel, meta.is_directory, incoming_size, incoming_modified)
                     .map_err(|msg| rars::error::Error::from(std::io::Error::other(msg)))?;
                 if let Some(target) = target {
                     if meta.is_directory {

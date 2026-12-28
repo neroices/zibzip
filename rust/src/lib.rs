@@ -339,6 +339,7 @@ pub extern "system" fn Java_dev_neroices_zibzip_data_NativeArchiveBridge_nativeE
     conflict_policy: jint,
     cancel_token: jlong,
     progress_listener: JObject<'local>,
+    conflict_resolver: JObject<'local>,
 ) -> jint {
     env.with_env(|env| -> Result<jint, jni::errors::Error> {
         let archive_str: String = match archive_path.try_to_string(env) {
@@ -380,10 +381,14 @@ pub extern "system" fn Java_dev_neroices_zibzip_data_NativeArchiveBridge_nativeE
         let is_token_cancelled = || -> bool {
             cancel_view.is_cancelled()
         };
-        let mut tracker = JniProgressTracker::new(env, &progress_listener);
+        let callbacks = std::cell::RefCell::new(JniExtractCallbacks::new(
+            env,
+            &progress_listener,
+            &conflict_resolver,
+        ));
 
         let res = catch_panic(|| {
-            archive::extract_archive_with_format(
+            archive::extract_archive_with_conflict(
                 Path::new(&archive_str),
                 Path::new(&dest_str),
                 sel_vec.as_deref(),
@@ -392,12 +397,22 @@ pub extern "system" fn Java_dev_neroices_zibzip_data_NativeArchiveBridge_nativeE
                 archive::Format::from_label(&format_str),
                 conflict_policy,
                 cancel_view,
-                |done, total, cur| tracker.report(done, total, cur, false),
+                |done, total, cur| callbacks.borrow_mut().report(done, total, cur, false),
+                |name, existing_size, existing_mod, incoming_size, incoming_mod| {
+                    callbacks.borrow_mut().resolve_conflict(
+                        name,
+                        existing_size,
+                        existing_mod,
+                        incoming_size,
+                        incoming_mod,
+                    )
+                },
             )
         });
 
+        let mut callbacks = callbacks.into_inner();
         if res.is_ok() && !is_token_cancelled() {
-            let _ = tracker.flush();
+            let _ = callbacks.flush();
         }
 
         match res {
@@ -411,8 +426,8 @@ pub extern "system" fn Java_dev_neroices_zibzip_data_NativeArchiveBridge_nativeE
             Err(e) => {
                 let msg = e.to_string();
                 let is_cancelled = is_token_cancelled() || msg.contains("cancelled");
-                if !tracker.env.exception_check() && !is_cancelled {
-                    throw_archive_exception(tracker.env, msg);
+                if !callbacks.tracker.env.exception_check() && !is_cancelled {
+                    throw_archive_exception(callbacks.tracker.env, msg);
                 }
                 Ok(-1)
             }
@@ -432,6 +447,7 @@ pub extern "system" fn Java_dev_neroices_zibzip_data_NativeArchiveBridge_nativeC
     format: JString<'local>,
     level: jint,
     password: JString<'local>,
+    encrypt_header: jboolean,
     cancel_token: jlong,
     progress_listener: JObject<'local>,
 ) -> jlong {
@@ -467,12 +483,13 @@ pub extern "system" fn Java_dev_neroices_zibzip_data_NativeArchiveBridge_nativeC
         let mut tracker = JniProgressTracker::new(env, &progress_listener);
 
         let res = catch_panic(|| {
-            archive::create_archive(
+            archive::create_archive_with_options(
                 &sources,
                 Path::new(&out_str),
                 &fmt_str,
                 level,
                 pw_str.as_deref(),
+                encrypt_header != JNI_FALSE,
                 cancel_view,
                 |done, total, cur| tracker.report(done, total, cur, false),
             )
@@ -943,6 +960,104 @@ impl<'a, 'b> JniProgressTracker<'a, 'b> {
         }
         let cur = self.last_cur.clone();
         self.report(self.last_done, self.last_total, &cur, true)
+    }
+}
+
+struct JniExtractCallbacks<'a, 'b> {
+    tracker: JniProgressTracker<'a, 'b>,
+    conflict_resolver: &'b JObject<'a>,
+    conflict_method_id: Option<jni::objects::JMethodID>,
+}
+
+impl<'a, 'b> JniExtractCallbacks<'a, 'b> {
+    fn new(
+        env: &'b mut Env<'a>,
+        progress_listener: &'b JObject<'a>,
+        conflict_resolver: &'b JObject<'a>,
+    ) -> Self {
+        let conflict_method_id = if !conflict_resolver.is_null() {
+            if let Ok(class) = env.get_object_class(conflict_resolver) {
+                let mid = env.get_method_id(
+                    &class,
+                    jni_str!("resolve"),
+                    jni_sig!("(Ljava/lang/String;JJJJ)I"),
+                );
+                if env.exception_check() {
+                    env.exception_clear();
+                }
+                mid.ok()
+            } else {
+                if env.exception_check() {
+                    env.exception_clear();
+                }
+                None
+            }
+        } else {
+            None
+        };
+        Self {
+            tracker: JniProgressTracker::new(env, progress_listener),
+            conflict_resolver,
+            conflict_method_id,
+        }
+    }
+
+    fn report(&mut self, done: i64, total: i64, current: &str, force: bool) -> Result<(), ()> {
+        self.tracker.report(done, total, current, force)
+    }
+
+    fn flush(&mut self) -> Result<(), ()> {
+        self.tracker.flush()
+    }
+
+    fn resolve_conflict(
+        &mut self,
+        file_name: &str,
+        existing_size: i64,
+        existing_modified: i64,
+        incoming_size: i64,
+        incoming_modified: i64,
+    ) -> i32 {
+        let Some(mid) = self.conflict_method_id else {
+            return 0;
+        };
+        if self.conflict_resolver.is_null() {
+            return 0;
+        }
+        if self.tracker.env.exception_check() {
+            self.tracker.env.exception_clear();
+            return 3;
+        }
+        let name_jstr = match self.tracker.env.new_string(file_name) {
+            Ok(s) => s,
+            Err(_) => {
+                self.tracker.env.exception_clear();
+                return 3;
+            }
+        };
+        let args = [
+            JValue::Object(name_jstr.as_ref()).as_jni(),
+            JValue::Long(existing_size).as_jni(),
+            JValue::Long(existing_modified).as_jni(),
+            JValue::Long(incoming_size).as_jni(),
+            JValue::Long(incoming_modified).as_jni(),
+        ];
+        let code = unsafe {
+            let res = self.tracker.env.call_method_unchecked(
+                self.conflict_resolver,
+                mid,
+                jni::signature::ReturnType::Primitive(jni::signature::Primitive::Int),
+                &args,
+            );
+            self.tracker.env.delete_local_ref(name_jstr);
+            if self.tracker.env.exception_check() {
+                self.tracker.env.exception_clear();
+                3
+            } else {
+                res.ok().and_then(|v| v.i().ok()).unwrap_or(3)
+            }
+        };
+        code
     }
 }
 

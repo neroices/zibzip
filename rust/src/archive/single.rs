@@ -15,12 +15,19 @@ pub(crate) fn extract_single(
     dest_dir: &Path,
     format: Format,
     rel_fn: &impl Fn(&str) -> String,
-    resolve_target: &impl Fn(&str, bool) -> Result<Option<PathBuf>, String>,
+    resolve_target: &impl Fn(&str, bool, i64, i64) -> Result<Option<PathBuf>, String>,
     cancel_token: crate::CancelToken,
     mut on_progress: impl FnMut(i64, i64, &str) -> Result<(), ()>,
 ) -> Result<i32, Box<dyn std::error::Error + Send + Sync>> {
     let file = File::open(archive_path)?;
-    let total_bytes = file.metadata()?.len() as i64;
+    let meta = file.metadata()?;
+    let total_bytes = meta.len() as i64;
+    let incoming_modified = meta
+        .modified()
+        .ok()
+        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+        .map(|d| d.as_millis() as i64)
+        .unwrap_or(0);
     let reader = BufReader::with_capacity(BUFFER_SIZE, file);
     let bytes_read = Arc::new(AtomicI64::new(0));
     let counting = CountingReader {
@@ -43,7 +50,7 @@ pub(crate) fn extract_single(
     let stem = strip_format_suffix(&file_name, format);
     let name = if stem.is_empty() { "output" } else { stem };
     let rel = rel_fn(name);
-    let target = match resolve_target(&rel, false)? {
+    let target = match resolve_target(&rel, false, total_bytes, incoming_modified)? {
         Some(t) => t,
         None => return Ok(0),
     };

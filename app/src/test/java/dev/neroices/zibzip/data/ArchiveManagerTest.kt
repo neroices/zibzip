@@ -262,4 +262,59 @@ class ArchiveManagerTest {
             }
         }
     }
+
+    @Test
+    fun sevenZ_password_headerEncryption_and_requiresPassword() {
+        runBlocking {
+            val src = tmp.newFile("secret.txt").apply { writeText("top secret") }
+            val plain = File(tmp.root, "plain.7z")
+            mgr.create(listOf(src), plain, ArchiveFormat.SEVEN_Z, level = 1)
+            assertFalse(mgr.requiresPassword(plain))
+            mgr.verifyArchive(plain)
+
+            val encrypted = File(tmp.root, "enc.7z")
+            mgr.create(
+                sources = listOf(src),
+                output = encrypted,
+                format = ArchiveFormat.SEVEN_Z,
+                level = 0,
+                password = "pw-7z",
+                encryptHeader = true,
+            )
+            assertTrue(mgr.requiresPassword(encrypted))
+            mgr.verifyArchive(encrypted, password = "pw-7z")
+
+            val dest = tmp.newFolder("out_7z")
+            assertEquals(1, mgr.extract(encrypted, dest, password = "pw-7z"))
+            assertEquals("top secret", File(dest, "secret.txt").readText())
+        }
+    }
+
+    @Test
+    fun conflicts_askPolicy_invokesResolverAndHonorsApplyAll() {
+        runBlocking {
+            val a = tmp.newFile("a.txt").apply { writeText("new-a") }
+            val b = tmp.newFile("b.txt").apply { writeText("new-b") }
+            val archive = File(tmp.root, "ask.zip")
+            mgr.create(listOf(a, b), archive, ArchiveFormat.ZIP, level = 1)
+
+            val dest = tmp.newFolder("ask_dest")
+            File(dest, "a.txt").writeText("old-a")
+            File(dest, "b.txt").writeText("old-b")
+
+            var calls = 0
+            mgr.extract(
+                archive = archive,
+                destDir = dest,
+                conflict = ConflictPolicy.Ask,
+                conflictResolver = NativeConflictResolver { _, _, _, _, _ ->
+                    calls++
+                    ConflictResolution(ConflictChoice.Replace, applyToAll = true).toNativeCode()
+                },
+            )
+            assertEquals(1, calls)
+            assertEquals("new-a", File(dest, "a.txt").readText())
+            assertEquals("new-b", File(dest, "b.txt").readText())
+        }
+    }
 }

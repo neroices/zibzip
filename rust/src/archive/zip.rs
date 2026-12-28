@@ -118,7 +118,7 @@ pub(crate) fn extract_zip(
     password: Option<&str>,
     match_fn: &impl Fn(&str) -> bool,
     rel_fn: &impl Fn(&str) -> String,
-    resolve_target: &impl Fn(&str, bool) -> Result<Option<PathBuf>, String>,
+    resolve_target: &impl Fn(&str, bool, i64, i64) -> Result<Option<PathBuf>, String>,
     cancel_token: crate::CancelToken,
     mut on_progress: impl FnMut(i64, i64, &str) -> Result<(), ()>,
 ) -> Result<i32, Box<dyn std::error::Error + Send + Sync>> {
@@ -168,8 +168,9 @@ pub(crate) fn extract_zip(
             continue;
         }
 
+        let entry_modified = entry.last_modified().map(datetime_millis).unwrap_or(0);
         if entry.is_dir() {
-            if let Some(target) = resolve_target(&rel, true)? {
+            if let Some(target) = resolve_target(&rel, true, 0, entry_modified)? {
                 super::create_target_dir(&target)?;
                 if let Ok(canon) = target.canonicalize() {
                     if !canon.starts_with(&dest_canonical) {
@@ -180,7 +181,7 @@ pub(crate) fn extract_zip(
             continue;
         }
 
-        let target = match resolve_target(&rel, false)? {
+        let target = match resolve_target(&rel, false, entry.size() as i64, entry_modified)? {
             Some(t) => t,
             None => {
                 done_bytes += entry.size() as i64;

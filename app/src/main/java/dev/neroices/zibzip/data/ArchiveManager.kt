@@ -33,6 +33,31 @@ class ArchiveManager {
             }
         }
 
+    suspend fun requiresPassword(archive: File): Boolean = withContext(Dispatchers.IO) {
+        val format = ArchiveFormat.detect(archive.name)
+        if (format != ArchiveFormat.ZIP && format != ArchiveFormat.SEVEN_Z && format != ArchiveFormat.RAR) {
+            return@withContext false
+        }
+        try {
+            list(archive, password = null).any { it.isEncrypted }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: ZibZipException.PasswordRequired) {
+            true
+        } catch (_: ZibZipException.WrongPassword) {
+            true
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    suspend fun verifyArchive(archive: File, password: String? = null) = withContext(Dispatchers.IO) {
+        if (!archive.isFile || archive.length() <= 0L) {
+            throw ZibZipException.CorruptedArchive(archive.name)
+        }
+        list(archive, password = password)
+    }
+
     suspend fun extract(
         archive: File,
         destDir: File,
@@ -40,6 +65,7 @@ class ArchiveManager {
         basePath: String = "",
         password: String? = null,
         conflict: ConflictPolicy = ConflictPolicy.KeepBoth,
+        conflictResolver: NativeConflictResolver? = null,
         progress: ProgressListener = ProgressListener.None,
     ): Int = withContext(Dispatchers.IO) {
         requireReadable(archive)
@@ -52,6 +78,7 @@ class ArchiveManager {
             ConflictPolicy.KeepBoth -> 0
             ConflictPolicy.Overwrite -> 1
             ConflictPolicy.Skip -> 2
+            ConflictPolicy.Ask -> 3
         }
 
         val job = currentCoroutineContext()[Job]
@@ -67,6 +94,7 @@ class ArchiveManager {
                     conflictPolicy = conflictInt,
                     cancelToken = cancelToken,
                     progressListener = progress.toNative(),
+                    conflictResolver = conflictResolver,
                 )
             }
             if (count < 0) {
@@ -90,6 +118,7 @@ class ArchiveManager {
         format: ArchiveFormat,
         level: Int = 5,
         password: String? = null,
+        encryptHeader: Boolean = false,
         progress: ProgressListener = ProgressListener.None,
     ): File = withContext(Dispatchers.IO) {
         if (!format.canCreate) {
@@ -109,6 +138,7 @@ class ArchiveManager {
         val sourcePaths = sources.map { it.absolutePath }.toTypedArray()
         val job = currentCoroutineContext()[Job]
         val outputExisted = output.exists()
+        val hideNames = format == ArchiveFormat.SEVEN_Z && !password.isNullOrEmpty() && encryptHeader
 
         try {
             val bytes = withCancelToken { cancelToken ->
@@ -118,6 +148,7 @@ class ArchiveManager {
                     format = format.label,
                     level = level,
                     password = password,
+                    encryptHeader = hideNames,
                     cancelToken = cancelToken,
                     progressListener = progress.toNative(),
                 )
@@ -237,7 +268,10 @@ class ArchiveManager {
             msg.contains("cancel", ignoreCase = true) ->
                 kotlinx.coroutines.CancellationException("Operation cancelled", t)
             t is ZibZipException -> t
-            msg.contains("password", ignoreCase = true) || msg.contains("decrypt", ignoreCase = true) || msg.contains("encrypted", ignoreCase = true) ->
+            msg.contains("password", ignoreCase = true) ||
+                msg.contains("decrypt", ignoreCase = true) ||
+                msg.contains("encrypted", ignoreCase = true) ||
+                msg.contains("badpassword", ignoreCase = true) ->
                 if (password == null) ZibZipException.PasswordRequired(name) else ZibZipException.WrongPassword(name)
             msg.contains("zip-slip", ignoreCase = true) || msg.contains("traversal", ignoreCase = true) ->
                 ZibZipException.Unsupported("Zip-slip path traversal is unsupported")

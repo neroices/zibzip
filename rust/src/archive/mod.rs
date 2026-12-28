@@ -268,6 +268,32 @@ pub fn extract_archive_with_format(
     cancel_token: crate::CancelToken,
     on_progress: impl FnMut(i64, i64, &str) -> Result<(), ()>,
 ) -> Result<i32, Box<dyn std::error::Error + Send + Sync>> {
+    extract_archive_with_conflict(
+        archive_path,
+        dest_dir,
+        selection,
+        base_path,
+        password,
+        format,
+        conflict_policy,
+        cancel_token,
+        on_progress,
+        |_, _, _, _, _| 0,
+    )
+}
+
+pub fn extract_archive_with_conflict(
+    archive_path: &Path,
+    dest_dir: &Path,
+    selection: Option<&[String]>,
+    base_path: &str,
+    password: Option<&str>,
+    format: Format,
+    conflict_policy: i32, // 0: KeepBoth, 1: Overwrite, 2: Skip, 3: Ask
+    cancel_token: crate::CancelToken,
+    on_progress: impl FnMut(i64, i64, &str) -> Result<(), ()>,
+    on_conflict: impl FnMut(&str, i64, i64, i64, i64) -> i32,
+) -> Result<i32, Box<dyn std::error::Error + Send + Sync>> {
     fs::create_dir_all(dest_dir)?;
     let file_name = archive_path
         .file_name()
@@ -301,12 +327,13 @@ pub fn extract_archive_with_format(
     };
 
     let dest_canonical = dest_dir.canonicalize()?;
-    let resolve_target = |rel_path: &str, is_dir_entry: bool| -> Result<Option<PathBuf>, String> {
+    let active_policy = std::cell::Cell::new(conflict_policy);
+    let conflict_cb = std::cell::RefCell::new(on_conflict);
+    let resolve_target = |rel_path: &str, is_dir_entry: bool, incoming_size: i64, incoming_modified: i64| -> Result<Option<PathBuf>, String> {
         if rel_path.is_empty() {
             return Ok(None);
         }
         let rel = Path::new(rel_path);
-        // Prevent zip-slip traversal by rejecting parent, root, or prefix components
         for comp in rel.components() {
             match comp {
                 std::path::Component::Normal(_) | std::path::Component::CurDir => {}
@@ -324,11 +351,47 @@ pub fn extract_archive_with_format(
             return Ok(Some(target));
         }
 
-        Ok(match conflict_policy {
-            1 => Some(target), // Overwrite: the extractor stages the replacement first
-            2 => None, // Skip
+        let policy = match active_policy.get() {
+            3 => {
+                if cancel_token.is_cancelled() {
+                    return Err("Operation cancelled".into());
+                }
+                let meta = fs::metadata(&target).ok();
+                let existing_size = meta.as_ref().map(|m| m.len() as i64).unwrap_or(0);
+                let existing_modified = meta
+                    .as_ref()
+                    .and_then(|m| m.modified().ok())
+                    .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+                    .map(|d| d.as_millis() as i64)
+                    .unwrap_or(0);
+                let display_name = target
+                    .file_name()
+                    .map(|n| n.to_string_lossy().into_owned())
+                    .unwrap_or_else(|| rel_path.to_string());
+                let code = (conflict_cb.borrow_mut())(
+                    &display_name,
+                    existing_size,
+                    existing_modified,
+                    incoming_size,
+                    incoming_modified,
+                );
+                let action = code & 0x0F;
+                let apply_all = (code & 0x10) != 0;
+                if action == 3 || cancel_token.is_cancelled() {
+                    return Err("Operation cancelled".into());
+                }
+                if apply_all && matches!(action, 0..=2) {
+                    active_policy.set(action);
+                }
+                action
+            }
+            other => other,
+        };
+
+        Ok(match policy {
+            1 => Some(target),
+            2 => None,
             _ => {
-                // KeepBoth
                 let parent = target.parent().unwrap_or(dest_dir);
                 let file_name = target.file_name().ok_or("Invalid file name")?;
                 Some(crate::file_ops::unique_child_path(parent, file_name))
@@ -399,6 +462,28 @@ pub fn create_archive(
     level: i32,
     password: Option<&str>,
     cancel_token: crate::CancelToken,
+    on_progress: impl FnMut(i64, i64, &str) -> Result<(), ()>,
+) -> Result<i64, Box<dyn std::error::Error + Send + Sync>> {
+    create_archive_with_options(
+        sources,
+        output_path,
+        format_str,
+        level,
+        password,
+        false,
+        cancel_token,
+        on_progress,
+    )
+}
+
+pub fn create_archive_with_options(
+    sources: &[PathBuf],
+    output_path: &Path,
+    format_str: &str,
+    level: i32,
+    password: Option<&str>,
+    encrypt_header: bool,
+    cancel_token: crate::CancelToken,
     mut on_progress: impl FnMut(i64, i64, &str) -> Result<(), ()>,
 ) -> Result<i64, Box<dyn std::error::Error + Send + Sync>> {
     let parent = output_path
@@ -450,6 +535,9 @@ pub fn create_archive(
             sources,
             output_path,
             &part_path,
+            level,
+            password,
+            encrypt_header,
             total_bytes,
             cancel_token,
             &mut on_progress,

@@ -13,7 +13,7 @@ enum class ArchiveFormat(
     val hasLevel: Boolean,
 ) {
     ZIP("ZIP", listOf(".zip", ".jar", ".cbz"), true, true, true, true),
-    SEVEN_Z("7z", listOf(".7z"), true, true, false, true),
+    SEVEN_Z("7z", listOf(".7z"), true, true, true, true),
     TAR("TAR", listOf(".tar"), true, true, false, false),
     TAR_GZ("TAR.GZ", listOf(".tar.gz", ".tgz"), true, true, false, true),
     TAR_BZ2("TAR.BZ2", listOf(".tar.bz2", ".tbz2", ".tbz"), true, true, false, true),

@@ -16,6 +16,14 @@
     void onProgress(long, long, java.lang.String);
 }
 
+-keep interface dev.neroices.zibzip.data.NativeConflictResolver {
+    int resolve(java.lang.String, long, long, long, long);
+}
+
+-keepclassmembers class * implements dev.neroices.zibzip.data.NativeConflictResolver {
+    int resolve(java.lang.String, long, long, long, long);
+}
+
 -keep class dev.neroices.zibzip.data.shizuku.ShizukuUserService { *; }
 -keep interface dev.neroices.zibzip.data.shizuku.IPrivilegedFileService { *; }
 -keep class dev.neroices.zibzip.data.shizuku.IPrivilegedFileService$Stub { *; }

@@ -74,7 +74,7 @@ pub(crate) fn extract_sevenz(
     password: Option<&str>,
     match_fn: &impl Fn(&str) -> bool,
     rel_fn: &impl Fn(&str) -> String,
-    resolve_target: &impl Fn(&str, bool) -> Result<Option<PathBuf>, String>,
+    resolve_target: &impl Fn(&str, bool, i64, i64) -> Result<Option<PathBuf>, String>,
     cancel_token: crate::CancelToken,
     mut on_progress: impl FnMut(i64, i64, &str) -> Result<(), ()>,
 ) -> Result<i32, Box<dyn std::error::Error + Send + Sync>> {
@@ -121,8 +121,17 @@ pub(crate) fn extract_sevenz(
                 return Ok(true);
             }
 
+            let modified = if entry.has_last_modified_date {
+                std::time::SystemTime::from(entry.last_modified_date)
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .map(|d| d.as_millis() as i64)
+                    .ok()
+            } else {
+                None
+            };
+
             if entry.is_directory {
-                if let Some(target) = resolve_target(&rel, true)
+                if let Some(target) = resolve_target(&rel, true, 0, modified.unwrap_or(0))
                     .map_err(|msg| sevenz_rust::Error::Other(msg.into()))?
                 {
                     let _ = super::create_target_dir(&target);
@@ -137,7 +146,7 @@ pub(crate) fn extract_sevenz(
                 return Ok(true);
             }
 
-            let target = match resolve_target(&rel, false)
+            let target = match resolve_target(&rel, false, entry.size as i64, modified.unwrap_or(0))
                 .map_err(|msg| sevenz_rust::Error::Other(msg.into()))?
             {
                 Some(t) => t,
@@ -159,14 +168,6 @@ pub(crate) fn extract_sevenz(
                 .file_name()
                 .map(|n| n.to_string_lossy())
                 .unwrap_or_default();
-            let modified = if entry.has_last_modified_date {
-                std::time::SystemTime::from(entry.last_modified_date)
-                    .duration_since(std::time::UNIX_EPOCH)
-                    .map(|d| d.as_millis() as i64)
-                    .ok()
-            } else {
-                None
-            };
             let part = super::part_path(&target);
             let mut guard = super::TempFileGuard(&part, false);
             let mut writer = match File::create(&part) {
@@ -213,11 +214,33 @@ pub(crate) fn create_sevenz(
     sources: &[PathBuf],
     output_path: &Path,
     part_path: &Path,
+    level: i32,
+    password: Option<&str>,
+    encrypt_header: bool,
     total_bytes: i64,
     cancel_token: crate::CancelToken,
     on_progress: &mut impl FnMut(i64, i64, &str) -> Result<(), ()>,
 ) -> Result<i64, Box<dyn std::error::Error + Send + Sync>> {
     let mut writer = sevenz_rust::ArchiveWriter::create(part_path)?;
+    let mut methods = Vec::new();
+    let has_password = password.is_some_and(|pw| !pw.is_empty());
+    if let Some(pw) = password.filter(|p| !p.is_empty()) {
+        methods.push(sevenz_rust::EncoderConfiguration::from(
+            sevenz_rust::encoder_options::AesEncoderOptions::new(sevenz_rust::Password::from(pw)),
+        ));
+    }
+    let compression = if level <= 0 {
+        sevenz_rust::EncoderConfiguration::new(sevenz_rust::EncoderMethod::COPY)
+    } else {
+        sevenz_rust::EncoderConfiguration::new(sevenz_rust::EncoderMethod::LZMA2).with_options(
+            sevenz_rust::encoder_options::EncoderOptions::Lzma2(
+                sevenz_rust::encoder_options::Lzma2Options::from_level(level.clamp(1, 9) as u32),
+            ),
+        )
+    };
+    methods.push(compression);
+    writer.set_content_methods(methods);
+    writer.set_encrypt_header(has_password && encrypt_header);
     let mut written_bytes = 0i64;
     let mut seen_entries = std::collections::HashSet::new();
 

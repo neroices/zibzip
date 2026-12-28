@@ -63,7 +63,7 @@ pub(crate) fn extract_tar(
     format: Format,
     match_fn: &impl Fn(&str) -> bool,
     rel_fn: &impl Fn(&str) -> String,
-    resolve_target: &impl Fn(&str, bool) -> Result<Option<PathBuf>, String>,
+    resolve_target: &impl Fn(&str, bool, i64, i64) -> Result<Option<PathBuf>, String>,
     cancel_token: crate::CancelToken,
     mut on_progress: impl FnMut(i64, i64, &str) -> Result<(), ()>,
 ) -> Result<i32, Box<dyn std::error::Error + Send + Sync>> {
@@ -120,9 +120,10 @@ pub(crate) fn extract_tar(
 
         let mode = header.mode().ok();
         let modified = header.mtime().ok().map(|secs| secs as i64 * 1000);
+        let entry_size = header.size().unwrap_or(0) as i64;
 
         if header.entry_type().is_dir() {
-            if let Some(target) = resolve_target(&rel, true)? {
+            if let Some(target) = resolve_target(&rel, true, 0, modified.unwrap_or(0))? {
                 super::create_target_dir(&target)?;
                 if let Ok(canon) = target.canonicalize() {
                     if !canon.starts_with(&dest_canonical) {
@@ -133,7 +134,7 @@ pub(crate) fn extract_tar(
             continue;
         }
 
-        let target = match resolve_target(&rel, false)? {
+        let target = match resolve_target(&rel, false, entry_size, modified.unwrap_or(0))? {
             Some(t) => t,
             None => continue,
         };

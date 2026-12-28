@@ -9,6 +9,16 @@ fun interface NativeProgressListener {
     fun onProgress(done: Long, total: Long, current: String)
 }
 
+fun interface NativeConflictResolver {
+    fun resolve(
+        fileName: String,
+        existingSize: Long,
+        existingModified: Long,
+        incomingSize: Long,
+        incomingModified: Long,
+    ): Int
+}
+
 internal fun ProgressListener.toNative(): NativeProgressListener? =
     if (this !== ProgressListener.None) {
         NativeProgressListener { done, total, current -> onProgress(done, total, current) }
@@ -97,6 +107,7 @@ object NativeArchiveBridge {
         conflictPolicy: Int,
         cancelToken: Long,
         progressListener: NativeProgressListener?,
+        conflictResolver: NativeConflictResolver?,
     ): Int
 
     external fun nativeCreateArchive(
@@ -105,6 +116,7 @@ object NativeArchiveBridge {
         format: String,
         level: Int,
         password: String?,
+        encryptHeader: Boolean,
         cancelToken: Long,
         progressListener: NativeProgressListener?,
     ): Long

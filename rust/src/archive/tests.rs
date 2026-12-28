@@ -1412,3 +1412,175 @@ fn test_create_reports_progress_inside_large_file() {
 
     let _ = fs::remove_dir_all(&temp_dir);
 }
+
+
+#[test]
+fn test_sevenz_password_and_header_encryption() {
+    let temp_dir = std::env::temp_dir().join(format!(
+        "zibzip_test_7z_pw_{}",
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    fs::create_dir_all(&temp_dir).unwrap();
+    let src = temp_dir.join("secret.txt");
+    fs::write(&src, b"classified payload").unwrap();
+
+    let open_hdr = temp_dir.join("open_header.7z");
+    create_archive_with_options(
+        &[src.clone()],
+        &open_hdr,
+        "7Z",
+        1,
+        Some("pw123"),
+        false,
+        CancelToken::null(),
+        |_, _, _| Ok(()),
+    )
+    .unwrap();
+    let listed = list_entries(&open_hdr, None).unwrap();
+    assert_eq!(listed.len(), 1);
+    assert!(listed[0].is_encrypted);
+
+    let bad_dest = temp_dir.join("bad_dest");
+    assert!(
+        extract_archive(
+            &open_hdr,
+            &bad_dest,
+            None,
+            "",
+            Some("wrong"),
+            0,
+            CancelToken::null(),
+            |_, _, _| Ok(()),
+        )
+        .is_err()
+    );
+
+    let ok_dest = temp_dir.join("ok_dest");
+    extract_archive(
+        &open_hdr,
+        &ok_dest,
+        None,
+        "",
+        Some("pw123"),
+        0,
+        CancelToken::null(),
+        |_, _, _| Ok(()),
+    )
+    .unwrap();
+    assert_eq!(
+        fs::read(ok_dest.join("secret.txt")).unwrap(),
+        b"classified payload"
+    );
+
+    let hidden_hdr = temp_dir.join("hidden_header.7z");
+    create_archive_with_options(
+        &[src.clone()],
+        &hidden_hdr,
+        "7Z",
+        0,
+        Some("pw123"),
+        true,
+        CancelToken::null(),
+        |_, _, _| Ok(()),
+    )
+    .unwrap();
+    assert!(list_entries(&hidden_hdr, None).is_err());
+    let listed_hidden = list_entries(&hidden_hdr, Some("pw123")).unwrap();
+    assert_eq!(listed_hidden.len(), 1);
+    assert_eq!(listed_hidden[0].path, "secret.txt");
+
+    let hidden_dest = temp_dir.join("hidden_dest");
+    extract_archive(
+        &hidden_hdr,
+        &hidden_dest,
+        None,
+        "",
+        Some("pw123"),
+        0,
+        CancelToken::null(),
+        |_, _, _| Ok(()),
+    )
+    .unwrap();
+    assert_eq!(
+        fs::read(hidden_dest.join("secret.txt")).unwrap(),
+        b"classified payload"
+    );
+
+    let _ = fs::remove_dir_all(&temp_dir);
+}
+
+#[test]
+fn test_extract_ask_conflict_callback_and_apply_all() {
+    let temp_dir = std::env::temp_dir().join(format!(
+        "zibzip_test_ask_conflict_{}",
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    let src_dir = temp_dir.join("src");
+    fs::create_dir_all(&src_dir).unwrap();
+    fs::write(src_dir.join("a.txt"), b"new_a").unwrap();
+    fs::write(src_dir.join("b.txt"), b"new_b").unwrap();
+
+    let archive = temp_dir.join("items.zip");
+    create_archive(
+        &[src_dir.join("a.txt"), src_dir.join("b.txt")],
+        &archive,
+        "ZIP",
+        1,
+        None,
+        CancelToken::null(),
+        |_, _, _| Ok(()),
+    )
+    .unwrap();
+
+    let dest = temp_dir.join("dest");
+    fs::create_dir_all(&dest).unwrap();
+    fs::write(dest.join("a.txt"), b"old_a").unwrap();
+    fs::write(dest.join("b.txt"), b"old_b").unwrap();
+
+    let mut prompts = 0;
+    extract_archive_with_conflict(
+        &archive,
+        &dest,
+        None,
+        "",
+        None,
+        Format::Zip,
+        3,
+        CancelToken::null(),
+        |_, _, _| Ok(()),
+        |_name, existing_size, _, incoming_size, _| {
+            prompts += 1;
+            assert_eq!(existing_size, 5);
+            assert_eq!(incoming_size, 5);
+            1 | 16
+        },
+    )
+    .unwrap();
+    assert_eq!(prompts, 1);
+    assert_eq!(fs::read(dest.join("a.txt")).unwrap(), b"new_a");
+    assert_eq!(fs::read(dest.join("b.txt")).unwrap(), b"new_b");
+
+    fs::write(dest.join("a.txt"), b"keep_a").unwrap();
+    let cancelled = extract_archive_with_conflict(
+        &archive,
+        &dest,
+        None,
+        "",
+        None,
+        Format::Zip,
+        3,
+        CancelToken::null(),
+        |_, _, _| Ok(()),
+        |_, _, _, _, _| 3,
+    );
+    assert!(cancelled.is_err());
+    assert_eq!(fs::read(dest.join("a.txt")).unwrap(), b"keep_a");
+
+    let _ = fs::remove_dir_all(&temp_dir);
+}
