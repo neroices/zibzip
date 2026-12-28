@@ -2,6 +2,7 @@ package dev.neroices.zibzip.ui.components
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -877,7 +878,14 @@ fun OperationCard(
     val cs = MaterialTheme.colorScheme
     FloatingBlurSurface(
         shape = RoundedCornerShape(24.dp),
-        modifier = modifier.let { base -> if (onClick != null) base.clickable(onClick = onClick) else base },
+        modifier = modifier
+            .animateContentSize(
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioNoBouncy,
+                    stiffness = Spring.StiffnessMediumLow,
+                ),
+            )
+            .let { base -> if (onClick != null) base.clickable(onClick = onClick) else base },
     ) {
         Column(Modifier.padding(start = 16.dp, end = 12.dp, top = 12.dp, bottom = 16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -990,7 +998,12 @@ fun MultiOperationCard(
     val cs = MaterialTheme.colorScheme
     FloatingBlurSurface(
         shape = RoundedCornerShape(24.dp),
-        modifier = modifier,
+        modifier = modifier.animateContentSize(
+            animationSpec = spring(
+                dampingRatio = Spring.DampingRatioNoBouncy,
+                stiffness = Spring.StiffnessMediumLow,
+            ),
+        ),
     ) {
         Column(
             Modifier.padding(start = 16.dp, end = 12.dp, top = 10.dp, bottom = 12.dp)

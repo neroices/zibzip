@@ -512,14 +512,12 @@ fun ZibZipRoot(
                         verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp),
                     ) {
                         BlurredSnackbarHost(snackbar)
-                        OperationsContainer(
+                        AnimatedOperationsPill(
                             tasks = pillTasks,
                             onCancelTask = { id -> app.runner.cancel(id) },
                             onCancelAll = app.runner::cancelAll,
                             onOpenTask = { id -> expandArchiveTaskIfEligible(pillTasks, id) },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .onSizeChanged { tasksHeightPx = it.height },
+                            onMeasuredHeightPx = { tasksHeightPx = it },
                         )
                         if (audioColumnSpacerHeight > 0.dp) {
                             Spacer(modifier = Modifier.height(audioColumnSpacerHeight))
@@ -690,6 +688,55 @@ private fun expandArchiveTaskIfEligible(tasks: List<OpState.Running>, taskId: St
     val task = tasks.firstOrNull { it.id == taskId } ?: return
     if (task.kind == OperationKind.Compress || task.kind == OperationKind.Extract) {
         FileOpHostCoordinator.expandTask(taskId)
+    }
+}
+
+@Composable
+private fun AnimatedOperationsPill(
+    tasks: List<OpState.Running>,
+    onCancelTask: (String) -> Unit,
+    onCancelAll: () -> Unit,
+    onOpenTask: (String) -> Unit,
+    onMeasuredHeightPx: (Int) -> Unit,
+) {
+    var renderedTasks by remember { mutableStateOf(tasks) }
+    if (tasks.isNotEmpty()) {
+        renderedTasks = tasks
+    }
+    AnimatedVisibility(
+        visible = tasks.isNotEmpty(),
+        enter = slideInVertically(
+            animationSpec = spring(
+                dampingRatio = Spring.DampingRatioNoBouncy,
+                stiffness = Spring.StiffnessMediumLow,
+            ),
+        ) { height -> height / 2 } + fadeIn(
+            animationSpec = tween(durationMillis = 180),
+        ) + scaleIn(
+            initialScale = 0.94f,
+            animationSpec = tween(durationMillis = 180),
+        ),
+        exit = slideOutVertically(
+            animationSpec = tween(durationMillis = 150, easing = FastOutSlowInEasing),
+        ) { height -> height / 2 } + fadeOut(
+            animationSpec = tween(durationMillis = 130),
+        ) + scaleOut(
+            targetScale = 0.94f,
+            animationSpec = tween(durationMillis = 130),
+        ),
+        modifier = Modifier
+            .widthIn(max = 352.dp)
+            .fillMaxWidth(),
+    ) {
+        OperationsContainer(
+            tasks = renderedTasks,
+            onCancelTask = onCancelTask,
+            onCancelAll = onCancelAll,
+            onOpenTask = onOpenTask,
+            modifier = Modifier
+                .fillMaxWidth()
+                .onSizeChanged { onMeasuredHeightPx(it.height) },
+        )
     }
 }
 
