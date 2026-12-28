@@ -715,6 +715,55 @@
     <string name="lib_sora_purpose">Code editor component with syntax highlighting</string>
     <string name="lib_shizuku_purpose">Privileged IPC service for browsing and managing Android/data and Android/obb</string>
 
+    <!-- File operation sheets -->
+    <string name="fileop_save_to">Save to</string>
+    <string name="fileop_password_section">Password</string>
+    <string name="fileop_password_placeholder">Leave empty for none</string>
+    <string name="fileop_show">Show</string>
+    <string name="fileop_hide">Hide</string>
+    <string name="fileop_minimize">Minimize</string>
+    <string name="fileop_hide_file_names">Hide file names</string>
+    <string name="fileop_more_options">More options</string>
+    <string name="fileop_delete_sources">Delete source files afterwards</string>
+    <string name="fileop_folder_named">%1$s folder</string>
+    <string name="fileop_extract_named">Extract %1$s</string>
+    <string name="fileop_extract_to">Extract to</string>
+    <string name="fileop_new_folder_named">New folder \u201C%1$s\u201D</string>
+    <string name="fileop_this_folder">This folder</string>
+    <string name="fileop_another_folder">Another folder…</string>
+    <string name="fileop_if_file_exists">If a file exists</string>
+    <string name="fileop_conflict_ask">Ask</string>
+    <string name="fileop_conflict_rename">Rename</string>
+    <string name="fileop_delete_single_title">Delete %1$s?</string>
+    <string name="fileop_total_in_size">%1$s in total</string>
+    <string name="fileop_delete_permanently">Delete permanently</string>
+    <string name="fileop_info_size">Size</string>
+    <string name="fileop_info_location">Location</string>
+    <string name="fileop_info_modified">Modified</string>
+    <string name="fileop_info_permissions">Permissions</string>
+    <string name="fileop_info_sha256">SHA-256</string>
+    <string name="fileop_info_calculate">Calculate</string>
+    <string name="fileop_info_calculating">Calculating…</string>
+    <string name="fileop_info_retry">Retry</string>
+    <string name="fileop_info_type_archive">%1$s archive</string>
+    <string name="fileop_info_type_file">File</string>
+    <string name="fileop_info_copied">Copied to clipboard</string>
+    <string name="fileop_conflict_title">Replace %1$s?</string>
+    <string name="fileop_conflict_subtitle">A file with this name is already here</string>
+    <string name="fileop_conflict_existing">Existing</string>
+    <string name="fileop_conflict_new">New</string>
+    <string name="fileop_conflict_apply_all">Do this for all conflicts</string>
+    <string name="fileop_conflict_skip_file">Skip this file</string>
+    <string name="fileop_progress_speed">Speed</string>
+    <string name="fileop_progress_paused">Paused</string>
+    <string name="fileop_progress_done">Done</string>
+    <string name="fileop_progress_of">%1$s of %2$s</string>
+    <string name="fileop_progress_of_eta">%1$s of %2$s, about %3$s left</string>
+    <string name="fileop_progress_a11y_running">%1$s, %2$d percent</string>
+    <string name="fileop_progress_a11y_paused">%1$s, paused at %2$d percent</string>
+    <string name="fileop_progress_a11y_error">%1$s, error: %2$s</string>
+    <string name="fileop_password_enter_hint">Enter password</string>
+
     <!-- Updates & audio playback fallbacks -->
     <string name="update_error_check">Unable to check updates</string>
     <string name="update_error_download">Download failed</string>
