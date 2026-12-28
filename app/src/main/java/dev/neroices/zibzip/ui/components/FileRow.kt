@@ -50,6 +50,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
@@ -177,6 +178,18 @@ internal fun BoxScope.FilePreviewContent(
                 )
             }
         }
+    } else if (kind == FileKind.Code) {
+        val codeVisual = remember(title) { codeLanguageVisualFor(title) }
+        if (codeVisual != null) {
+            CodeLanguageIcon(visual = codeVisual, iconSize = iconSize)
+        } else {
+            Icon(
+                imageVector = visual.icon,
+                contentDescription = null,
+                tint = visual.content,
+                modifier = Modifier.size(iconSize),
+            )
+        }
     } else {
         Icon(
             imageVector = visual.icon,
@@ -207,7 +220,9 @@ fun FileRow(
     itemSize: ItemSize = ItemSize.Medium,
 ) {
     val cs = MaterialTheme.colorScheme
+    val isDark = cs.surface.luminance() < 0.5f
     val visual = kindVisual(kind)
+    val codeVisual = remember(title, kind) { if (kind == FileKind.Code) codeLanguageVisualFor(title) else null }
     val thumbnail by rememberThumbnail(path, kind, lastModified)
     val apkVersion by rememberApkVersion(path, kind, lastModified)
     val effectiveSubtitle = if (kind == FileKind.Apk && !apkVersion.isNullOrBlank()) {
@@ -262,7 +277,13 @@ fun FileRow(
             modifier = Modifier
                 .size(tileSize)
                 .clip(RoundedCornerShape(tileRadius))
-                .background(if (selected) cs.primary else visual.container),
+                .background(
+                    when {
+                        selected -> cs.primary
+                        codeVisual != null -> codeVisual.container(isDark)
+                        else -> visual.container
+                    },
+                ),
             contentAlignment = Alignment.Center,
         ) {
             if (selected) {
@@ -330,7 +351,9 @@ fun FileGridTile(
     itemSize: ItemSize = ItemSize.Medium,
 ) {
     val cs = MaterialTheme.colorScheme
+    val isDark = cs.surface.luminance() < 0.5f
     val visual = kindVisual(kind)
+    val codeVisual = remember(title, kind) { if (kind == FileKind.Code) codeLanguageVisualFor(title) else null }
     val thumbnail by rememberThumbnail(path, kind, lastModified)
     val apkVersion by rememberApkVersion(path, kind, lastModified)
     val effectiveSubtitle = if (kind == FileKind.Apk && !apkVersion.isNullOrBlank()) {
@@ -375,7 +398,7 @@ fun FileGridTile(
                     .height(previewHeight)
                     .padding(6.dp)
                     .clip(RoundedCornerShape(10.dp))
-                    .background(visual.container),
+                    .background(codeVisual?.container(isDark) ?: visual.container),
                 contentAlignment = Alignment.Center,
             ) {
                 FilePreviewContent(
