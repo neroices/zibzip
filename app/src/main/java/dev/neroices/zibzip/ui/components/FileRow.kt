@@ -3,6 +3,17 @@
 package dev.neroices.zibzip.ui.components
 
 import android.graphics.Bitmap
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
@@ -50,9 +61,12 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -262,6 +276,29 @@ fun FileRow(
         ItemSize.Medium -> MaterialTheme.typography.bodyMedium
         ItemSize.Large -> MaterialTheme.typography.bodyLarge
     }.copy(fontWeight = FontWeight.Medium)
+    val haptic = LocalHapticFeedback.current
+    val rowBg by animateColorAsState(
+        targetValue = if (selected) cs.primaryContainer.copy(alpha = 0.35f) else Color.Transparent,
+        animationSpec = tween(180),
+        label = "fileRowBg",
+    )
+    val tileBg by animateColorAsState(
+        targetValue = when {
+            selected -> cs.primary
+            codeVisual != null -> codeVisual.container(isDark)
+            else -> visual.container
+        },
+        animationSpec = tween(180),
+        label = "fileRowTileBg",
+    )
+    val tileScale by animateFloatAsState(
+        targetValue = if (selected) 0.94f else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMedium,
+        ),
+        label = "fileRowTileScale",
+    )
 
     Row(
         modifier = modifier
@@ -269,8 +306,15 @@ fun FileRow(
             .alpha(if (dimmed) 0.5f else 1f)
             .padding(horizontal = 6.dp)
             .clip(RoundedCornerShape(12.dp))
-            .background(if (selected) cs.primaryContainer.copy(alpha = 0.35f) else Color.Transparent)
-            .combinedClickable(enabled = enabled, onClick = onClick, onLongClick = onLongClick)
+            .background(rowBg)
+            .combinedClickable(
+                enabled = enabled,
+                onClick = onClick,
+                onLongClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    onLongClick()
+                },
+            )
             .heightIn(min = rowHeight)
             .padding(horizontal = 8.dp, vertical = verticalPad),
         verticalAlignment = Alignment.CenterVertically,
@@ -278,33 +322,52 @@ fun FileRow(
         Box(
             modifier = Modifier
                 .size(tileSize)
+                .graphicsLayer {
+                    scaleX = tileScale
+                    scaleY = tileScale
+                }
                 .clip(RoundedCornerShape(tileRadius))
-                .background(
-                    when {
-                        selected -> cs.primary
-                        codeVisual != null -> codeVisual.container(isDark)
-                        else -> visual.container
-                    },
-                ),
+                .background(tileBg),
             contentAlignment = Alignment.Center,
         ) {
-            if (selected) {
-                Icon(
-                    imageVector = Icons.Rounded.Check,
-                    contentDescription = null,
-                    tint = cs.onPrimary,
-                    modifier = Modifier.size(iconSize),
-                )
-            } else {
-                FilePreviewContent(
-                    title = title,
-                    path = path,
-                    kind = kind,
-                    visual = visual,
-                    thumbnail = thumbnail,
-                    iconSize = iconSize,
-                    folderSize = iconSize * 1.35f,
-                )
+            AnimatedContent(
+                targetState = selected,
+                transitionSpec = {
+                    val enter = fadeIn(tween(150)) + scaleIn(
+                        initialScale = 0.72f,
+                        animationSpec = spring(
+                            dampingRatio = Spring.DampingRatioMediumBouncy,
+                            stiffness = Spring.StiffnessMedium,
+                        ),
+                    )
+                    val exit = fadeOut(tween(110)) + scaleOut(
+                        targetScale = 0.72f,
+                        animationSpec = tween(110),
+                    )
+                    enter togetherWith exit
+                },
+                label = "fileRowSelectionGlyph",
+            ) { isSelected ->
+                if (isSelected) {
+                    Icon(
+                        imageVector = Icons.Rounded.Check,
+                        contentDescription = null,
+                        tint = cs.onPrimary,
+                        modifier = Modifier.size(iconSize),
+                    )
+                } else {
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        FilePreviewContent(
+                            title = title,
+                            path = path,
+                            kind = kind,
+                            visual = visual,
+                            thumbnail = thumbnail,
+                            iconSize = iconSize,
+                            folderSize = iconSize * 1.35f,
+                        )
+                    }
+                }
             }
         }
         Spacer(Modifier.width(12.dp))
@@ -379,19 +442,45 @@ fun FileGridTile(
         ItemSize.Large -> MaterialTheme.typography.bodyMedium
     }.copy(fontWeight = FontWeight.Medium)
     val shape = RoundedCornerShape(14.dp)
+    val haptic = LocalHapticFeedback.current
+    val cardBg by animateColorAsState(
+        targetValue = if (selected) cs.primaryContainer.copy(alpha = 0.35f) else cs.surfaceContainerLow,
+        animationSpec = tween(180),
+        label = "fileGridBg",
+    )
+    val borderColor by animateColorAsState(
+        targetValue = if (selected) cs.primary.copy(alpha = 0.7f) else cs.outlineVariant.copy(alpha = 0.25f),
+        animationSpec = tween(180),
+        label = "fileGridBorder",
+    )
+    val previewScale by animateFloatAsState(
+        targetValue = if (selected) 0.94f else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMedium,
+        ),
+        label = "fileGridPreviewScale",
+    )
 
     Surface(
         shape = shape,
-        color = if (selected) cs.primaryContainer.copy(alpha = 0.35f) else cs.surfaceContainerLow,
+        color = cardBg,
         border = BorderStroke(
             width = if (selected) 1.5.dp else 1.dp,
-            color = if (selected) cs.primary.copy(alpha = 0.7f) else cs.outlineVariant.copy(alpha = 0.25f),
+            color = borderColor,
         ),
         modifier = modifier
             .fillMaxWidth()
             .alpha(if (dimmed) 0.5f else 1f)
             .clip(shape)
-            .combinedClickable(enabled = enabled, onClick = onClick, onLongClick = onLongClick),
+            .combinedClickable(
+                enabled = enabled,
+                onClick = onClick,
+                onLongClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    onLongClick()
+                },
+            ),
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             Box(
@@ -399,6 +488,10 @@ fun FileGridTile(
                     .fillMaxWidth()
                     .height(previewHeight)
                     .padding(6.dp)
+                    .graphicsLayer {
+                        scaleX = previewScale
+                        scaleY = previewScale
+                    }
                     .clip(RoundedCornerShape(10.dp))
                     .background(codeVisual?.container(isDark) ?: visual.container),
                 contentAlignment = Alignment.Center,
@@ -412,14 +505,27 @@ fun FileGridTile(
                     iconSize = iconSize,
                     folderSize = iconSize * 1.15f,
                 )
-                if (selected) {
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = selected,
+                    enter = fadeIn(tween(150)) + scaleIn(
+                        initialScale = 0.5f,
+                        animationSpec = spring(
+                            dampingRatio = Spring.DampingRatioMediumBouncy,
+                            stiffness = Spring.StiffnessMedium,
+                        ),
+                    ),
+                    exit = fadeOut(tween(110)) + scaleOut(
+                        targetScale = 0.5f,
+                        animationSpec = tween(110),
+                    ),
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(6.dp),
+                ) {
                     Surface(
                         shape = CircleShape,
                         color = cs.primary,
-                        modifier = Modifier
-                            .align(Alignment.TopEnd)
-                            .padding(6.dp)
-                            .size(22.dp),
+                        modifier = Modifier.size(22.dp),
                     ) {
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                             Icon(

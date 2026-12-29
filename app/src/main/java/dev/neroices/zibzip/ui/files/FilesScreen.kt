@@ -69,9 +69,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.material.icons.rounded.Refresh
@@ -327,143 +332,155 @@ private fun FilesTopBar(
     onCancelPick: () -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
+    val topBarMode = when {
+        ui.selection.isNotEmpty() -> 0
+        ui.searchOpen -> 1
+        ui.path == null -> 2
+        else -> 3
+    }
     Column(Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(56.dp)
-                .padding(horizontal = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            when {
-                ui.selection.isNotEmpty() -> {
-                    IconButton(onClick = vm::clearSelection) {
-                        Icon(Icons.Rounded.Close, stringResource(R.string.action_clear_selection), tint = cs.primary)
-                    }
-                    Text(
-                        stringResource(R.string.selection_count, ui.selection.size),
-                        style = MaterialTheme.typography.titleMedium.copy(
-                            fontWeight = FontWeight.SemiBold,
-                            fontFeatureSettings = "tnum",
-                        ),
-                        color = cs.onSurface,
-                        modifier = Modifier.weight(1f),
-                    )
-                    if (pickRequest == null) {
-                        IconButton(onClick = vm::selectAll) {
-                            Icon(Icons.Rounded.SelectAll, stringResource(R.string.action_select_all), tint = cs.primary)
+        AnimatedContent(
+            targetState = topBarMode,
+            transitionSpec = { fadeIn(tween(150)) togetherWith fadeOut(tween(110)) },
+            label = "filesTopBarMode",
+        ) { mode ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(56.dp)
+                    .padding(horizontal = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                when (mode) {
+                    0 -> {
+                        IconButton(onClick = vm::clearSelection) {
+                            Icon(Icons.Rounded.Close, stringResource(R.string.action_clear_selection), tint = cs.primary)
+                        }
+                        Text(
+                            stringResource(R.string.selection_count, ui.selection.size),
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontWeight = FontWeight.SemiBold,
+                                fontFeatureSettings = "tnum",
+                            ),
+                            color = cs.onSurface,
+                            modifier = Modifier.weight(1f),
+                        )
+                        if (pickRequest == null) {
+                            IconButton(onClick = vm::selectAll) {
+                                Icon(Icons.Rounded.SelectAll, stringResource(R.string.action_select_all), tint = cs.primary)
+                            }
                         }
                     }
-                }
 
-                ui.searchOpen -> {
-                    IconButton(onClick = vm::closeSearch) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.action_close_search), tint = cs.primary)
-                    }
-                    val focus = remember { FocusRequester() }
-                    LaunchedEffect(Unit) { focus.requestFocus() }
-                    TextField(
-                        value = ui.query,
-                        onValueChange = vm::setQuery,
-                        singleLine = true,
-                        placeholder = { Text(stringResource(R.string.files_search_placeholder)) },
-                        colors = TextFieldDefaults.colors(
-                            focusedContainerColor = Color.Transparent,
-                            unfocusedContainerColor = Color.Transparent,
-                            focusedIndicatorColor = Color.Transparent,
-                            unfocusedIndicatorColor = Color.Transparent,
-                            cursorColor = cs.primary,
-                        ),
-                        trailingIcon = {
-                            if (ui.query.isNotEmpty()) {
-                                IconButton(onClick = { vm.setQuery("") }) {
-                                    Icon(Icons.Rounded.Close, stringResource(R.string.action_clear), tint = cs.onSurfaceVariant)
+                    1 -> {
+                        IconButton(onClick = vm::closeSearch) {
+                            Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.action_close_search), tint = cs.primary)
+                        }
+                        val focus = remember { FocusRequester() }
+                        LaunchedEffect(Unit) { focus.requestFocus() }
+                        TextField(
+                            value = ui.query,
+                            onValueChange = vm::setQuery,
+                            singleLine = true,
+                            placeholder = { Text(stringResource(R.string.files_search_placeholder)) },
+                            colors = TextFieldDefaults.colors(
+                                focusedContainerColor = Color.Transparent,
+                                unfocusedContainerColor = Color.Transparent,
+                                focusedIndicatorColor = Color.Transparent,
+                                unfocusedIndicatorColor = Color.Transparent,
+                                cursorColor = cs.primary,
+                            ),
+                            trailingIcon = {
+                                if (ui.query.isNotEmpty()) {
+                                    IconButton(onClick = { vm.setQuery("") }) {
+                                        Icon(Icons.Rounded.Close, stringResource(R.string.action_clear), tint = cs.onSurfaceVariant)
+                                    }
                                 }
-                            }
-                        },
-                        modifier = Modifier
-                            .weight(1f)
-                            .focusRequester(focus),
-                    )
-                }
-
-                ui.path == null -> {
-                    StorageMenuChip(
-                        text = stringResource(R.string.nav_storage),
-                        showDropdown = !isWide,
-                        expanded = storageMenuExpanded,
-                        onToggle = { onStorageMenuChange(true) },
-                        onDismiss = { onStorageMenuChange(false) },
-                        volumes = ui.volumes,
-                        currentPath = ui.path,
-                        useTrash = settings.useTrash,
-                        pinnedShortcuts = settings.pinnedShortcuts,
-                        onOpenPath = vm::open,
-                        onOpenTrash = onOpenTrash,
-                        modifier = Modifier.padding(start = 12.dp),
-                    )
-                    Spacer(Modifier.weight(1f))
-                    if (pickRequest != null) {
-                        ToolbarIconButton(
-                            icon = Icons.Rounded.Close,
-                            description = stringResource(R.string.action_cancel),
-                            onClick = onCancelPick,
-                        )
-                    } else {
-                        ToolbarIconButton(
-                            icon = Icons.Rounded.GridView,
-                            description = stringResource(R.string.nav_library),
-                            onClick = onOpenLibrary,
-                        )
-                        ToolbarIconButton(
-                            icon = Icons.Outlined.Settings,
-                            description = stringResource(R.string.nav_settings),
-                            onClick = onOpenSettings,
+                            },
+                            modifier = Modifier
+                                .weight(1f)
+                                .focusRequester(focus),
                         )
                     }
-                }
 
-                else -> {
-                    Breadcrumbs(
-                        path = ui.path.orEmpty(),
-                        volumes = ui.volumes,
-                        showStorageDropdown = !isWide,
-                        storageMenuExpanded = storageMenuExpanded,
-                        onOpenStorageMenu = { onStorageMenuChange(true) },
-                        onDismissStorageMenu = { onStorageMenuChange(false) },
-                        useTrash = settings.useTrash && pickRequest == null,
-                        pinnedShortcuts = settings.pinnedShortcuts,
-                        onNavigate = vm::open,
-                        onOpenTrash = onOpenTrash,
-                        modifier = Modifier
-                            .weight(1f)
-                            .padding(start = 12.dp, end = 4.dp),
-                    )
-                    if (pickRequest == null) {
-                        ToolbarIconButton(
-                            icon = Icons.Rounded.GridView,
-                            description = stringResource(R.string.nav_library),
-                            onClick = onOpenLibrary,
+                    2 -> {
+                        StorageMenuChip(
+                            text = stringResource(R.string.nav_storage),
+                            showDropdown = !isWide,
+                            expanded = storageMenuExpanded,
+                            onToggle = { onStorageMenuChange(true) },
+                            onDismiss = { onStorageMenuChange(false) },
+                            volumes = ui.volumes,
+                            currentPath = ui.path,
+                            useTrash = settings.useTrash,
+                            pinnedShortcuts = settings.pinnedShortcuts,
+                            onOpenPath = vm::open,
+                            onOpenTrash = onOpenTrash,
+                            modifier = Modifier.padding(start = 12.dp),
                         )
+                        Spacer(Modifier.weight(1f))
+                        if (pickRequest != null) {
+                            ToolbarIconButton(
+                                icon = Icons.Rounded.Close,
+                                description = stringResource(R.string.action_cancel),
+                                onClick = onCancelPick,
+                            )
+                        } else {
+                            ToolbarIconButton(
+                                icon = Icons.Rounded.GridView,
+                                description = stringResource(R.string.nav_library),
+                                onClick = onOpenLibrary,
+                            )
+                            ToolbarIconButton(
+                                icon = Icons.Outlined.Settings,
+                                description = stringResource(R.string.nav_settings),
+                                onClick = onOpenSettings,
+                            )
+                        }
                     }
-                    SortMenu(settings, vm::updateSettings)
-                    if (pickRequest != null) {
-                        ToolbarIconButton(
-                            icon = Icons.Rounded.Close,
-                            description = stringResource(R.string.action_cancel),
-                            onClick = onCancelPick,
+
+                    else -> {
+                        Breadcrumbs(
+                            path = ui.path.orEmpty(),
+                            volumes = ui.volumes,
+                            showStorageDropdown = !isWide,
+                            storageMenuExpanded = storageMenuExpanded,
+                            onOpenStorageMenu = { onStorageMenuChange(true) },
+                            onDismissStorageMenu = { onStorageMenuChange(false) },
+                            useTrash = settings.useTrash && pickRequest == null,
+                            pinnedShortcuts = settings.pinnedShortcuts,
+                            onNavigate = vm::open,
+                            onOpenTrash = onOpenTrash,
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(start = 12.dp, end = 4.dp),
                         )
-                    } else {
-                        ToolbarIconButton(
-                            icon = Icons.Outlined.Settings,
-                            description = stringResource(R.string.nav_settings),
-                            onClick = onOpenSettings,
-                        )
+                        if (pickRequest == null) {
+                            ToolbarIconButton(
+                                icon = Icons.Rounded.GridView,
+                                description = stringResource(R.string.nav_library),
+                                onClick = onOpenLibrary,
+                            )
+                        }
+                        SortMenu(settings, vm::updateSettings)
+                        if (pickRequest != null) {
+                            ToolbarIconButton(
+                                icon = Icons.Rounded.Close,
+                                description = stringResource(R.string.action_cancel),
+                                onClick = onCancelPick,
+                            )
+                        } else {
+                            ToolbarIconButton(
+                                icon = Icons.Outlined.Settings,
+                                description = stringResource(R.string.nav_settings),
+                                onClick = onOpenSettings,
+                            )
+                        }
                     }
                 }
             }
         }
-        if (ui.path != null && ui.selection.isEmpty()) {
+        if (ui.path != null) {
             val pick = pickRequest
             if (pick != null) {
                 Text(
