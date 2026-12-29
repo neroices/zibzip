@@ -17,8 +17,8 @@ All file, archive, and media operations run offline with no ads, analytics, or t
 - Browse archive contents directly without extracting to disk first.
 - Edit ZIP archives in place (add, replace, or delete entries without re-packing).
 - Create and extract ZIP, 7z, TAR, and RAR archives.
-- Protect created ZIP archives with AES-256 encryption, and decrypt password-protected ZIP, 7z, and RAR archives.
-- Extract to a live-editable destination path with an optional subfolder toggle and folder picker.
+- Protect created ZIP and 7z archives with AES-256 encryption (with optional file-name hiding for 7z), and decrypt password-protected ZIP, 7z, and RAR archives.
+- Extract to a new subfolder, the current folder, or a picked destination with conflict handling (ask, replace, skip, or rename) and optional source deletion after archive verification.
 
 ### File management
 
@@ -29,15 +29,15 @@ All file, archive, and media operations run offline with no ads, analytics, or t
 - Open files shared from other apps or picked with the system file and photo pickers.
 - Hand files to other apps' upload pickers, honoring single or multiple selection and MIME filters.
 - Inspect unknown binaries, including ELF `.so` and `.bin` files, with a magic-detected type, metadata, and a hex preview.
-- Track long-running copy, move, compress, and extract jobs in a background operation manager with progress notifications, transfer speed, and cancellation.
-- Cache thumbnails for media files, album art, and APK icons.
+- Track copy, move, compress, and extract jobs in a minimizable progress sheet with keep-screen-on support, background notifications, transfer speed, and cancellation.
+- Cache thumbnails for media files, album art, APK icons, and images inside unencrypted ZIP archives, and show language icons for code files.
 
 ### Built-in viewers
 
 - Play videos in AndroidX Media3 using touch gestures and adjustable playback speeds.
 - Listen to audio in the background with a drag-to-minimize mini player, album accent colors, and synced `.lrc` lyrics.
 - Read PDF documents with pinch-to-zoom, a page thumbnail strip, and an inverted dark mode.
-- Inspect images with pinch-to-zoom, rotation, EXIF metadata lookup, and a freeform crop with aspect presets and save or share.
+- Inspect images with pinch-to-zoom, rotation, EXIF metadata lookup, and a freeform crop with aspect presets, save or save-as-copy, and non-destructive original restore.
 - Edit code and plain text in Sora Editor with async syntax highlighting, 2D scrolling, word wrap, search, and Markdown preview.
 
 ## Supported formats
@@ -49,7 +49,7 @@ Compressed archive formats accept compression levels from `0` (Store) to `9` (Ma
 | Format | Extensions | Capabilities |
 | :--- | :--- | :--- |
 | ZIP | `.zip`, `.cbz`, `.jar` | Browse, extract, create, edit in place, AES-256 encrypt/decrypt |
-| 7z | `.7z` | Browse, extract, create, password decrypt |
+| 7z | `.7z` | Browse, extract, create, AES-256 encrypt/decrypt, header encryption |
 | RAR | `.rar` | Reads RAR 1.5 through 7.0; creates RAR 5.0; password decrypt |
 | TAR | `.tar`, `.tar.gz`, `.tgz`, `.tar.bz2`, `.tbz2`, `.tbz`, `.tar.xz`, `.txz`, `.tar.zst` | Browse, extract, and create uncompressed `.tar` or compressed tarballs |
 | Single file | `.gz`, `.bz2`, `.xz`, `.zst` | Direct single-file compression and extraction |
