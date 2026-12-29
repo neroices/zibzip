@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -39,12 +40,15 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -52,6 +56,8 @@ import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 import dev.neroices.zibzip.R
 import dev.neroices.zibzip.domain.ArchiveEntryItem
 import dev.neroices.zibzip.domain.ArchiveFormat
@@ -68,6 +74,7 @@ import dev.neroices.zibzip.ui.components.FloatingDropdownMenu
 import dev.neroices.zibzip.ui.components.FloatingMenuItem
 import dev.neroices.zibzip.ui.components.LoadingState
 import dev.neroices.zibzip.ui.components.MascotExpression
+import dev.neroices.zibzip.ui.components.TopBarBlurSurface
 import dev.neroices.zibzip.ui.components.isZipThumbnailEligible
 import dev.neroices.zibzip.ui.components.rememberArchiveEntryThumbnail
 import dev.neroices.zibzip.ui.fileops.ArchivePasswordSheet
@@ -178,31 +185,41 @@ fun ArchiveViewerScreen(
     val settings by vm.settings.collectAsStateWithLifecycle()
     val cs = MaterialTheme.colorScheme
     val gridState = rememberLazyGridState()
+    val archiveHaze = rememberHazeState()
+    var topBarHeightPx by remember { mutableIntStateOf(0) }
+    val topBarHeightDp = with(LocalDensity.current) { topBarHeightPx.toDp() }
 
     Surface(modifier.fillMaxSize(), color = cs.surface) {
-        Column(Modifier.fillMaxSize().statusBarsPadding()) {
-            ViewerTopBar(vm, state, canAdd = state.canEdit && clipboard != null)
-            Box(Modifier.weight(1f).fillMaxWidth()) {
+        Box(Modifier.fillMaxSize()) {
+            Box(Modifier.fillMaxSize()) {
                 when {
                     state.error != null -> {
-                        EmptyState(
-                            icon = Icons.Rounded.ErrorOutline,
-                            mascot = if (state.errorLocked) MascotExpression.Locked else MascotExpression.Sad,
-                            title = stringResource(R.string.archive_open_failed_title),
-                            message = state.error,
-                            actionLabel = stringResource(R.string.action_close),
-                            onAction = vm::closeViewer,
-                        )
+                        Box(Modifier.fillMaxSize().padding(top = topBarHeightDp)) {
+                            EmptyState(
+                                icon = Icons.Rounded.ErrorOutline,
+                                mascot = if (state.errorLocked) MascotExpression.Locked else MascotExpression.Sad,
+                                title = stringResource(R.string.archive_open_failed_title),
+                                message = state.error,
+                                actionLabel = stringResource(R.string.action_close),
+                                onAction = vm::closeViewer,
+                            )
+                        }
                     }
 
-                    state.loading && state.visible.isEmpty() -> LoadingState()
+                    state.loading && state.visible.isEmpty() -> Box(Modifier.fillMaxSize().padding(top = topBarHeightDp)) {
+                        LoadingState()
+                    }
                     else -> Column(Modifier.fillMaxSize()) {
                         if (state.hasEncrypted && state.password == null) {
+                            Spacer(Modifier.height(topBarHeightDp))
                             LockedBanner(onUnlock = { vm.showDialog(ViewerDialog.Password(wrong = false)) })
                         }
                         val showNavigateUp = settings.showParentFolder && state.dir.isNotEmpty()
+                        val listTopPadding = if (state.hasEncrypted && state.password == null) 2.dp else topBarHeightDp + 2.dp
                         if (state.visible.isEmpty() && !showNavigateUp) {
-                            EmptyState(Icons.Rounded.FolderZip, stringResource(R.string.files_folder_empty_title))
+                            Box(Modifier.fillMaxSize().padding(top = listTopPadding)) {
+                                EmptyState(Icons.Rounded.FolderZip, stringResource(R.string.files_folder_empty_title))
+                            }
                         } else {
                             val archiveLastModified = remember(state.path) {
                                 java.io.File(state.path).lastModified()
@@ -212,8 +229,12 @@ fun ArchiveViewerScreen(
                                 state = gridState,
                                 modifier = Modifier
                                     .fillMaxSize()
+                                    .hazeSource(archiveHaze)
                                     .mouseDragScroll(gridState),
-                                contentPadding = PaddingValues(top = 2.dp, bottom = LocalFloatingBarClearance.current),
+                                contentPadding = PaddingValues(
+                                    top = listTopPadding,
+                                    bottom = LocalFloatingBarClearance.current,
+                                ),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
                                 if (showNavigateUp) {
@@ -272,9 +293,22 @@ fun ArchiveViewerScreen(
                 }
                 if (state.loading) {
                     LinearProgressIndicator(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = topBarHeightDp),
                         color = cs.primary,
                     )
+                }
+            }
+            TopBarBlurSurface(
+                hazeState = archiveHaze,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .align(Alignment.TopCenter)
+                    .onSizeChanged { topBarHeightPx = it.height },
+            ) {
+                Box(Modifier.statusBarsPadding()) {
+                    ViewerTopBar(vm, state, canAdd = state.canEdit && clipboard != null)
                 }
             }
         }

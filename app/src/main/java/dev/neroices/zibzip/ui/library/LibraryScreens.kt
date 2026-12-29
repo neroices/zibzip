@@ -38,7 +38,6 @@ import androidx.compose.material.icons.rounded.SearchOff
 import androidx.compose.material.icons.rounded.SelectAll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -51,6 +50,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -60,13 +60,17 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 import dev.neroices.zibzip.R
 import dev.neroices.zibzip.data.AppSettings
 import dev.neroices.zibzip.domain.FileCategory
@@ -82,6 +86,7 @@ import dev.neroices.zibzip.ui.components.FileRow
 import dev.neroices.zibzip.ui.components.LoadingState
 import dev.neroices.zibzip.ui.components.MascotExpression
 import dev.neroices.zibzip.ui.components.SortMenuButton
+import dev.neroices.zibzip.ui.components.TopBarBlurSurface
 import dev.neroices.zibzip.ui.components.formatDate
 import dev.neroices.zibzip.ui.components.kindVisual
 import dev.neroices.zibzip.ui.components.rememberThumbnail
@@ -295,29 +300,12 @@ private fun LibraryHub(
         else -> "${itemsLabel(totalCount)} · ${formatSize(totalBytes)}"
     }
 
+    val hubHaze = rememberHazeState()
+    var topBarHeightPx by remember { mutableIntStateOf(0) }
+    val topBarHeightDp = with(LocalDensity.current) { topBarHeightPx.toDp() }
+
     Box(modifier = modifier.fillMaxSize()) {
-        Column(modifier = Modifier.fillMaxSize()) {
-            if (ui.selection.isNotEmpty()) {
-                LibrarySelectionHeader(
-                    selectedCount = ui.selection.size,
-                    onClear = vm::clearSelection,
-                    onSelectAll = { vm.selectAll(hubRecents) },
-                )
-            } else {
-                LibraryHeaderBar(
-                    title = stringResource(R.string.nav_library),
-                    subtitle = subtitle,
-                    showBack = true,
-                    onBack = onBack,
-                    searchEnabled = false,
-                    onSearch = {},
-                    sortOption = null,
-                    onSortChange = {},
-                )
-            }
-
-            HorizontalDivider(color = cs.outlineVariant.copy(alpha = 0.25f))
-
+        Box(modifier = Modifier.fillMaxSize().hazeSource(hubHaze)) {
             LibraryPullToRefresh(
                 isScanning = ui.scanning,
                 onRefresh = {
@@ -331,7 +319,7 @@ private fun LibraryHub(
                     contentPadding = PaddingValues(
                         start = 16.dp,
                         end = 16.dp,
-                        top = 12.dp,
+                        top = topBarHeightDp + 12.dp,
                         bottom = LocalFloatingBarClearance.current,
                     ),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -510,6 +498,33 @@ private fun LibraryHub(
                     }
                 }
             }
+            }
+        }
+
+        TopBarBlurSurface(
+            hazeState = hubHaze,
+            modifier = Modifier
+                .fillMaxWidth()
+                .align(Alignment.TopCenter)
+                .onSizeChanged { topBarHeightPx = it.height },
+        ) {
+            if (ui.selection.isNotEmpty()) {
+                LibrarySelectionHeader(
+                    selectedCount = ui.selection.size,
+                    onClear = vm::clearSelection,
+                    onSelectAll = { vm.selectAll(hubRecents) },
+                )
+            } else {
+                LibraryHeaderBar(
+                    title = stringResource(R.string.nav_library),
+                    subtitle = subtitle,
+                    showBack = true,
+                    onBack = onBack,
+                    searchEnabled = false,
+                    onSearch = {},
+                    sortOption = null,
+                    onSortChange = {},
+                )
             }
         }
 
@@ -748,28 +763,20 @@ private fun LibraryFileListScreen(
     val resources = LocalResources.current
     val app = context.zibZipApp
 
+    val listHaze = rememberHazeState()
+    var topBarHeightPx by remember { mutableIntStateOf(0) }
+    val topBarHeightDp = with(LocalDensity.current) { topBarHeightPx.toDp() }
+
     Box(modifier = modifier.fillMaxSize()) {
-        Column(modifier = Modifier.fillMaxSize()) {
-            LibraryTopSection(
-                title = title,
-                subtitle = subtitle,
-                showBack = showBack,
-                ui = ui,
-                visibleItems = items,
-                sortOption = sortOption,
-                onSortChange = onSortChange,
-                onBack = onBack,
-                vm = vm,
-            )
-
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f))
-
+        Box(modifier = Modifier.fillMaxSize().hazeSource(listHaze)) {
             LibraryPullToRefresh(
                 isScanning = ui.scanning && (ui.scanned || !allBucketEmpty),
                 onRefresh = vm::scan,
             ) {
                 when {
-                    ui.scanning && !ui.scanned && items.isEmpty() -> LoadingState()
+                    ui.scanning && !ui.scanned && items.isEmpty() -> Box(Modifier.fillMaxSize().padding(top = topBarHeightDp)) {
+                        LoadingState()
+                    }
                     ui.error != null && items.isEmpty() -> {
                         val denied = ui.errorDenied
                         ScrollableEmptyContainer { height ->
@@ -810,7 +817,10 @@ private fun LibraryFileListScreen(
                     else -> LazyVerticalGrid(
                         columns = GridCells.Adaptive(minSize = 340.dp),
                         modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(top = 4.dp, bottom = LocalFloatingBarClearance.current),
+                        contentPadding = PaddingValues(
+                            top = topBarHeightDp + 4.dp,
+                            bottom = LocalFloatingBarClearance.current,
+                        ),
                     ) {
                         items(items, key = { it.path }) { item ->
                             val parentName = File(item.path).parentFile?.name
@@ -851,6 +861,26 @@ private fun LibraryFileListScreen(
                     }
                 }
             }
+        }
+
+        TopBarBlurSurface(
+            hazeState = listHaze,
+            modifier = Modifier
+                .fillMaxWidth()
+                .align(Alignment.TopCenter)
+                .onSizeChanged { topBarHeightPx = it.height },
+        ) {
+            LibraryTopSection(
+                title = title,
+                subtitle = subtitle,
+                showBack = showBack,
+                ui = ui,
+                visibleItems = items,
+                sortOption = sortOption,
+                onSortChange = onSortChange,
+                onBack = onBack,
+                vm = vm,
+            )
         }
 
         FileDialogsHost(

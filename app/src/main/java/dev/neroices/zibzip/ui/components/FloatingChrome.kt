@@ -21,6 +21,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -89,6 +90,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
@@ -216,6 +218,98 @@ fun FloatingBlurSurface(
             content = content,
         )
     }
+}
+
+@Composable
+fun TopBarBlurSurface(
+    hazeState: HazeState,
+    modifier: Modifier = Modifier,
+    showBottomBorder: Boolean = true,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val blur = LocalBlur.current
+    val cs = MaterialTheme.colorScheme
+    val isDark = cs.surface.luminance() < 0.5f
+
+    val bgModifier = if (blur.enabled) {
+        val blurTint = cs.surface.copy(alpha = if (isDark) 0.58f else 0.72f)
+        val fallbackTint = cs.surface.copy(alpha = 0.94f)
+        val blurStyle = remember(cs.surface, blurTint, fallbackTint) {
+            HazeBlurStyle {
+                blurEnabled(true)
+                blurRadius(24.dp)
+                noiseFactor(0f)
+                backgroundColor(cs.surface)
+                colorEffects(listOf(HazeColorEffect.tint(blurTint)))
+                fallbackColorEffect(HazeColorEffect.tint(fallbackTint))
+            }
+        }
+        Modifier.hazeBlur(
+            input = HazeInput.Sources(hazeState),
+            style = blurStyle,
+        )
+    } else {
+        Modifier.background(cs.surface)
+    }
+
+    Column(modifier = modifier.then(bgModifier)) {
+        content()
+        if (showBottomBorder) {
+            HorizontalDivider(
+                thickness = 0.75.dp,
+                color = cs.outlineVariant.copy(alpha = if (isDark) 0.22f else 0.32f),
+            )
+        }
+    }
+}
+
+@Composable
+fun DarkViewerBlurSurface(
+    hazeState: HazeState,
+    shape: Shape,
+    modifier: Modifier = Modifier,
+    showBorder: Boolean = true,
+    content: @Composable BoxScope.() -> Unit,
+) {
+    val blur = LocalBlur.current
+    val baseBg = Color(0xFF121216)
+    val surfaceModifier = if (blur.enabled) {
+        val tint = baseBg.copy(alpha = 0.52f)
+        val fallbackTint = baseBg.copy(alpha = 0.84f)
+        val blurStyle = remember(tint, fallbackTint) {
+            HazeBlurStyle {
+                blurEnabled(true)
+                blurRadius(22.dp)
+                noiseFactor(0f)
+                backgroundColor(baseBg)
+                colorEffects(listOf(HazeColorEffect.tint(tint)))
+                fallbackColorEffect(HazeColorEffect.tint(fallbackTint))
+            }
+        }
+        Modifier
+            .clip(shape)
+            .hazeBlur(
+                input = HazeInput.Sources(hazeState),
+                style = blurStyle,
+            )
+    } else {
+        Modifier
+            .clip(shape)
+            .background(baseBg.copy(alpha = 0.78f))
+    }
+
+    val borderModifier = if (showBorder) {
+        Modifier.border(0.75.dp, Color.White.copy(alpha = 0.14f), shape)
+    } else {
+        Modifier
+    }
+
+    Box(
+        modifier = modifier
+            .then(surfaceModifier)
+            .then(borderModifier),
+        content = content,
+    )
 }
 
 private val LocalInsideFloatingPill = compositionLocalOf { false }

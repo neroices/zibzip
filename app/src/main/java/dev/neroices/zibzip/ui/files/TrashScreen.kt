@@ -27,7 +27,6 @@ import androidx.compose.material.icons.rounded.DeleteForever
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Restore
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -37,12 +36,15 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -52,8 +54,11 @@ import dev.neroices.zibzip.R
 import dev.neroices.zibzip.data.TrashedItem
 import dev.neroices.zibzip.domain.FileTypes
 import dev.neroices.zibzip.domain.formatSize
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 import dev.neroices.zibzip.ui.components.ConfirmDialog
 import dev.neroices.zibzip.ui.components.EmptyState
+import dev.neroices.zibzip.ui.components.TopBarBlurSurface
 import dev.neroices.zibzip.ui.components.formatDate
 import dev.neroices.zibzip.ui.components.kindVisual
 import dev.neroices.zibzip.ui.components.mouseDragScroll
@@ -82,89 +87,35 @@ fun TrashScreen(
         "${itemsLabel(trashItems.size)} · ${formatSize(totalBytes)}"
     }
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .statusBarsPadding(),
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 56.dp)
-                .padding(horizontal = 4.dp, vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            IconButton(onClick = onBack) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                    contentDescription = stringResource(R.string.action_back),
-                    tint = cs.primary,
-                )
-            }
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(end = 4.dp),
-            ) {
-                Text(
-                    text = stringResource(R.string.nav_trash),
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                    color = cs.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                    color = cs.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            if (trashItems.isNotEmpty()) {
-                TextButton(
-                    onClick = { vm.restoreAllFromTrash() },
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                    modifier = Modifier.heightIn(min = 44.dp),
-                ) {
-                    Text(
-                        text = stringResource(R.string.action_restore_all),
-                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                    )
-                }
-                TextButton(
-                    onClick = { showEmptyConfirm = true },
-                    colors = ButtonDefaults.textButtonColors(contentColor = cs.error),
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                    modifier = Modifier.heightIn(min = 44.dp),
-                ) {
-                    Text(
-                        text = stringResource(R.string.action_empty),
-                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                    )
-                }
-            }
-        }
+    val trashHaze = rememberHazeState()
+    var topBarHeightPx by remember { mutableIntStateOf(0) }
+    val topBarHeightDp = with(LocalDensity.current) { topBarHeightPx.toDp() }
 
-        HorizontalDivider(color = cs.outlineVariant.copy(alpha = 0.25f))
-
+    Box(modifier = modifier.fillMaxSize()) {
         if (trashItems.isEmpty()) {
-            EmptyState(
-                icon = Icons.Rounded.DeleteOutline,
-                title = stringResource(R.string.trash_is_empty),
-                message = stringResource(R.string.trash_empty_description),
-            )
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(top = topBarHeightDp),
+            ) {
+                EmptyState(
+                    icon = Icons.Rounded.DeleteOutline,
+                    title = stringResource(R.string.trash_is_empty),
+                    message = stringResource(R.string.trash_empty_description),
+                )
+            }
         } else {
             val trashListState = rememberLazyListState()
             LazyColumn(
                 state = trashListState,
                 modifier = Modifier
                     .fillMaxSize()
+                    .hazeSource(trashHaze)
                     .mouseDragScroll(trashListState),
                 contentPadding = PaddingValues(
                     start = 16.dp,
                     end = 16.dp,
-                    top = 12.dp,
+                    top = topBarHeightDp + 12.dp,
                     bottom = LocalFloatingBarClearance.current,
                 ),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -178,6 +129,74 @@ fun TrashScreen(
                         onRestore = { vm.restoreFromTrash(item) },
                         onDeletePermanently = { itemToDeletePermanently = item },
                     )
+                }
+            }
+        }
+
+        TopBarBlurSurface(
+            hazeState = trashHaze,
+            modifier = Modifier
+                .fillMaxWidth()
+                .align(Alignment.TopCenter)
+                .onSizeChanged { topBarHeightPx = it.height },
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .statusBarsPadding()
+                    .heightIn(min = 56.dp)
+                    .padding(horizontal = 4.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                IconButton(onClick = onBack) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                        contentDescription = stringResource(R.string.action_back),
+                        tint = cs.primary,
+                    )
+                }
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(end = 4.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.nav_trash),
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                        color = cs.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                        color = cs.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                if (trashItems.isNotEmpty()) {
+                    TextButton(
+                        onClick = { vm.restoreAllFromTrash() },
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                        modifier = Modifier.heightIn(min = 44.dp),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.action_restore_all),
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                        )
+                    }
+                    TextButton(
+                        onClick = { showEmptyConfirm = true },
+                        colors = ButtonDefaults.textButtonColors(contentColor = cs.error),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                        modifier = Modifier.heightIn(min = 44.dp),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.action_empty),
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                        )
+                    }
                 }
             }
         }

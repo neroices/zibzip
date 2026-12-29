@@ -86,6 +86,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -98,7 +99,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalUriHandler
@@ -117,6 +120,8 @@ import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 import dev.neroices.zibzip.BuildConfig
 import dev.neroices.zibzip.R
 import dev.neroices.zibzip.data.AppSettings
@@ -131,6 +136,7 @@ import dev.neroices.zibzip.domain.formatSize
 import dev.neroices.zibzip.ui.UiText
 import dev.neroices.zibzip.ui.asString
 import dev.neroices.zibzip.ui.components.ConfirmDialog
+import dev.neroices.zibzip.ui.components.TopBarBlurSurface
 import dev.neroices.zibzip.ui.components.FloatingDropdownMenu
 import dev.neroices.zibzip.ui.components.FloatingMenuItem
 import dev.neroices.zibzip.ui.components.MascotExpression
@@ -1472,17 +1478,52 @@ private fun SettingsPageContainer(
     verticalSpacing: Dp = 16.dp,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    SettingsPageFrame(title = title, onBack = onBack) {
-        Column(
+    val settingsHaze = rememberHazeState()
+    var topBarHeightPx by remember { mutableIntStateOf(0) }
+    val topBarHeightDp = with(LocalDensity.current) { topBarHeightPx.toDp() }
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .hazeSource(settingsHaze),
+            contentAlignment = Alignment.TopCenter,
+        ) {
+            Column(
+                modifier = Modifier
+                    .widthIn(max = 640.dp)
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp)
+                    .padding(top = topBarHeightDp + 12.dp),
+                verticalArrangement = Arrangement.spacedBy(verticalSpacing),
+            ) {
+                content()
+                Spacer(Modifier.height(LocalFloatingBarClearance.current))
+            }
+        }
+        TopBarBlurSurface(
+            hazeState = settingsHaze,
             modifier = Modifier
                 .fillMaxWidth()
-                .weight(1f)
-                .verticalScroll(rememberScrollState())
-                .padding(top = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(verticalSpacing),
+                .align(Alignment.TopCenter)
+                .onSizeChanged { topBarHeightPx = it.height },
         ) {
-            content()
-            Spacer(Modifier.height(LocalFloatingBarClearance.current))
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .statusBarsPadding(),
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .widthIn(max = 640.dp)
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp),
+                ) {
+                    SubpageTopBar(title = title, onBack = onBack)
+                }
+            }
         }
     }
 }

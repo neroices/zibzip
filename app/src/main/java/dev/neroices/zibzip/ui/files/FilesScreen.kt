@@ -51,10 +51,12 @@ import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -77,7 +79,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.CircularProgressIndicator
@@ -88,15 +89,19 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 import dev.neroices.zibzip.R
 import dev.neroices.zibzip.data.AppSettings
 import dev.neroices.zibzip.data.FolderLayout
@@ -126,12 +131,15 @@ import kotlinx.coroutines.withContext
 import dev.neroices.zibzip.ui.components.EmptyState
 import dev.neroices.zibzip.ui.components.FileGridTile
 import dev.neroices.zibzip.ui.components.FileRow
+import dev.neroices.zibzip.ui.components.FloatingBlurSurface
 import dev.neroices.zibzip.ui.components.FloatingDropdownMenu
 import dev.neroices.zibzip.ui.components.FloatingMenuItem
 import dev.neroices.zibzip.ui.components.LoadingState
+import dev.neroices.zibzip.ui.components.LocalBlur
 import dev.neroices.zibzip.ui.components.SortMenuButton
 import dev.neroices.zibzip.ui.components.SortToggleMenuItem
 import dev.neroices.zibzip.ui.components.ToolbarIconButton
+import dev.neroices.zibzip.ui.components.TopBarBlurSurface
 import dev.neroices.zibzip.ui.components.formatDate
 
 /** Space kept free at the bottom of lists so the floating bars never cover the last rows. */
@@ -165,23 +173,12 @@ fun FilesScreen(
 
     BoxWithConstraints(modifier.fillMaxSize()) {
         val isWide = pickRequest == null && (maxWidth >= 600.dp || (maxWidth > maxHeight && maxWidth >= 500.dp))
+        val filesHaze = rememberHazeState()
+        var topBarHeightPx by remember { mutableIntStateOf(0) }
+        val topBarHeightDp = with(LocalDensity.current) { topBarHeightPx.toDp() }
 
-        Column(Modifier.fillMaxSize().statusBarsPadding()) {
-            FilesTopBar(
-                ui = ui,
-                count = items.size,
-                settings = settings,
-                vm = vm,
-                isWide = isWide,
-                storageMenuExpanded = showStorageMenu && !isWide,
-                onStorageMenuChange = { expanded -> if (!isWide) showStorageMenu = expanded },
-                onOpenLibrary = onOpenLibrary,
-                onOpenTrash = onOpenTrash,
-                onOpenSettings = onOpenSettings,
-                pickRequest = pickRequest,
-                onCancelPick = onCancelPick,
-            )
-            Row(Modifier.weight(1f).fillMaxWidth()) {
+        Box(Modifier.fillMaxSize()) {
+            Row(Modifier.fillMaxSize()) {
                 if (isWide) {
                     Surface(
                         modifier = Modifier
@@ -203,6 +200,7 @@ fun FilesScreen(
                             includeBottomClearance = true,
                             modifier = Modifier
                                 .fillMaxSize()
+                                .padding(top = topBarHeightDp)
                                 .padding(horizontal = 16.dp, vertical = 8.dp),
                         )
                     }
@@ -218,12 +216,17 @@ fun FilesScreen(
                             vm.open(context.zibZipApp.storage.primaryRoot.path)
                         }
                     } else {
-                        FileList(
-                            items = items,
-                            ui = ui,
-                            settings = settings,
-                            canNavigateUp = vm.canNavigateUp(),
-                            onNavigateUp = { vm.navigateUp() },
+                        CompositionLocalProvider(
+                            LocalBlur provides LocalBlur.current.copy(hazeState = filesHaze),
+                        ) {
+                            FileList(
+                                items = items,
+                                ui = ui,
+                                settings = settings,
+                                topClearance = topBarHeightDp,
+                                listHazeState = filesHaze,
+                                canNavigateUp = vm.canNavigateUp(),
+                                onNavigateUp = { vm.navigateUp() },
                             onClick = { item ->
                                 val pick = pickRequest
                                 if (pick != null) {
@@ -298,16 +301,45 @@ fun FilesScreen(
                             onRetry = { vm.refresh(silent = false) },
                             onGrantShizuku = vm::requestShizukuPermission,
                             onOpenShizuku = vm::openShizukuApp,
-                            onRefresh = { vm.refresh(silent = false) },
-                            pickRequest = pickRequest,
-                        )
+                                onRefresh = { vm.refresh(silent = false) },
+                                pickRequest = pickRequest,
+                            )
+                        }
                         if (ui.loading || ui.searchRunning) {
                             LinearProgressIndicator(
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = topBarHeightDp),
                                 color = MaterialTheme.colorScheme.primary,
                             )
                         }
                     }
+                }
+            }
+
+            TopBarBlurSurface(
+                hazeState = filesHaze,
+                showBottomBorder = false,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .align(Alignment.TopCenter)
+                    .onSizeChanged { topBarHeightPx = it.height },
+            ) {
+                Box(Modifier.statusBarsPadding()) {
+                    FilesTopBar(
+                        ui = ui,
+                        count = items.size,
+                        settings = settings,
+                        vm = vm,
+                        isWide = isWide,
+                        storageMenuExpanded = showStorageMenu && !isWide,
+                        onStorageMenuChange = { expanded -> if (!isWide) showStorageMenu = expanded },
+                        onOpenLibrary = onOpenLibrary,
+                        onOpenTrash = onOpenTrash,
+                        onOpenSettings = onOpenSettings,
+                        pickRequest = pickRequest,
+                        onCancelPick = onCancelPick,
+                    )
                 }
             }
         }
@@ -827,15 +859,13 @@ private fun FolderStatusCard(
     }
     val headlineColor = if (isRefreshing || isReadyToRefresh) cs.primary else cs.onSurface
 
-    Surface(
+    FloatingBlurSurface(
+        shape = RoundedCornerShape(28.dp),
+        tonalElevation = 4.dp,
+        shadowElevation = 4.dp,
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 4.dp),
-        shape = RoundedCornerShape(28.dp),
-        color = cs.surfaceContainerHigh,
-        tonalElevation = 4.dp,
-        shadowElevation = 4.dp,
-        border = BorderStroke(1.dp, cs.outlineVariant.copy(alpha = 0.28f)),
     ) {
         Row(
             modifier = Modifier
@@ -914,6 +944,8 @@ private fun FileList(
     items: List<FileItem>,
     ui: FilesUiState,
     settings: AppSettings,
+    topClearance: Dp,
+    listHazeState: dev.chrisbanes.haze.HazeState,
     canNavigateUp: Boolean,
     onNavigateUp: () -> Unit,
     onClick: (FileItem) -> Unit,
@@ -1016,6 +1048,7 @@ private fun FileList(
                 isRefreshing = ui.loading || isRefreshingHold,
                 modifier = Modifier
                     .align(Alignment.TopCenter)
+                    .padding(top = topClearance)
                     .graphicsLayer {
                         translationY = (animatedOffset - peekHeightPx).coerceAtMost(0f)
                         alpha = (animatedOffset / (peekHeightPx * 0.35f)).coerceIn(0f, 1f)
@@ -1028,6 +1061,7 @@ private fun FileList(
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                .hazeSource(listHazeState)
                 .graphicsLayer {
                     translationY = animatedOffset
                 },
@@ -1093,11 +1127,11 @@ private fun FileList(
                         PaddingValues(
                             start = 12.dp,
                             end = 12.dp,
-                            top = 6.dp,
+                            top = topClearance + 6.dp,
                             bottom = LocalFloatingBarClearance.current,
                         )
                     } else {
-                        PaddingValues(top = 2.dp, bottom = LocalFloatingBarClearance.current)
+                        PaddingValues(top = topClearance + 2.dp, bottom = LocalFloatingBarClearance.current)
                     }
                     key(ui.path, settings.folderLayout, settings.itemSize) {
                         LazyVerticalGrid(
