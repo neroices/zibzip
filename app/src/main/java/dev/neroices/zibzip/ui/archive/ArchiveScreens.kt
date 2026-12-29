@@ -54,6 +54,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.neroices.zibzip.R
 import dev.neroices.zibzip.domain.ArchiveEntryItem
+import dev.neroices.zibzip.domain.ArchiveFormat
 import dev.neroices.zibzip.domain.ArchiveTree
 import dev.neroices.zibzip.domain.ConflictPolicy
 import dev.neroices.zibzip.domain.FileKind
@@ -67,6 +68,8 @@ import dev.neroices.zibzip.ui.components.FloatingDropdownMenu
 import dev.neroices.zibzip.ui.components.FloatingMenuItem
 import dev.neroices.zibzip.ui.components.LoadingState
 import dev.neroices.zibzip.ui.components.MascotExpression
+import dev.neroices.zibzip.ui.components.isZipThumbnailEligible
+import dev.neroices.zibzip.ui.components.rememberArchiveEntryThumbnail
 import dev.neroices.zibzip.ui.fileops.ArchivePasswordSheet
 import dev.neroices.zibzip.ui.fileops.ExtractSheet
 import dev.neroices.zibzip.ui.fileops.FileOperationProgressHost
@@ -201,6 +204,9 @@ fun ArchiveViewerScreen(
                         if (state.visible.isEmpty() && !showNavigateUp) {
                             EmptyState(Icons.Rounded.FolderZip, stringResource(R.string.files_folder_empty_title))
                         } else {
+                            val archiveLastModified = remember(state.path) {
+                                java.io.File(state.path).lastModified()
+                            }
                             LazyVerticalGrid(
                                 columns = GridCells.Adaptive(minSize = 340.dp),
                                 state = gridState,
@@ -244,6 +250,9 @@ fun ArchiveViewerScreen(
                                         contentType = { it.isDirectory },
                                     ) { entry ->
                                         EntryRow(
+                                            archivePath = state.path,
+                                            archiveFormat = state.format,
+                                            archiveLastModified = archiveLastModified,
                                             entry = entry,
                                             selected = entry.path in state.selection,
                                             onClick = {
@@ -274,13 +283,28 @@ fun ArchiveViewerScreen(
 }
 
 @Composable
-private fun EntryRow(entry: ArchiveEntryItem, selected: Boolean, onClick: () -> Unit, onLongClick: () -> Unit) {
+private fun EntryRow(
+    archivePath: String,
+    archiveFormat: ArchiveFormat?,
+    archiveLastModified: Long,
+    entry: ArchiveEntryItem,
+    selected: Boolean,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+) {
     val sizeText = remember(entry.size) { formatSize(entry.size) }
     val dateText = remember(entry.lastModified) { formatDate(entry.lastModified) }
     val subtitle = when {
         entry.isDirectory -> if (entry.lastModified > 0) dateText else stringResource(R.string.details_kind_folder)
         else -> stringResource(R.string.archive_entry_meta, sizeText, dateText)
     }
+    val canThumb = remember(archiveFormat, entry) { isZipThumbnailEligible(archiveFormat, entry) }
+    val entryThumb by rememberArchiveEntryThumbnail(
+        archivePath = archivePath,
+        archiveLastModified = archiveLastModified,
+        entryPath = entry.path,
+        enabled = canThumb,
+    )
     FileRow(
         title = entry.name,
         subtitle = subtitle,
@@ -293,6 +317,7 @@ private fun EntryRow(entry: ArchiveEntryItem, selected: Boolean, onClick: () -> 
         selected = selected,
         onClick = onClick,
         onLongClick = onLongClick,
+        thumbnailOverride = entryThumb,
     )
 }
 

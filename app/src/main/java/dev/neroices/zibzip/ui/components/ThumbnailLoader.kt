@@ -19,16 +19,25 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
+import dev.neroices.zibzip.domain.ArchiveEntryItem
+import dev.neroices.zibzip.domain.ArchiveFormat
 import dev.neroices.zibzip.domain.FileKind
+import dev.neroices.zibzip.domain.FileTypes
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.security.MessageDigest
+import java.util.zip.ZipFile
 
 object ThumbnailLoader {
 
     private const val MAX_DISK_CACHE_BYTES = 25L * 1024 * 1024
+    internal const val MAX_ARCHIVE_THUMB_ENTRY_BYTES = 15L * 1024 * 1024
     private var lastTrimTime = 0L
+    private val archiveThumbSemaphore = Semaphore(2)
 
     private val maxMemoryKb = (Runtime.getRuntime().maxMemory() / 1024).toInt()
     private val cacheSizeKb = (maxMemoryKb / 8).coerceIn(16 * 1024, 64 * 1024)
@@ -41,9 +50,47 @@ object ThumbnailLoader {
 
     private val apkVersionCache = object : LruCache<String, String>(1024) {}
     private val noApkVersionCache = object : LruCache<String, Boolean>(1024) {}
+    private val failedArchiveThumbCache = object : LruCache<String, Boolean>(1024) {}
 
     fun get(path: String, lastModified: Long): Bitmap? {
         return cache.get("$path:$lastModified")
+    }
+
+    fun getArchiveEntry(archivePath: String, archiveLastModified: Long, entryPath: String): Bitmap? {
+        return cache.get(archiveEntryKey(archivePath, archiveLastModified, entryPath))
+    }
+
+    private fun archiveEntryKey(archivePath: String, archiveLastModified: Long, entryPath: String): String =
+        "zipthumb:$archivePath:$archiveLastModified:$entryPath"
+
+    suspend fun loadArchiveEntryThumbnail(
+        context: Context,
+        archivePath: String,
+        archiveLastModified: Long,
+        entryPath: String,
+    ): Bitmap? {
+        val key = archiveEntryKey(archivePath, archiveLastModified, entryPath)
+        cache.get(key)?.let { return it }
+        if (failedArchiveThumbCache.get(key) == true) return null
+
+        return withContext(Dispatchers.IO) {
+            readFromDiskCache(context, key)?.let { cached ->
+                cache.put(key, cached)
+                return@withContext cached
+            }
+            val bitmap = archiveThumbSemaphore.withPermit {
+                val bytes = readZipEntryBytes(File(archivePath), entryPath, MAX_ARCHIVE_THUMB_ENTRY_BYTES)
+                    ?: return@withPermit null
+                decodeSampledImageBytes(bytes, 96, 96)
+            }
+            if (bitmap != null) {
+                saveToDiskCache(context, key, bitmap)
+                cache.put(key, bitmap)
+            } else {
+                failedArchiveThumbCache.put(key, true)
+            }
+            bitmap
+        }
     }
 
     fun getApkVersion(path: String, lastModified: Long): String? {
@@ -347,6 +394,81 @@ fun rememberThumbnail(path: String?, kind: FileKind, lastModified: Long): State<
         }
     }
 
+    return state
+}
+
+internal fun isZipThumbnailEligible(format: ArchiveFormat?, entry: ArchiveEntryItem): Boolean {
+    if (format != ArchiveFormat.ZIP) return false
+    if (entry.isDirectory || entry.isEncrypted) return false
+    if (entry.size <= 0L || entry.size > ThumbnailLoader.MAX_ARCHIVE_THUMB_ENTRY_BYTES) return false
+    if (entry.name.endsWith(".svg", ignoreCase = true)) return false
+    return FileTypes.kindOf(entry.name, isDirectory = false) == FileKind.Image
+}
+
+internal fun readZipEntryBytes(archiveFile: File, entryPath: String, maxBytes: Long): ByteArray? {
+    if (!archiveFile.isFile || !archiveFile.canRead()) return null
+    return runCatching {
+        ZipFile(archiveFile).use { zip ->
+            val normalized = entryPath.trimStart('/')
+            val entry = zip.getEntry(normalized) ?: zip.getEntry("/$normalized") ?: return@use null
+            if (entry.isDirectory) return@use null
+            if (entry.size > maxBytes) return@use null
+            zip.getInputStream(entry).use { input ->
+                val out = ByteArrayOutputStream(entry.size.coerceIn(1024L, 262_144L).toInt())
+                val buf = ByteArray(16 * 1024)
+                var total = 0L
+                while (true) {
+                    val read = input.read(buf)
+                    if (read <= 0) break
+                    total += read
+                    if (total > maxBytes) return@use null
+                    out.write(buf, 0, read)
+                }
+                out.toByteArray()
+            }
+        }
+    }.getOrNull()
+}
+
+private fun decodeSampledImageBytes(bytes: ByteArray, targetW: Int, targetH: Int): Bitmap? {
+    return try {
+        val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)
+        if (opts.outWidth <= 0 || opts.outHeight <= 0) return null
+        opts.inSampleSize = calculateInSampleSize(opts, targetW, targetH)
+        opts.inJustDecodeBounds = false
+        opts.inPreferredConfig = Bitmap.Config.RGB_565
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)
+    } catch (_: Throwable) {
+        null
+    }
+}
+
+@Composable
+fun rememberArchiveEntryThumbnail(
+    archivePath: String,
+    archiveLastModified: Long,
+    entryPath: String,
+    enabled: Boolean,
+): State<Bitmap?> {
+    val context = LocalContext.current
+    val state = remember(archivePath, archiveLastModified, entryPath, enabled) {
+        mutableStateOf(
+            if (enabled) ThumbnailLoader.getArchiveEntry(archivePath, archiveLastModified, entryPath) else null,
+        )
+    }
+    if (enabled) {
+        LaunchedEffect(archivePath, archiveLastModified, entryPath) {
+            if (state.value == null) {
+                state.value = ThumbnailLoader.loadArchiveEntryThumbnail(
+                    context = context,
+                    archivePath = archivePath,
+                    archiveLastModified = archiveLastModified,
+                    entryPath = entryPath,
+                )
+            }
+        }
+    }
     return state
 }
 

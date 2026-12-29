@@ -218,12 +218,14 @@ fun FileRow(
     path: String? = null,
     lastModified: Long = 0L,
     itemSize: ItemSize = ItemSize.Medium,
+    thumbnailOverride: Bitmap? = null,
 ) {
     val cs = MaterialTheme.colorScheme
     val isDark = cs.surface.luminance() < 0.5f
     val visual = kindVisual(kind)
     val codeVisual = remember(title, kind) { if (kind == FileKind.Code) codeLanguageVisualFor(title) else null }
-    val thumbnail by rememberThumbnail(path, kind, lastModified)
+    val loadedThumbnail by rememberThumbnail(if (thumbnailOverride == null) path else null, kind, lastModified)
+    val thumbnail = thumbnailOverride ?: loadedThumbnail
     val apkVersion by rememberApkVersion(path, kind, lastModified)
     val effectiveSubtitle = if (kind == FileKind.Apk && !apkVersion.isNullOrBlank()) {
         "$apkVersion · $subtitle"
