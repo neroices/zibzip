@@ -602,36 +602,32 @@ private fun StorageMenuChip(
     }
 
     Box(modifier = modifier) {
-        Surface(
-            onClick = { if (showDropdown) onToggle() },
-            enabled = showDropdown,
-            shape = RoundedCornerShape(12.dp),
-            color = cs.surfaceContainerHigh,
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(
-                    start = 10.dp,
-                    end = if (showDropdown) 6.dp else 10.dp,
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+            modifier = Modifier
+                .clip(RoundedCornerShape(8.dp))
+                .clickable(enabled = showDropdown, onClick = onToggle)
+                .padding(
+                    start = 6.dp,
+                    end = if (showDropdown) 2.dp else 6.dp,
                     top = 6.dp,
                     bottom = 6.dp,
                 ),
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
-            ) {
-                Text(
-                    text = text,
-                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                    color = cs.onSurface,
-                    maxLines = 1,
+        ) {
+            Text(
+                text = text,
+                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                color = cs.onSurface,
+                maxLines = 1,
+            )
+            if (showDropdown) {
+                Icon(
+                    imageVector = Icons.Rounded.ArrowDropDown,
+                    contentDescription = stringResource(R.string.storage_switch),
+                    tint = cs.primary,
+                    modifier = Modifier.size(20.dp),
                 )
-                if (showDropdown) {
-                    Icon(
-                        imageVector = Icons.Rounded.ArrowDropDown,
-                        contentDescription = stringResource(R.string.storage_switch),
-                        tint = cs.primary,
-                        modifier = Modifier.size(20.dp),
-                    )
-                }
             }
         }
 
