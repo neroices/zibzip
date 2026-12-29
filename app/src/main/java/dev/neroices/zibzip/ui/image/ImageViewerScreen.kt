@@ -54,12 +54,9 @@ import dev.neroices.zibzip.ui.components.MascotExpression
 import dev.neroices.zibzip.ui.components.ZibbyMascot
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -88,9 +85,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 import dev.neroices.zibzip.R
 import dev.neroices.zibzip.data.ImageEditRecord
 import dev.neroices.zibzip.domain.formatSize
+import dev.neroices.zibzip.ui.components.DarkViewerBlurSurface
 import dev.neroices.zibzip.ui.components.ThumbnailLoader
 import dev.neroices.zibzip.ui.openFile
 import dev.neroices.zibzip.ui.shareFiles
@@ -335,6 +335,7 @@ fun ImageViewerScreen(
     var showRestoreSheet by remember { mutableStateOf(false) }
     var pendingSavePath by remember { mutableStateOf<String?>(null) }
     var fileRevisions by remember { mutableStateOf(mapOf<String, Int>()) }
+    val imageHaze = rememberHazeState()
 
     // Map to remember custom rotation degrees (0, 90, 180, 270) per image path
     var rotationMap by remember { mutableStateOf(mapOf<String, Float>()) }
@@ -390,7 +391,9 @@ fun ImageViewerScreen(
         HorizontalPager(
             state = pagerState,
             userScrollEnabled = !isCurrentZoomed,
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .hazeSource(imageHaze),
             key = { images[it] },
         ) { page ->
             val path = images[page]
@@ -562,49 +565,40 @@ fun ImageViewerScreen(
 
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (currentEditRecord != null) {
-                            FilledTonalIconButton(
-                                onClick = { showRestoreSheet = true },
-                                colors = IconButtonDefaults.filledTonalIconButtonColors(
-                                    containerColor = Color.White.copy(alpha = 0.18f),
-                                    contentColor = Color.White,
-                                ),
-                            ) {
+                            DarkViewerBlurSurface(hazeState = imageHaze, shape = CircleShape) {
+                                IconButton(onClick = { showRestoreSheet = true }) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Restore,
+                                        contentDescription = stringResource(R.string.image_restore_original),
+                                        tint = Color.White,
+                                    )
+                                }
+                            }
+                        }
+
+                        DarkViewerBlurSurface(hazeState = imageHaze, shape = CircleShape) {
+                            IconButton(onClick = { cropArgs = ImageCropArgs(currentPath, currentRotation) }) {
                                 Icon(
-                                    imageVector = Icons.Rounded.Restore,
-                                    contentDescription = stringResource(R.string.image_restore_original),
+                                    imageVector = Icons.Rounded.Crop,
+                                    contentDescription = stringResource(R.string.image_crop),
+                                    tint = Color.White,
                                 )
                             }
                         }
 
-                        // Crop 1:1
-                        FilledTonalIconButton(
-                            onClick = { cropArgs = ImageCropArgs(currentPath, currentRotation) },
-                            colors = IconButtonDefaults.filledTonalIconButtonColors(
-                                containerColor = Color.White.copy(alpha = 0.18f),
-                                contentColor = Color.White,
-                            ),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Crop,
-                                contentDescription = stringResource(R.string.image_crop),
-                            )
-                        }
-
-                        // Rotate 90 degrees button
-                        FilledTonalIconButton(
-                            onClick = {
-                                val nextRot = (currentRotation + 90f) % 360f
-                                rotationMap = rotationMap + (currentPath to nextRot)
-                            },
-                            colors = IconButtonDefaults.filledTonalIconButtonColors(
-                                containerColor = Color.White.copy(alpha = 0.18f),
-                                contentColor = Color.White,
-                            ),
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Outlined.RotateRight,
-                                contentDescription = stringResource(R.string.image_rotate_90),
-                            )
+                        DarkViewerBlurSurface(hazeState = imageHaze, shape = CircleShape) {
+                            IconButton(
+                                onClick = {
+                                    val nextRot = (currentRotation + 90f) % 360f
+                                    rotationMap = rotationMap + (currentPath to nextRot)
+                                },
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Outlined.RotateRight,
+                                    contentDescription = stringResource(R.string.image_rotate_90),
+                                    tint = Color.White,
+                                )
+                            }
                         }
                     }
                 }

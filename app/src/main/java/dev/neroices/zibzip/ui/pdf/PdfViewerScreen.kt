@@ -11,7 +11,6 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -28,13 +27,17 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -59,7 +62,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberSliderState
 import dev.neroices.zibzip.ui.components.FieldShape
@@ -71,6 +73,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -82,10 +85,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerInputScope
@@ -108,9 +111,13 @@ import androidx.compose.ui.unit.dp
 import dev.neroices.zibzip.R
 import dev.neroices.zibzip.data.AppLogger
 import dev.neroices.zibzip.domain.formatSize
+import dev.neroices.zibzip.ui.components.DarkViewerBlurSurface
 import dev.neroices.zibzip.ui.openFile
 import dev.neroices.zibzip.ui.shareFiles
 import dev.neroices.zibzip.zibZipApp
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
@@ -265,6 +272,15 @@ fun PdfViewerScreen(
     val offsetX = remember { Animatable(0f) }
     val offsetY = remember { Animatable(0f) }
     var containerSize by remember { mutableStateOf(IntSize.Zero) }
+    val pdfHaze = rememberHazeState()
+    var topBarHeightPx by remember { mutableIntStateOf(0) }
+    val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val topBarHeightDp = if (topBarHeightPx > 0) {
+        with(LocalDensity.current) { topBarHeightPx.toDp() }
+    } else {
+        statusBarTop + 60.dp
+    }
 
     LaunchedEffect(lazyListState.firstVisibleItemIndex, containerSize.width, loadState) {
         val s = loadState as? PdfLoadState.Success ?: return@LaunchedEffect
@@ -392,6 +408,7 @@ fun PdfViewerScreen(
                 BoxWithConstraints(
                     modifier = Modifier
                         .fillMaxSize()
+                        .hazeSource(pdfHaze)
                         .clipToBounds()
                         .onSizeChanged { containerSize = it }
                         .pointerInput(Unit) {
@@ -471,8 +488,8 @@ fun PdfViewerScreen(
                                 translationY = offsetY.value
                             },
                         contentPadding = PaddingValues(
-                            top = 76.dp,
-                            bottom = 92.dp,
+                            top = topBarHeightDp + 12.dp,
+                            bottom = navBarBottom + 84.dp,
                             start = 12.dp,
                             end = 12.dp,
                         ),
@@ -502,6 +519,7 @@ fun PdfViewerScreen(
                     lazyListState = lazyListState,
                     pageCount = state.pageCount,
                     visible = controlsVisible,
+                    hazeState = pdfHaze,
                     onClick = { showJumpDialog = true },
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
@@ -537,19 +555,19 @@ fun PdfViewerScreen(
             exit = fadeOut(tween(200)),
             modifier = Modifier.align(Alignment.TopCenter),
         ) {
-            Box(
+            DarkViewerBlurSurface(
+                hazeState = pdfHaze,
+                shape = RectangleShape,
+                showBorder = false,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(Color.Black.copy(alpha = 0.88f), Color.Transparent),
-                        ),
-                    )
-                    .statusBarsPadding()
-                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                    .onSizeChanged { if (it.height > 0) topBarHeightPx = it.height },
             ) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .statusBarsPadding()
+                        .padding(horizontal = 8.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     IconButton(onClick = onClose) {
@@ -745,6 +763,7 @@ private fun PageIndicatorPill(
     lazyListState: LazyListState,
     pageCount: Int,
     visible: Boolean,
+    hazeState: HazeState,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -760,10 +779,9 @@ private fun PageIndicatorPill(
         exit = fadeOut(tween(200)),
         modifier = modifier,
     ) {
-        Surface(
+        DarkViewerBlurSurface(
+            hazeState = hazeState,
             shape = CircleShape,
-            color = Color.Black.copy(alpha = 0.78f),
-            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.2f)),
             modifier = Modifier
                 .shadow(8.dp, CircleShape)
                 .clickable(onClick = onClick),
