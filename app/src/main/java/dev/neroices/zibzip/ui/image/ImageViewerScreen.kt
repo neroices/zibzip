@@ -6,6 +6,7 @@ import android.graphics.BitmapFactory
 import android.graphics.ImageDecoder
 import android.graphics.Matrix
 import android.media.ExifInterface
+import android.media.MediaScannerConnection
 import android.os.Build
 import android.util.LruCache
 import androidx.activity.compose.BackHandler
@@ -47,6 +48,7 @@ import androidx.compose.material.icons.automirrored.outlined.RotateRight
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.rounded.Crop
+import androidx.compose.material.icons.rounded.Restore
 import androidx.compose.material.icons.rounded.Save
 import dev.neroices.zibzip.ui.components.MascotExpression
 import dev.neroices.zibzip.ui.components.ZibbyMascot
@@ -79,6 +81,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -86,7 +89,9 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.neroices.zibzip.R
+import dev.neroices.zibzip.data.ImageEditRecord
 import dev.neroices.zibzip.domain.formatSize
+import dev.neroices.zibzip.ui.components.ThumbnailLoader
 import dev.neroices.zibzip.ui.openFile
 import dev.neroices.zibzip.ui.shareFiles
 import dev.neroices.zibzip.zibZipApp
@@ -195,6 +200,63 @@ object ImageLoader {
         bitmap
     }
 
+    fun invalidate(path: String) {
+        val prefix = "$path:"
+        cache.snapshot().keys.filter { it.startsWith(prefix) }.forEach { cache.remove(it) }
+        metaCache.snapshot().keys.filter { it.startsWith(prefix) }.forEach { metaCache.remove(it) }
+    }
+
+    fun loadFullResolution(path: String): Bitmap? {
+        val file = File(path)
+        if (!file.exists() || !file.canRead()) return null
+        return runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                val source = ImageDecoder.createSource(file)
+                ImageDecoder.decodeBitmap(source) { decoder, _, _ ->
+                    decoder.isMutableRequired = false
+                    decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+                }
+            } else {
+                decodeFullFallback(file)
+            }
+        }.getOrElse {
+            decodeFullFallback(file)
+        }
+    }
+
+    private fun decodeFullFallback(file: File): Bitmap? {
+        return runCatching {
+            val options = BitmapFactory.Options().apply { inPreferredConfig = Bitmap.Config.ARGB_8888 }
+            var bmp = BitmapFactory.decodeFile(file.absolutePath, options) ?: return null
+            bmp = applyExifOrientation(file, bmp)
+            bmp
+        }.getOrNull()
+    }
+
+    private fun applyExifOrientation(file: File, source: Bitmap): Bitmap {
+        return try {
+            @Suppress("ExifInterface")
+            val exif = ExifInterface(file.absolutePath)
+            val orientation = exif.getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
+            val degrees = when (orientation) {
+                ExifInterface.ORIENTATION_ROTATE_90 -> 90f
+                ExifInterface.ORIENTATION_ROTATE_180 -> 180f
+                ExifInterface.ORIENTATION_ROTATE_270 -> 270f
+                else -> 0f
+            }
+            if (degrees != 0f) {
+                val matrix = Matrix().apply { postRotate(degrees) }
+                val rotated = Bitmap.createBitmap(source, 0, 0, source.width, source.height, matrix, true)
+                if (rotated != source) source.recycle()
+                rotated
+            } else {
+                source
+            }
+        } catch (_: Throwable) {
+            source
+        }
+    }
+
     private fun decodeFallback(file: File, maxW: Int, maxH: Int): Bitmap? {
         return runCatching {
             val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -258,16 +320,21 @@ fun ImageViewerScreen(
     BackHandler(enabled = true) { onClose() }
 
     val context = LocalContext.current
+    val resources = LocalResources.current
     val scope = rememberCoroutineScope()
     val imageSavedMessage = stringResource(R.string.image_saved)
     val imageSaveFailedMessage = stringResource(R.string.image_save_failed)
+    val imageRestoredMessage = stringResource(R.string.image_restored)
+    val imageRestoreFailedMessage = stringResource(R.string.image_restore_failed)
     val startIndex = initialIndex.coerceIn(0, images.size - 1)
     val pagerState = rememberPagerState(initialPage = startIndex, pageCount = { images.size })
 
     var controlsVisible by remember { mutableStateOf(true) }
     var isCurrentZoomed by remember { mutableStateOf(false) }
     var cropArgs by remember { mutableStateOf<ImageCropArgs?>(null) }
+    var showRestoreSheet by remember { mutableStateOf(false) }
     var pendingSavePath by remember { mutableStateOf<String?>(null) }
+    var fileRevisions by remember { mutableStateOf(mapOf<String, Int>()) }
 
     // Map to remember custom rotation degrees (0, 90, 180, 270) per image path
     var rotationMap by remember { mutableStateOf(mapOf<String, Float>()) }
@@ -290,11 +357,16 @@ fun ImageViewerScreen(
     }
 
     val currentPath = images.getOrNull(pagerState.currentPage) ?: ""
+    val currentRevision = fileRevisions[currentPath] ?: 0
     val currentFile = remember(currentPath) { File(currentPath) }
     var currentMeta by remember(currentPath) { mutableStateOf<ImageMetadata?>(null) }
-    LaunchedEffect(currentPath) {
+    var currentEditRecord by remember(currentPath) { mutableStateOf<ImageEditRecord?>(null) }
+    LaunchedEffect(currentPath, currentRevision) {
         currentMeta = null
         currentMeta = withContext(Dispatchers.IO) { ImageLoader.getMetadata(currentPath) }
+        currentEditRecord = withContext(Dispatchers.IO) {
+            context.zibZipApp.imageEditHistory.findRecord(File(currentPath))
+        }
     }
     val currentRotation = rotationMap[currentPath] ?: 0f
 
@@ -323,9 +395,11 @@ fun ImageViewerScreen(
         ) { page ->
             val path = images[page]
             val rotation = rotationMap[path] ?: 0f
+            val revision = fileRevisions[path] ?: 0
 
             ImageViewerPage(
                 path = path,
+                revision = revision,
                 rotationDegrees = rotation,
                 isCurrentPage = pagerState.currentPage == page,
                 onZoomChanged = { zoomed ->
@@ -487,6 +561,21 @@ fun ImageViewerScreen(
                     }
 
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (currentEditRecord != null) {
+                            FilledTonalIconButton(
+                                onClick = { showRestoreSheet = true },
+                                colors = IconButtonDefaults.filledTonalIconButtonColors(
+                                    containerColor = Color.White.copy(alpha = 0.18f),
+                                    contentColor = Color.White,
+                                ),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Restore,
+                                    contentDescription = stringResource(R.string.image_restore_original),
+                                )
+                            }
+                        }
+
                         // Crop 1:1
                         FilledTonalIconButton(
                             onClick = { cropArgs = ImageCropArgs(currentPath, currentRotation) },
@@ -527,9 +616,56 @@ fun ImageViewerScreen(
                 path = args.path,
                 rotation = args.rotation,
                 onCancel = { cropArgs = null },
-                onCropped = { output ->
+                onCropped = { result ->
                     cropArgs = null
-                    onOpenImage(output)
+                    when (result) {
+                        is ImageCropResult.Overwritten -> {
+                            rotationMap = rotationMap - result.path
+                            fileRevisions = fileRevisions + (result.path to ((fileRevisions[result.path] ?: 0) + 1))
+                            context.zibZipApp.toast(imageSavedMessage)
+                        }
+                        is ImageCropResult.SavedCopy -> {
+                            context.zibZipApp.toast(
+                                resources.getString(R.string.image_crop_saved_copy, result.displayName),
+                            )
+                            onOpenImage(result.path)
+                        }
+                        is ImageCropResult.Restored -> {
+                            rotationMap = rotationMap - result.path
+                            fileRevisions = fileRevisions + (result.path to ((fileRevisions[result.path] ?: 0) + 1))
+                            context.zibZipApp.toast(imageRestoredMessage)
+                        }
+                    }
+                },
+            )
+        }
+
+        val restoreRecord = currentEditRecord
+        if (showRestoreSheet && restoreRecord != null) {
+            RestoreOriginalSheet(
+                originalSize = restoreRecord.originalSize,
+                onDismiss = { showRestoreSheet = false },
+                onConfirm = {
+                    showRestoreSheet = false
+                    val target = File(currentPath)
+                    scope.launch {
+                        val restored = withContext(Dispatchers.IO) {
+                            val ok = context.zibZipApp.imageEditHistory.restoreOriginal(target)
+                            if (ok) {
+                                ImageLoader.invalidate(target.absolutePath)
+                                ThumbnailLoader.invalidate(target.absolutePath)
+                                MediaScannerConnection.scanFile(context, arrayOf(target.absolutePath), null, null)
+                            }
+                            ok
+                        }
+                        if (restored) {
+                            rotationMap = rotationMap - currentPath
+                            fileRevisions = fileRevisions + (currentPath to ((fileRevisions[currentPath] ?: 0) + 1))
+                            context.zibZipApp.toast(imageRestoredMessage)
+                        } else {
+                            context.zibZipApp.toast(imageRestoreFailedMessage)
+                        }
+                    }
                 },
             )
         }
@@ -539,6 +675,7 @@ fun ImageViewerScreen(
 @Composable
 private fun ImageViewerPage(
     path: String,
+    revision: Int,
     rotationDegrees: Float,
     isCurrentPage: Boolean,
     onZoomChanged: (Boolean) -> Unit,
@@ -549,7 +686,7 @@ private fun ImageViewerPage(
     var isLoading by remember(path) { mutableStateOf(true) }
     var isError by remember(path) { mutableStateOf(false) }
 
-    LaunchedEffect(path) {
+    LaunchedEffect(path, revision) {
         isLoading = true
         isError = false
         val b = ImageLoader.loadBitmap(path)

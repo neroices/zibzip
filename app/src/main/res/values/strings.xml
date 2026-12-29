@@ -510,6 +510,17 @@
     <string name="image_save_as">Save a copy</string>
     <string name="image_saved">Image saved</string>
     <string name="image_save_failed">Unable to save image</string>
+    <string name="image_crop_save">Save</string>
+    <string name="image_crop_save_copy">Save copy</string>
+    <string name="image_crop_save_title">Save cropped image</string>
+    <string name="image_crop_save_overwrite_subtitle">Replaces the file and keeps a backup so you can restore the original later</string>
+    <string name="image_crop_save_copy_subtitle">Saves a new file alongside the original</string>
+    <string name="image_crop_saved_copy">Saved copy: %1$s</string>
+    <string name="image_restore_original">Restore original</string>
+    <string name="image_restore_confirm_title">Restore original image?</string>
+    <string name="image_restore_confirm_message">This replaces the edited file with the original image (%1$s).</string>
+    <string name="image_restored">Original image restored</string>
+    <string name="image_restore_failed">Unable to restore original image</string>
     <string name="image_unable_to_preview">Unable to preview image</string>
     <string name="video_playback_error">Playback error</string>
     <string name="video_skip_backward_short">-10s</string>

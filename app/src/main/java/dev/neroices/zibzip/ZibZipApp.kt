@@ -8,6 +8,7 @@ import dev.neroices.zibzip.data.ArchiveManager
 import dev.neroices.zibzip.data.CrashReportManager
 import dev.neroices.zibzip.data.FileLister
 import dev.neroices.zibzip.data.FileOperations
+import dev.neroices.zibzip.data.ImageEditHistory
 import dev.neroices.zibzip.data.IncomingFiles
 import dev.neroices.zibzip.data.OperationRunner
 import dev.neroices.zibzip.data.SettingsStore
@@ -46,6 +47,9 @@ class ZibZipApp : Application() {
     val lister by lazy { FileLister(shizuku) }
     val fileOps by lazy { FileOperations(shizuku) }
     val trash: TrashManager by lazy { TrashManager(storage, fileOps) }
+    val imageEditHistory: ImageEditHistory by lazy {
+        ImageEditHistory(File(filesDir, ImageEditHistory.VAULT_DIR_NAME))
+    }
     val archives = ArchiveManager()
     val runner = OperationRunner(appScope)
     val updater by lazy { AppUpdater(this, appScope) }
@@ -119,6 +123,7 @@ class ZibZipApp : Application() {
             File(cacheDir, OPEN_CACHE_DIR).deleteRecursively()
             File(cacheDir, CROP_CACHE_DIR).deleteRecursively()
             IncomingFiles.prune(this@ZibZipApp)
+            imageEditHistory.prune()
             File(cacheDir, AppUpdater.UPDATES_DIR)
                 .listFiles()
                 ?.filter { it.name.endsWith(".part") }

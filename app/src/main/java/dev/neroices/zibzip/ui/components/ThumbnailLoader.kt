@@ -56,6 +56,11 @@ object ThumbnailLoader {
         return cache.get("$path:$lastModified")
     }
 
+    fun invalidate(path: String) {
+        val prefix = "$path:"
+        cache.snapshot().keys.filter { it.startsWith(prefix) }.forEach { cache.remove(it) }
+    }
+
     fun getArchiveEntry(archivePath: String, archiveLastModified: Long, entryPath: String): Bitmap? {
         return cache.get(archiveEntryKey(archivePath, archiveLastModified, entryPath))
     }

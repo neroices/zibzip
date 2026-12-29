@@ -6,6 +6,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
+import java.nio.file.Files
 
 class ImageCropTest {
 
@@ -232,5 +234,27 @@ class ImageCropTest {
     @Test
     fun `outside the box pans`() {
         assertEquals(DragActivity.Pan, dragActivityFor(null, inside = false, mode = CropDragMode.Box))
+    }
+
+    @Test
+    fun `normalized crop maps cleanly to full resolution pixel bounds`() {
+        val norm = normalizedCropRectOf(CropBounds(100, 50, 900, 450), bitmapW = 1000, bitmapH = 500)
+        val full = pixelCropBoundsOf(norm, fullW = 4000, fullH = 2000)
+        assertEquals(CropBounds(400, 200, 3600, 1800), full)
+    }
+
+    @Test
+    fun `uniqueCopyFile avoids overwriting existing copies`() {
+        val dir = Files.createTempDirectory("crop-copy-test").toFile()
+        try {
+            val orig = File(dir, "vacation.png").apply { writeBytes(byteArrayOf(1)) }
+            val first = uniqueCopyFile(orig)
+            assertEquals("vacation_cropped.png", first.name)
+            first.writeBytes(byteArrayOf(2))
+            val second = uniqueCopyFile(orig)
+            assertEquals("vacation_cropped_2.png", second.name)
+        } finally {
+            dir.deleteRecursively()
+        }
     }
 }

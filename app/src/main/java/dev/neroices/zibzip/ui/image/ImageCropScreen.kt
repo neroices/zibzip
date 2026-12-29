@@ -1,35 +1,59 @@
 package dev.neroices.zibzip.ui.image
 
+import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas as AndroidCanvas
 import android.graphics.Color as AndroidColor
 import android.graphics.Matrix
+import android.media.MediaScannerConnection
+import android.os.Build
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.FileCopy
+import androidx.compose.material.icons.rounded.Restore
+import androidx.compose.material.icons.rounded.Save
+import androidx.compose.material3.BottomSheetDefaults
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -40,6 +64,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
@@ -47,6 +72,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
@@ -57,21 +83,34 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import dev.neroices.zibzip.R
+import dev.neroices.zibzip.data.ImageEditRecord
+import dev.neroices.zibzip.data.NormalizedCropRect
+import dev.neroices.zibzip.domain.ProtectedStoragePaths
+import dev.neroices.zibzip.domain.formatSize
+import dev.neroices.zibzip.ui.components.ThumbnailLoader
 import dev.neroices.zibzip.zibZipApp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
 data class ImageCropArgs(val path: String, val rotation: Float = 0f)
+
+sealed interface ImageCropResult {
+    data class Overwritten(val path: String) : ImageCropResult
+    data class SavedCopy(val path: String, val displayName: String) : ImageCropResult
+    data class Restored(val path: String) : ImageCropResult
+}
 
 internal const val CROP_CACHE_DIR = "crop"
 private const val MIN_CROP_DP = 48f
@@ -343,36 +382,77 @@ fun ImageCropScreen(
     path: String,
     rotation: Float,
     onCancel: () -> Unit,
-    onCropped: (String) -> Unit,
+    onCropped: (ImageCropResult) -> Unit,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val cropFailedMessage = stringResource(R.string.image_crop_failed)
+    val restoreFailedMessage = stringResource(R.string.image_restore_failed)
     val minCropSide = with(LocalDensity.current) { MIN_CROP_DP.dp.toPx() }
+    val targetFile = remember(path) { File(path) }
+    val history = remember(context) { context.zibZipApp.imageEditHistory }
+    val canOverwrite = remember(path, context) { isWritableLocalImage(context, targetFile) }
 
+    var existingRecord by remember(path) { mutableStateOf<ImageEditRecord?>(null) }
+    var sourcePath by remember(path) { mutableStateOf(path) }
+    var effectiveRotation by remember(path, rotation) { mutableFloatStateOf(rotation) }
     var bitmap by remember(path, rotation) { mutableStateOf<Bitmap?>(null) }
     var loading by remember(path, rotation) { mutableStateOf(true) }
     var saving by remember { mutableStateOf(false) }
+    var showSaveOptions by remember { mutableStateOf(false) }
+    var showRestoreConfirm by remember { mutableStateOf(false) }
+    var pendingNormalizedCrop by remember { mutableStateOf<NormalizedCropRect?>(null) }
     var viewport by remember { mutableStateOf(IntSize.Zero) }
     var zoom by remember(path) { mutableFloatStateOf(1f) }
     var offset by remember(path) { mutableStateOf(Offset.Zero) }
     var crop by remember(path, rotation) { mutableStateOf<Rect?>(null) }
+    var restoredPreviousCrop by remember(path, rotation) { mutableStateOf(false) }
     var preset by remember(path, rotation) { mutableStateOf(CropPreset.Original) }
     var dragMode by remember { mutableStateOf(CropDragMode.Box) }
-    var hoverCursor by remember { mutableStateOf(PointerIcon.Default) }
 
     LaunchedEffect(path, rotation) {
         loading = true
-        val software = ImageLoader.loadBitmap(path, 2560, 2560)?.copy(Bitmap.Config.ARGB_8888, false)
-        bitmap = software?.let { if (rotation % 360f == 0f) it else it.rotated(rotation) }
+        val record = withContext(Dispatchers.IO) { history.findRecord(targetFile) }
+        val resolvedSource = if (record != null) history.backupFileFor(record).absolutePath else path
+        val resolvedRotation = if (record != null) {
+            ((record.rotationDegrees + rotation) % 360f + 360f) % 360f
+        } else {
+            ((rotation % 360f) + 360f) % 360f
+        }
+        val software = ImageLoader.loadBitmap(resolvedSource, 2560, 2560)?.copy(Bitmap.Config.ARGB_8888, false)
+        existingRecord = record
+        sourcePath = resolvedSource
+        effectiveRotation = resolvedRotation
+        bitmap = software?.let { if (resolvedRotation == 0f) it else it.rotated(resolvedRotation) }
         zoom = 1f
         offset = Offset.Zero
         crop = null
-        preset = CropPreset.Original
+        restoredPreviousCrop = false
+        preset = if (record != null) CropPreset.Free else CropPreset.Original
         loading = false
     }
 
-    BackHandler(enabled = !saving) { onCancel() }
+    LaunchedEffect(bitmap, viewport, existingRecord, restoredPreviousCrop) {
+        val source = bitmap ?: return@LaunchedEffect
+        val record = existingRecord ?: return@LaunchedEffect
+        if (restoredPreviousCrop || viewport.width <= 0 || viewport.height <= 0) return@LaunchedEffect
+        if (rotation % 360f == 0f && record.cropRect.isValid()) {
+            val baseScale = containScale(source.width, source.height, viewport.width, viewport.height)
+            val rect = rectFromNormalized(
+                norm = record.cropRect,
+                bitmapW = source.width,
+                bitmapH = source.height,
+                viewportW = viewport.width,
+                viewportH = viewport.height,
+                drawScale = baseScale,
+                offset = Offset.Zero,
+            )
+            crop = clampRect(rect, viewportBox(viewport))
+        }
+        restoredPreviousCrop = true
+    }
+
+    BackHandler(enabled = !saving && !showSaveOptions && !showRestoreConfirm) { onCancel() }
 
     val bmp = bitmap
     val imageAspect = if (bmp != null) bmp.width.toFloat() / bmp.height else 1f
@@ -388,6 +468,40 @@ fun ImageCropScreen(
         Offset.Zero
     }
 
+    val executeSave: (overwrite: Boolean, norm: NormalizedCropRect) -> Unit = { overwrite, norm ->
+        saving = true
+        scope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    if (overwrite) {
+                        saveCropOverwrite(
+                            context = context,
+                            sourceFile = File(sourcePath),
+                            targetFile = targetFile,
+                            norm = norm,
+                            rotationDegrees = effectiveRotation,
+                        )
+                    } else {
+                        saveCropAsCopy(
+                            context = context,
+                            sourceFile = File(sourcePath),
+                            targetFile = targetFile,
+                            canWriteSibling = canOverwrite,
+                            norm = norm,
+                            rotationDegrees = effectiveRotation,
+                        )
+                    }
+                }.getOrNull()
+            }
+            saving = false
+            if (result != null) {
+                onCropped(result)
+            } else {
+                context.zibZipApp.toast(cropFailedMessage)
+            }
+        }
+    }
+
     val applyCrop: () -> Unit = {
         val source = bitmap
         val target = activeCrop
@@ -401,13 +515,12 @@ fun ImageCropScreen(
                 offset = clamped,
                 crop = target,
             )
-            saving = true
-            scope.launch {
-                val output = withContext(Dispatchers.IO) {
-                    runCatching { saveCrop(context.cacheDir, source, bounds) }.getOrNull()
-                }
-                saving = false
-                if (output != null) onCropped(output.absolutePath) else context.zibZipApp.toast(cropFailedMessage)
+            val norm = normalizedCropRectOf(bounds, source.width, source.height)
+            if (canOverwrite) {
+                pendingNormalizedCrop = norm
+                showSaveOptions = true
+            } else {
+                executeSave(false, norm)
             }
         }
     }
@@ -434,270 +547,604 @@ fun ImageCropScreen(
                 fontWeight = FontWeight.SemiBold,
                 color = Color.White,
             )
+            if (existingRecord != null) {
+                IconButton(onClick = { showRestoreConfirm = true }, enabled = !loading && !saving) {
+                    Icon(
+                        imageVector = Icons.Rounded.Restore,
+                        contentDescription = stringResource(R.string.image_restore_original),
+                        tint = Color.White,
+                    )
+                }
+            }
             TextButton(onClick = applyCrop, enabled = bmp != null && !loading && !saving) {
                 Text(stringResource(R.string.action_done), color = Color.White)
             }
         }
 
-        Box(Modifier.weight(1f).fillMaxWidth()) {
-            Canvas(
-                Modifier
-                    .fillMaxSize()
-                    .onSizeChanged { viewport = it }
-                    .pointerHoverIcon(hoverCursor)
-                    .pointerInput(Unit) {
-                        awaitPointerEventScope {
-                            while (true) {
-                                val event = awaitPointerEvent()
-                                if (event.type != PointerEventType.Move) continue
-                                val position = event.changes.firstOrNull()?.position ?: continue
-                                val current = crop ?: defaultCropAt(bitmap, viewport) ?: continue
-                                val box = clampRect(current, viewportBox(viewport))
-                                hoverCursor = when {
-                                    hitTest(box, position, HANDLE_SLOP_DP.dp.toPx()) != null -> PointerIcon.Crosshair
-                                    else -> PointerIcon.Hand
-                                }
+        CropCanvasStage(
+            bitmap = bmp,
+            viewport = viewport,
+            crop = crop,
+            activeCrop = activeCrop,
+            drawScale = drawScale,
+            zoom = zoom,
+            offset = offset,
+            clamped = clamped,
+            preset = preset,
+            dragMode = dragMode,
+            minCropSide = minCropSide,
+            loading = loading,
+            onViewportChange = { viewport = it },
+            onCropChange = { crop = it },
+            onZoomChange = { zoom = it },
+            onOffsetChange = { offset = it },
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth(),
+        )
+
+        CropBottomControls(
+            preset = preset,
+            dragMode = dragMode,
+            onSelectPreset = { option ->
+                preset = option
+                val bounds = activeCrop ?: viewportRect
+                val imageBounds = if (bmp != null) {
+                    imageRect(
+                        viewportW = viewport.width,
+                        viewportH = viewport.height,
+                        bitmapW = bmp.width,
+                        bitmapH = bmp.height,
+                        drawScale = drawScale,
+                        offset = clamped,
+                    ).intersect(viewportRect)
+                } else {
+                    viewportRect
+                }
+                crop = clampRect(fitAspect(bounds, option.ratio(imageAspect)), imageBounds)
+            },
+            onSelectDragMode = { dragMode = it },
+        )
+    }
+
+    val pendingNorm = pendingNormalizedCrop
+    if (showSaveOptions && pendingNorm != null) {
+        CropSaveOptionsSheet(
+            onDismiss = {
+                showSaveOptions = false
+                pendingNormalizedCrop = null
+            },
+            onSaveOverwrite = {
+                showSaveOptions = false
+                pendingNormalizedCrop = null
+                executeSave(true, pendingNorm)
+            },
+            onSaveCopy = {
+                showSaveOptions = false
+                pendingNormalizedCrop = null
+                executeSave(false, pendingNorm)
+            },
+        )
+    }
+
+    val recordForRestore = existingRecord
+    if (showRestoreConfirm && recordForRestore != null) {
+        RestoreOriginalSheet(
+            originalSize = recordForRestore.originalSize,
+            onDismiss = { showRestoreConfirm = false },
+            onConfirm = {
+                showRestoreConfirm = false
+                saving = true
+                scope.launch {
+                    val ok = withContext(Dispatchers.IO) {
+                        val restored = history.restoreOriginal(targetFile)
+                        if (restored) {
+                            ImageLoader.invalidate(targetFile.absolutePath)
+                            ThumbnailLoader.invalidate(targetFile.absolutePath)
+                            MediaScannerConnection.scanFile(context, arrayOf(targetFile.absolutePath), null, null)
+                        }
+                        restored
+                    }
+                    saving = false
+                    if (ok) {
+                        onCropped(ImageCropResult.Restored(targetFile.absolutePath))
+                    } else {
+                        context.zibZipApp.toast(restoreFailedMessage)
+                    }
+                }
+            },
+        )
+    }
+}
+
+@Composable
+private fun CropCanvasStage(
+    bitmap: Bitmap?,
+    viewport: IntSize,
+    crop: Rect?,
+    activeCrop: Rect?,
+    drawScale: Float,
+    zoom: Float,
+    offset: Offset,
+    clamped: Offset,
+    preset: CropPreset,
+    dragMode: CropDragMode,
+    minCropSide: Float,
+    loading: Boolean,
+    onViewportChange: (IntSize) -> Unit,
+    onCropChange: (Rect) -> Unit,
+    onZoomChange: (Float) -> Unit,
+    onOffsetChange: (Offset) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var hoverCursor by remember { mutableStateOf(PointerIcon.Default) }
+    val latestBitmap by androidx.compose.runtime.rememberUpdatedState(bitmap)
+    val latestViewport by androidx.compose.runtime.rememberUpdatedState(viewport)
+    val latestCrop by androidx.compose.runtime.rememberUpdatedState(crop)
+    val latestZoom by androidx.compose.runtime.rememberUpdatedState(zoom)
+    val latestOffset by androidx.compose.runtime.rememberUpdatedState(offset)
+    val latestPreset by androidx.compose.runtime.rememberUpdatedState(preset)
+    val latestDragMode by androidx.compose.runtime.rememberUpdatedState(dragMode)
+
+    Box(modifier = modifier) {
+        Canvas(
+            Modifier
+                .fillMaxSize()
+                .onSizeChanged(onViewportChange)
+                .pointerHoverIcon(hoverCursor)
+                .pointerInput(Unit) {
+                    awaitPointerEventScope {
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            if (event.type != PointerEventType.Move) continue
+                            val position = event.changes.firstOrNull()?.position ?: continue
+                            val view = latestViewport
+                            val current = latestCrop ?: defaultCropAt(latestBitmap, view) ?: continue
+                            val box = clampRect(current, viewportBox(view))
+                            hoverCursor = when {
+                                hitTest(box, position, HANDLE_SLOP_DP.dp.toPx()) != null -> PointerIcon.Crosshair
+                                else -> PointerIcon.Hand
                             }
                         }
                     }
-                    .pointerInput(Unit) {
-                        awaitPointerEventScope {
-                            while (true) {
-                                val event = awaitPointerEvent()
-                                if (event.type != PointerEventType.Scroll) continue
-                                val scroll = event.changes.firstOrNull()?.scrollDelta?.y ?: 0f
-                                if (scroll == 0f) continue
-                                val box = (crop ?: defaultCropAt(bitmap, viewport) ?: continue)
-                                    .let { clampRect(it, viewportBox(viewport)) }
-                                val source = bitmap ?: continue
-                                val nextZoom = (zoom * if (scroll < 0f) 1.1f else 1f / 1.1f).coerceIn(1f, 6f)
-                                val nextScale = containScale(source.width, source.height, viewport.width, viewport.height) * nextZoom
-                                val nextOffset = clampOffset(
-                                    offset, viewport.width, viewport.height, source.width, source.height, nextScale, box,
-                                )
-                                val imageBounds = imageRect(
-                                    viewport.width, viewport.height, source.width, source.height, nextScale, nextOffset,
-                                ).intersect(viewportBox(viewport))
-                                zoom = nextZoom
-                                offset = nextOffset
-                                crop?.let { crop = clampRect(it, imageBounds) }
-                            }
-                        }
-                    }
-                    .pointerInput(Unit) {
-                        awaitEachGesture {
-                            val down = awaitFirstDown(requireUnconsumed = false)
-                            val source = bitmap ?: return@awaitEachGesture
-                            val view = viewport
-                            if (view.width <= 0 || view.height <= 0) return@awaitEachGesture
-                            val slop = HANDLE_SLOP_DP.dp.toPx()
-                            val initial = crop ?: initialCrop(view.width, view.height, source.width, source.height)
-                            val startScale = containScale(source.width, source.height, view.width, view.height) * zoom
-                            val startOffset = clampOffset(
-                                offset, view.width, view.height, source.width, source.height, startScale, initial,
+                }
+                .pointerInput(Unit) {
+                    awaitPointerEventScope {
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            if (event.type != PointerEventType.Scroll) continue
+                            val scroll = event.changes.firstOrNull()?.scrollDelta?.y ?: 0f
+                            if (scroll == 0f) continue
+                            val view = latestViewport
+                            val source = latestBitmap ?: continue
+                            val box = (latestCrop ?: defaultCropAt(source, view) ?: continue)
+                                .let { clampRect(it, viewportBox(view)) }
+                            val nextZoom = (latestZoom * if (scroll < 0f) 1.1f else 1f / 1.1f).coerceIn(1f, 6f)
+                            val nextScale = containScale(source.width, source.height, view.width, view.height) * nextZoom
+                            val nextOffset = clampOffset(
+                                latestOffset, view.width, view.height, source.width, source.height, nextScale, box,
                             )
-                            val bounds = imageRect(
-                                viewportW = view.width,
-                                viewportH = view.height,
-                                bitmapW = source.width,
-                                bitmapH = source.height,
-                                drawScale = startScale,
-                                offset = startOffset,
+                            val imageBounds = imageRect(
+                                view.width, view.height, source.width, source.height, nextScale, nextOffset,
                             ).intersect(viewportBox(view))
-                            var working = clampRect(initial, bounds)
-                            val handle = hitTest(working, down.position, slop)
-                            val inside = working.contains(down.position)
-                            val lockedAspect = preset.ratio(imageAspectOf(source))
-                            var activity = dragActivityFor(handle, inside, dragMode)
-                            var lastCentroid = Offset.Unspecified
-                            var lastDistance = 0f
-                            var transformed = false
-                            var panOffset = startOffset
-
-                            do {
-                                val event = awaitPointerEvent()
-                                val pressed = event.changes.filter { it.pressed }
-                                if (pressed.size >= 2) {
-                                    transformed = true
-                                    val a = pressed[0].position
-                                    val b = pressed[1].position
-                                    val centroid = (a + b) / 2f
-                                    val distance = (a - b).getDistance()
-                                    if (lastDistance > 0f && lastCentroid != Offset.Unspecified) {
-                                        val nextZoom = (zoom * (distance / lastDistance)).coerceIn(1f, 6f)
-                                        val nextScale = containScale(source.width, source.height, view.width, view.height) * nextZoom
-                                        val nextOffset = clampOffset(
-                                            offset + (centroid - lastCentroid),
-                                            view.width, view.height, source.width, source.height, nextScale, working,
-                                        )
-                                        val imageBounds = imageRect(
-                                            view.width, view.height, source.width, source.height, nextScale, nextOffset,
-                                        ).intersect(viewportBox(view))
-                                        offset = nextOffset
-                                        zoom = nextZoom
-                                        working = clampRect(working, imageBounds)
-                                        crop = working
-                                    }
-                                    lastCentroid = centroid
-                                    lastDistance = distance
-                                } else if (pressed.size == 1 && !transformed) {
-                                    val change = pressed.first()
-                                    val delta = change.position - change.previousPosition
-                                    if (delta != Offset.Zero) {
-                                        when (val current = activity) {
-                                            DragActivity.Move -> {
-                                                working = moveCrop(working, delta, bounds)
-                                                crop = working
-                                            }
-                                            is DragActivity.Resize -> {
-                                                working = resizeCrop(working, current.handle, delta, bounds, minCropSide, lockedAspect)
-                                                crop = working
-                                            }
-                                            DragActivity.Pan -> {
-                                                val scale = containScale(source.width, source.height, view.width, view.height) * zoom
-                                                panOffset = clampOffset(
-                                                    panOffset + delta,
-                                                    view.width, view.height, source.width, source.height, scale, working,
-                                                )
-                                                offset = panOffset
-                                            }
-                                        }
-                                        change.consume()
-                                    }
-                                }
-                                event.changes.forEach { if (it.positionChanged()) it.consume() }
-                            } while (event.changes.any { it.pressed })
+                            onZoomChange(nextZoom)
+                            onOffsetChange(nextOffset)
+                            latestCrop?.let { onCropChange(clampRect(it, imageBounds)) }
                         }
-                    },
-            ) {
-                val source = bmp
-                if (source != null) {
-                    val drawW = source.width * drawScale
-                    val drawH = source.height * drawScale
-                    val centerX = size.width / 2f + clamped.x
-                    val centerY = size.height / 2f + clamped.y
-                    drawImage(
-                        image = source.asImageBitmap(),
-                        srcOffset = IntOffset.Zero,
-                        srcSize = IntSize(source.width, source.height),
-                        dstOffset = IntOffset((centerX - drawW / 2f).roundToInt(), (centerY - drawH / 2f).roundToInt()),
-                        dstSize = IntSize(drawW.roundToInt(), drawH.roundToInt()),
-                        filterQuality = FilterQuality.Medium,
-                    )
+                    }
                 }
-                val box = activeCrop
-                if (box != null && box.width > 0f && box.height > 0f) {
-                    val dim = Color.Black.copy(alpha = 0.55f)
-                    drawRect(dim, Offset.Zero, Size(size.width, box.top))
-                    drawRect(dim, Offset(0f, box.bottom), Size(size.width, size.height - box.bottom))
-                    drawRect(dim, Offset(0f, box.top), Size(box.left, box.height))
-                    drawRect(dim, Offset(box.right, box.top), Size(size.width - box.right, box.height))
-                    val gridColor = Color.White.copy(alpha = 0.45f)
-                    val gridStroke = 1.dp.toPx()
-                    for (i in 1..2) {
-                        val x = box.left + box.width * i / 3f
-                        drawLine(gridColor, Offset(x, box.top), Offset(x, box.bottom), gridStroke)
-                        val y = box.top + box.height * i / 3f
-                        drawLine(gridColor, Offset(box.left, y), Offset(box.right, y), gridStroke)
-                    }
-                    drawRect(Color.White, box.topLeft, box.size, style = Stroke(width = 2.dp.toPx()))
-
-                    val stroke = 3.dp.toPx()
-                    val arm = 20.dp.toPx()
-                    fun corner(point: Offset, dx: Float, dy: Float) {
-                        drawLine(Color.White, point, Offset(point.x + dx * arm, point.y), strokeWidth = stroke)
-                        drawLine(Color.White, point, Offset(point.x, point.y + dy * arm), strokeWidth = stroke)
-                    }
-                    corner(Offset(box.left, box.top), 1f, 1f)
-                    corner(Offset(box.right, box.top), -1f, 1f)
-                    corner(Offset(box.left, box.bottom), 1f, -1f)
-                    corner(Offset(box.right, box.bottom), -1f, -1f)
-
-                    val dotRadius = 7.dp.toPx()
-                    val dotOutline = 1.5.dp.toPx()
-                    listOf(
-                        Offset(box.left, box.top),
-                        Offset(box.right, box.top),
-                        Offset(box.left, box.bottom),
-                        Offset(box.right, box.bottom),
-                    ).forEach { point ->
-                        drawCircle(Color.White, radius = dotRadius, center = point)
-                        drawCircle(
-                            color = Color(0x990A0A0C),
-                            radius = dotRadius,
-                            center = point,
-                            style = Stroke(width = dotOutline),
+                .pointerInput(Unit) {
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false)
+                        val source = latestBitmap ?: return@awaitEachGesture
+                        val view = latestViewport
+                        if (view.width <= 0 || view.height <= 0) return@awaitEachGesture
+                        val slop = HANDLE_SLOP_DP.dp.toPx()
+                        val initial = latestCrop ?: initialCrop(view.width, view.height, source.width, source.height)
+                        val startScale = containScale(source.width, source.height, view.width, view.height) * latestZoom
+                        val startOffset = clampOffset(
+                            latestOffset, view.width, view.height, source.width, source.height, startScale, initial,
                         )
+                        val bounds = imageRect(
+                            viewportW = view.width,
+                            viewportH = view.height,
+                            bitmapW = source.width,
+                            bitmapH = source.height,
+                            drawScale = startScale,
+                            offset = startOffset,
+                        ).intersect(viewportBox(view))
+                        var working = clampRect(initial, bounds)
+                        val handle = hitTest(working, down.position, slop)
+                        val inside = working.contains(down.position)
+                        val lockedAspect = latestPreset.ratio(imageAspectOf(source))
+                        val activity = dragActivityFor(handle, inside, latestDragMode)
+                        var lastCentroid = Offset.Unspecified
+                        var lastDistance = 0f
+                        var transformed = false
+                        var panOffset = startOffset
+
+                        do {
+                            val event = awaitPointerEvent()
+                            val pressed = event.changes.filter { it.pressed }
+                            if (pressed.size >= 2) {
+                                transformed = true
+                                val a = pressed[0].position
+                                val b = pressed[1].position
+                                val centroid = (a + b) / 2f
+                                val distance = (a - b).getDistance()
+                                if (lastDistance > 0f && lastCentroid != Offset.Unspecified) {
+                                    val nextZoom = (latestZoom * (distance / lastDistance)).coerceIn(1f, 6f)
+                                    val nextScale = containScale(source.width, source.height, view.width, view.height) * nextZoom
+                                    val nextOffset = clampOffset(
+                                        latestOffset + (centroid - lastCentroid),
+                                        view.width, view.height, source.width, source.height, nextScale, working,
+                                    )
+                                    val imageBounds = imageRect(
+                                        view.width, view.height, source.width, source.height, nextScale, nextOffset,
+                                    ).intersect(viewportBox(view))
+                                    onOffsetChange(nextOffset)
+                                    onZoomChange(nextZoom)
+                                    working = clampRect(working, imageBounds)
+                                    onCropChange(working)
+                                }
+                                lastCentroid = centroid
+                                lastDistance = distance
+                            } else if (pressed.size == 1 && !transformed) {
+                                val change = pressed.first()
+                                val delta = change.position - change.previousPosition
+                                if (delta != Offset.Zero) {
+                                    when (activity) {
+                                        DragActivity.Move -> {
+                                            working = moveCrop(working, delta, bounds)
+                                            onCropChange(working)
+                                        }
+                                        is DragActivity.Resize -> {
+                                            working = resizeCrop(working, activity.handle, delta, bounds, minCropSide, lockedAspect)
+                                            onCropChange(working)
+                                        }
+                                        DragActivity.Pan -> {
+                                            val scale = containScale(source.width, source.height, view.width, view.height) * latestZoom
+                                            panOffset = clampOffset(
+                                                panOffset + delta,
+                                                view.width, view.height, source.width, source.height, scale, working,
+                                            )
+                                            onOffsetChange(panOffset)
+                                        }
+                                    }
+                                    change.consume()
+                                }
+                            }
+                            event.changes.forEach { if (it.positionChanged()) it.consume() }
+                        } while (event.changes.any { it.pressed })
                     }
-
-                    val tick = 16.dp.toPx()
-                    drawLine(Color.White, Offset(box.center.x - tick / 2f, box.top), Offset(box.center.x + tick / 2f, box.top), stroke)
-                    drawLine(Color.White, Offset(box.center.x - tick / 2f, box.bottom), Offset(box.center.x + tick / 2f, box.bottom), stroke)
-                    drawLine(Color.White, Offset(box.left, box.center.y - tick / 2f), Offset(box.left, box.center.y + tick / 2f), stroke)
-                    drawLine(Color.White, Offset(box.right, box.center.y - tick / 2f), Offset(box.right, box.center.y + tick / 2f), stroke)
-                }
-            }
-
-            if (loading) {
-                CircularProgressIndicator(
-                    modifier = Modifier.align(Alignment.Center),
-                    color = Color.White,
+                },
+        ) {
+            if (bitmap != null) {
+                val drawW = bitmap.width * drawScale
+                val drawH = bitmap.height * drawScale
+                val centerX = size.width / 2f + clamped.x
+                val centerY = size.height / 2f + clamped.y
+                drawImage(
+                    image = bitmap.asImageBitmap(),
+                    srcOffset = IntOffset.Zero,
+                    srcSize = IntSize(bitmap.width, bitmap.height),
+                    dstOffset = IntOffset((centerX - drawW / 2f).roundToInt(), (centerY - drawH / 2f).roundToInt()),
+                    dstSize = IntSize(drawW.roundToInt(), drawH.roundToInt()),
+                    filterQuality = FilterQuality.Medium,
                 )
+            }
+            val box = activeCrop
+            if (box != null && box.width > 0f && box.height > 0f) {
+                drawCropOverlay(box)
             }
         }
 
+        if (loading) {
+            CircularProgressIndicator(
+                modifier = Modifier.align(Alignment.Center),
+                color = Color.White,
+            )
+        }
+    }
+}
+
+@Composable
+private fun CropBottomControls(
+    preset: CropPreset,
+    dragMode: CropDragMode,
+    onSelectPreset: (CropPreset) -> Unit,
+    onSelectDragMode: (CropDragMode) -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        val chipColors = FilterChipDefaults.filterChipColors(
+            containerColor = Color.White.copy(alpha = 0.08f),
+            labelColor = Color.White.copy(alpha = 0.85f),
+            selectedContainerColor = Color.White,
+            selectedLabelColor = Color(0xFF0A0A0C),
+        )
+        Row(
+            modifier = Modifier.horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            CropPreset.entries.forEach { option ->
+                FilterChip(
+                    selected = preset == option,
+                    onClick = { onSelectPreset(option) },
+                    label = { Text(stringResource(option.labelRes)) },
+                    colors = chipColors,
+                )
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            CropDragMode.entries.forEach { option ->
+                FilterChip(
+                    selected = dragMode == option,
+                    onClick = { onSelectDragMode(option) },
+                    label = { Text(stringResource(option.labelRes)) },
+                    colors = chipColors,
+                )
+            }
+        }
+    }
+}
+
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawCropOverlay(box: Rect) {
+    val dim = Color.Black.copy(alpha = 0.55f)
+    drawRect(dim, Offset.Zero, Size(size.width, box.top))
+    drawRect(dim, Offset(0f, box.bottom), Size(size.width, size.height - box.bottom))
+    drawRect(dim, Offset(0f, box.top), Size(box.left, box.height))
+    drawRect(dim, Offset(box.right, box.top), Size(size.width - box.right, box.height))
+    val gridColor = Color.White.copy(alpha = 0.45f)
+    val gridStroke = 1.dp.toPx()
+    for (i in 1..2) {
+        val x = box.left + box.width * i / 3f
+        drawLine(gridColor, Offset(x, box.top), Offset(x, box.bottom), gridStroke)
+        val y = box.top + box.height * i / 3f
+        drawLine(gridColor, Offset(box.left, y), Offset(box.right, y), gridStroke)
+    }
+    drawRect(Color.White, box.topLeft, box.size, style = Stroke(width = 2.dp.toPx()))
+
+    val stroke = 3.dp.toPx()
+    val arm = 20.dp.toPx()
+    fun corner(point: Offset, dx: Float, dy: Float) {
+        drawLine(Color.White, point, Offset(point.x + dx * arm, point.y), strokeWidth = stroke)
+        drawLine(Color.White, point, Offset(point.x, point.y + dy * arm), strokeWidth = stroke)
+    }
+    corner(Offset(box.left, box.top), 1f, 1f)
+    corner(Offset(box.right, box.top), -1f, 1f)
+    corner(Offset(box.left, box.bottom), 1f, -1f)
+    corner(Offset(box.right, box.bottom), -1f, -1f)
+
+    val dotRadius = 7.dp.toPx()
+    val dotOutline = 1.5.dp.toPx()
+    listOf(
+        Offset(box.left, box.top),
+        Offset(box.right, box.top),
+        Offset(box.left, box.bottom),
+        Offset(box.right, box.bottom),
+    ).forEach { point ->
+        drawCircle(Color.White, radius = dotRadius, center = point)
+        drawCircle(
+            color = Color(0x990A0A0C),
+            radius = dotRadius,
+            center = point,
+            style = Stroke(width = dotOutline),
+        )
+    }
+
+    val tick = 16.dp.toPx()
+    drawLine(Color.White, Offset(box.center.x - tick / 2f, box.top), Offset(box.center.x + tick / 2f, box.top), stroke)
+    drawLine(Color.White, Offset(box.center.x - tick / 2f, box.bottom), Offset(box.center.x + tick / 2f, box.bottom), stroke)
+    drawLine(Color.White, Offset(box.left, box.center.y - tick / 2f), Offset(box.left, box.center.y + tick / 2f), stroke)
+    drawLine(Color.White, Offset(box.right, box.center.y - tick / 2f), Offset(box.right, box.center.y + tick / 2f), stroke)
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun CropSaveOptionsSheet(
+    onDismiss: () -> Unit,
+    onSaveOverwrite: () -> Unit,
+    onSaveCopy: () -> Unit,
+) {
+    val cs = MaterialTheme.colorScheme
+    val sheetState = rememberBottomSheetState(
+        initialValue = SheetValue.Hidden,
+        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+    )
+    val scope = rememberCoroutineScope()
+    var hiding by remember { mutableStateOf(false) }
+    val dismissAndThen: (() -> Unit) -> Unit = { action ->
+        if (!hiding) {
+            hiding = true
+            scope.launch { sheetState.hide() }.invokeOnCompletion { action() }
+        }
+    }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        sheetMaxWidth = 440.dp,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        containerColor = cs.surfaceContainerLow,
+        dragHandle = {
+            BottomSheetDefaults.DragHandle(
+                width = 32.dp,
+                height = 4.dp,
+                color = cs.outlineVariant.copy(alpha = 0.7f),
+            )
+        },
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .widthIn(max = 440.dp)
                 .navigationBarsPadding()
-                .padding(horizontal = 12.dp, vertical = 8.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+                .padding(horizontal = 24.dp)
+                .padding(bottom = 16.dp),
         ) {
-            // The crop screen is always dark, so the chips can't use the app theme's colors.
-            val chipColors = FilterChipDefaults.filterChipColors(
-                containerColor = Color.White.copy(alpha = 0.08f),
-                labelColor = Color.White.copy(alpha = 0.85f),
-                selectedContainerColor = Color.White,
-                selectedLabelColor = Color(0xFF0A0A0C),
+            Text(
+                text = stringResource(R.string.image_crop_save_title),
+                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
+                color = cs.onSurface,
+                modifier = Modifier.padding(top = 4.dp, bottom = 12.dp),
             )
-            Row(
-                modifier = Modifier.horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            CropActionSheetRow(
+                icon = Icons.Rounded.Save,
+                title = stringResource(R.string.image_crop_save),
+                subtitle = stringResource(R.string.image_crop_save_overwrite_subtitle),
+                onClick = { dismissAndThen(onSaveOverwrite) },
+            )
+            HorizontalDivider(color = cs.outlineVariant.copy(alpha = 0.45f))
+            CropActionSheetRow(
+                icon = Icons.Rounded.FileCopy,
+                title = stringResource(R.string.image_crop_save_copy),
+                subtitle = stringResource(R.string.image_crop_save_copy_subtitle),
+                onClick = { dismissAndThen(onSaveCopy) },
+            )
+            Spacer(Modifier.height(14.dp))
+            OutlinedButton(
+                onClick = { dismissAndThen(onDismiss) },
+                shape = RoundedCornerShape(12.dp),
+                border = BorderStroke(1.dp, cs.outlineVariant),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp),
             ) {
-                CropPreset.entries.forEach { option ->
-                    FilterChip(
-                        selected = preset == option,
-                        onClick = {
-                            preset = option
-                            val bounds = activeCrop ?: viewportRect
-                            val imageBounds = if (bmp != null) {
-                                imageRect(
-                                    viewportW = viewport.width,
-                                    viewportH = viewport.height,
-                                    bitmapW = bmp.width,
-                                    bitmapH = bmp.height,
-                                    drawScale = drawScale,
-                                    offset = clamped,
-                                ).intersect(viewportRect)
-                            } else {
-                                viewportRect
-                            }
-                            crop = clampRect(fitAspect(bounds, option.ratio(imageAspect)), imageBounds)
-                        },
-                        label = { Text(stringResource(option.labelRes)) },
-                        colors = chipColors,
-                    )
-                }
+                Text(stringResource(android.R.string.cancel))
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                CropDragMode.entries.forEach { option ->
-                    FilterChip(
-                        selected = dragMode == option,
-                        onClick = { dragMode = option },
-                        label = { Text(stringResource(option.labelRes)) },
-                        colors = chipColors,
-                    )
+        }
+    }
+}
+
+@Composable
+private fun CropActionSheetRow(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit,
+) {
+    val cs = MaterialTheme.colorScheme
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick)
+            .heightIn(min = 60.dp)
+            .padding(vertical = 12.dp, horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = cs.primary,
+            modifier = Modifier.size(22.dp),
+        )
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
+                color = cs.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = cs.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun RestoreOriginalSheet(
+    originalSize: Long,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit,
+) {
+    val cs = MaterialTheme.colorScheme
+    val sheetState = rememberBottomSheetState(
+        initialValue = SheetValue.Hidden,
+        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+    )
+    val scope = rememberCoroutineScope()
+    var hiding by remember { mutableStateOf(false) }
+    val dismissAndThen: (() -> Unit) -> Unit = { action ->
+        if (!hiding) {
+            hiding = true
+            scope.launch { sheetState.hide() }.invokeOnCompletion { action() }
+        }
+    }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        sheetMaxWidth = 440.dp,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        containerColor = cs.surfaceContainerLow,
+        dragHandle = {
+            BottomSheetDefaults.DragHandle(
+                width = 32.dp,
+                height = 4.dp,
+                color = cs.outlineVariant.copy(alpha = 0.7f),
+            )
+        },
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .widthIn(max = 440.dp)
+                .navigationBarsPadding()
+                .padding(horizontal = 24.dp)
+                .padding(bottom = 16.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.image_restore_confirm_title),
+                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
+                color = cs.onSurface,
+                modifier = Modifier.padding(top = 4.dp),
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = stringResource(R.string.image_restore_confirm_message, formatSize(originalSize)),
+                style = MaterialTheme.typography.bodyMedium,
+                color = cs.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(20.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                OutlinedButton(
+                    onClick = { dismissAndThen(onDismiss) },
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, cs.outlineVariant),
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 48.dp),
+                ) {
+                    Text(stringResource(android.R.string.cancel))
+                }
+                Button(
+                    onClick = { dismissAndThen(onConfirm) },
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier
+                        .weight(1.35f)
+                        .heightIn(min = 48.dp),
+                ) {
+                    Text(stringResource(R.string.image_restore_original))
                 }
             }
         }
@@ -733,22 +1180,168 @@ private fun Bitmap.rotated(degrees: Float): Bitmap {
     return Bitmap.createBitmap(this, 0, 0, width, height, matrix, true)
 }
 
-private fun saveCrop(cacheDir: File, source: Bitmap, bounds: CropBounds): File {
-    val cropped = Bitmap.createBitmap(source, bounds.left, bounds.top, bounds.width, bounds.height)
-    val dir = File(cacheDir, CROP_CACHE_DIR).apply { mkdirs() }
-    val file = File(dir, "crop_${System.currentTimeMillis()}.jpg")
-    val opaque = if (cropped.hasAlpha()) {
-        Bitmap.createBitmap(cropped.width, cropped.height, Bitmap.Config.ARGB_8888).also { copy ->
-            AndroidCanvas(copy).apply {
+internal fun normalizedCropRectOf(bounds: CropBounds, bitmapW: Int, bitmapH: Int): NormalizedCropRect {
+    val w = bitmapW.coerceAtLeast(1).toFloat()
+    val h = bitmapH.coerceAtLeast(1).toFloat()
+    return NormalizedCropRect(
+        left = (bounds.left / w).coerceIn(0f, 1f),
+        top = (bounds.top / h).coerceIn(0f, 1f),
+        right = (bounds.right / w).coerceIn(0f, 1f),
+        bottom = (bounds.bottom / h).coerceIn(0f, 1f),
+    )
+}
+
+internal fun pixelCropBoundsOf(norm: NormalizedCropRect, fullW: Int, fullH: Int): CropBounds {
+    val w = fullW.coerceAtLeast(1)
+    val h = fullH.coerceAtLeast(1)
+    val left = (norm.left * w).roundToInt().coerceIn(0, w - 1)
+    val top = (norm.top * h).roundToInt().coerceIn(0, h - 1)
+    val right = (norm.right * w).roundToInt().coerceIn(left + 1, w)
+    val bottom = (norm.bottom * h).roundToInt().coerceIn(top + 1, h)
+    return CropBounds(left, top, right, bottom)
+}
+
+internal fun rectFromNormalized(
+    norm: NormalizedCropRect,
+    bitmapW: Int,
+    bitmapH: Int,
+    viewportW: Int,
+    viewportH: Int,
+    drawScale: Float,
+    offset: Offset,
+): Rect {
+    val img = imageRect(viewportW, viewportH, bitmapW, bitmapH, drawScale, offset)
+    return Rect(
+        left = img.left + norm.left * img.width,
+        top = img.top + norm.top * img.height,
+        right = img.left + norm.right * img.width,
+        bottom = img.top + norm.bottom * img.height,
+    )
+}
+
+internal fun uniqueCopyFile(targetFile: File): File {
+    val parent = targetFile.parentFile ?: error("No parent directory for ${targetFile.path}")
+    val ext = targetFile.extension
+    val stem = targetFile.nameWithoutExtension
+    val suffix = if (ext.isNotEmpty()) ".$ext" else ""
+    var candidate = File(parent, "${stem}_cropped$suffix")
+    var index = 2
+    while (candidate.exists()) {
+        candidate = File(parent, "${stem}_cropped_$index$suffix")
+        index++
+    }
+    return candidate
+}
+
+private fun isWritableLocalImage(context: Context, file: File): Boolean {
+    if (!file.isFile || !file.canWrite()) return false
+    if (file.parentFile?.canWrite() != true) return false
+    if (ProtectedStoragePaths.isRestrictedAndroidPath(file.path)) return false
+    val canonical = runCatching { file.canonicalPath }.getOrDefault(file.absolutePath)
+    val cacheCanonical = runCatching { context.cacheDir.canonicalPath }.getOrDefault(context.cacheDir.absolutePath)
+    return !canonical.startsWith(cacheCanonical + File.separator) && canonical != cacheCanonical
+}
+
+private fun compressFormatFor(fileName: String): Pair<Bitmap.CompressFormat, Boolean> {
+    return when (fileName.substringAfterLast('.', "").lowercase(Locale.ROOT)) {
+        "png" -> Bitmap.CompressFormat.PNG to true
+        "webp" -> {
+            val fmt = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                Bitmap.CompressFormat.WEBP_LOSSY
+            } else {
+                @Suppress("DEPRECATION")
+                Bitmap.CompressFormat.WEBP
+            }
+            fmt to true
+        }
+        else -> Bitmap.CompressFormat.JPEG to false
+    }
+}
+
+private fun encodeCroppedFullRes(
+    sourceFile: File,
+    outputFile: File,
+    formatReferenceName: String,
+    norm: NormalizedCropRect,
+    rotationDegrees: Float,
+) {
+    val loaded = ImageLoader.loadFullResolution(sourceFile.absolutePath)
+        ?: error("Unable to decode ${sourceFile.absolutePath}")
+    val oriented = if (rotationDegrees % 360f == 0f) {
+        loaded
+    } else {
+        loaded.rotated(rotationDegrees).also { if (it !== loaded) loaded.recycle() }
+    }
+    val bounds = pixelCropBoundsOf(norm, oriented.width, oriented.height)
+    val cropped = Bitmap.createBitmap(oriented, bounds.left, bounds.top, bounds.width, bounds.height)
+    if (cropped !== oriented) oriented.recycle()
+
+    val (compressFormat, supportsAlpha) = compressFormatFor(formatReferenceName)
+    val toWrite = if (!supportsAlpha && cropped.hasAlpha()) {
+        Bitmap.createBitmap(cropped.width, cropped.height, Bitmap.Config.ARGB_8888).also { opaque ->
+            AndroidCanvas(opaque).apply {
                 drawColor(AndroidColor.WHITE)
                 drawBitmap(cropped, 0f, 0f, null)
             }
+            cropped.recycle()
         }
     } else {
         cropped
     }
-    file.outputStream().use { output ->
-        opaque.compress(Bitmap.CompressFormat.JPEG, 95, output)
+    try {
+        outputFile.parentFile?.mkdirs()
+        outputFile.outputStream().use { output ->
+            toWrite.compress(compressFormat, 95, output)
+        }
+    } finally {
+        toWrite.recycle()
     }
-    return file
+}
+
+private fun saveCropOverwrite(
+    context: Context,
+    sourceFile: File,
+    targetFile: File,
+    norm: NormalizedCropRect,
+    rotationDegrees: Float,
+): ImageCropResult.Overwritten {
+    val dir = File(context.cacheDir, CROP_CACHE_DIR).apply { mkdirs() }
+    val tempFile = File(dir, "crop_edit_${System.currentTimeMillis()}.tmp")
+    try {
+        encodeCroppedFullRes(sourceFile, tempFile, targetFile.name, norm, rotationDegrees)
+        context.zibZipApp.imageEditHistory.commitOverwrite(
+            targetFile = targetFile,
+            editedTempFile = tempFile,
+            cropRect = norm,
+            rotationDegrees = rotationDegrees,
+        )
+    } finally {
+        tempFile.delete()
+    }
+    ImageLoader.invalidate(targetFile.absolutePath)
+    ThumbnailLoader.invalidate(targetFile.absolutePath)
+    MediaScannerConnection.scanFile(context, arrayOf(targetFile.absolutePath), null, null)
+    return ImageCropResult.Overwritten(targetFile.absolutePath)
+}
+
+private fun saveCropAsCopy(
+    context: Context,
+    sourceFile: File,
+    targetFile: File,
+    canWriteSibling: Boolean,
+    norm: NormalizedCropRect,
+    rotationDegrees: Float,
+): ImageCropResult.SavedCopy {
+    val dest = if (canWriteSibling) {
+        uniqueCopyFile(targetFile)
+    } else {
+        val dir = File(context.cacheDir, CROP_CACHE_DIR).apply { mkdirs() }
+        val ext = targetFile.extension.ifBlank { "jpg" }
+        File(dir, "crop_${System.currentTimeMillis()}.$ext")
+    }
+    encodeCroppedFullRes(sourceFile, dest, dest.name, norm, rotationDegrees)
+    if (canWriteSibling) {
+        MediaScannerConnection.scanFile(context, arrayOf(dest.absolutePath), null, null)
+    }
+    return ImageCropResult.SavedCopy(dest.absolutePath, dest.name)
 }
