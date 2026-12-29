@@ -106,6 +106,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import dev.neroices.zibzip.R
+import dev.neroices.zibzip.data.AppLogger
 import dev.neroices.zibzip.domain.formatSize
 import dev.neroices.zibzip.ui.openFile
 import dev.neroices.zibzip.ui.shareFiles
@@ -249,7 +250,7 @@ fun PdfViewerScreen(
                 page.close()
             }
         } catch (e: Throwable) {
-            android.util.Log.e("PdfViewer", "Failed to render page $pageIndex", e)
+            AppLogger.log("PdfViewer: failed to render page $pageIndex", e)
             null
         }
     }

@@ -695,6 +695,11 @@
     <string name="settings_logs_section">Logs</string>
     <string name="settings_save_log_title">Save log to file</string>
     <string name="settings_save_log_subtitle">Choose folder to save %1$s</string>
+    <string name="settings_copy_log_title">Copy diagnostic log</string>
+    <string name="settings_copy_log_subtitle">Copy full report to paste into a GitHub issue</string>
+    <string name="settings_log_copied_toast">Diagnostic log copied</string>
+    <string name="settings_redact_paths_title">Redact file paths</string>
+    <string name="settings_redact_paths_subtitle">Hide personal folder and file names while keeping extensions</string>
     <string name="settings_log_saved_toast">Log saved successfully</string>
     <string name="settings_log_save_failed_toast">Failed to save log file</string>
     <string name="settings_share_log_title">Share log</string>

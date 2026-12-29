@@ -87,6 +87,7 @@ import dev.chrisbanes.haze.rememberHazeState
 import dev.neroices.zibzip.R
 import dev.neroices.zibzip.ZibZipApp
 import dev.neroices.zibzip.ui.components.FloatingFabSize
+import dev.neroices.zibzip.data.AppLogger
 import dev.neroices.zibzip.data.CrashReportManager
 import dev.neroices.zibzip.data.OpResult
 import dev.neroices.zibzip.data.withToggledPinnedShortcut
@@ -329,6 +330,10 @@ fun ZibZipRoot(
 
     // Back from the system "All files access" page (or any other app) lands here.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { filesVm.onResume() }
+    LaunchedEffect(screen) {
+        AppLogger.log("Screen -> ${screen.name}")
+    }
+
     LaunchedEffect(screen, filesUi.hasAccess) {
         libraryVm.setActive(screen == AppScreen.Library && filesUi.hasAccess)
     }
@@ -1007,7 +1012,7 @@ private fun PendingCrashReportDialog(
             clipboard?.setPrimaryClip(ClipData.newPlainText(clipLabel, report))
             app.toast(copiedMessage)
             try {
-                uriHandler.openUri("https://github.com/neroices/zibzip/issues/new?template=bug_report.yml")
+                uriHandler.openUri(CrashReportManager.buildGitHubIssueUrl())
             } catch (_: Exception) {
                 // No browser available to handle the URL
             }

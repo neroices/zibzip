@@ -9,6 +9,7 @@ import android.os.IBinder
 import android.os.ParcelFileDescriptor
 import android.os.RemoteException
 import dev.neroices.zibzip.BuildConfig
+import dev.neroices.zibzip.data.AppLogger
 import dev.neroices.zibzip.data.FolderStats
 import dev.neroices.zibzip.data.ShizukuFileAccess
 import dev.neroices.zibzip.domain.FileItem
@@ -362,11 +363,14 @@ class ShizukuFileBridge(private val context: Context) : ShizukuFileAccess {
                 block(reconnected)
             } catch (retryError: RemoteException) {
                 service = null
+                AppLogger.log("Shizuku IPC failed for $path", retryError)
                 throw ZibZipException.Io("Shizuku IPC failed: ${retryError.message}", retryError)
             }
         } catch (e: SecurityException) {
+            AppLogger.log("Shizuku permission denied for $path", e)
             throw ZibZipException.PermissionDenied(path)
         } catch (e: IllegalStateException) {
+            AppLogger.log("Shizuku state error for $path: ${e.message}", e)
             throw mapIllegalState(path, e)
         }
     }

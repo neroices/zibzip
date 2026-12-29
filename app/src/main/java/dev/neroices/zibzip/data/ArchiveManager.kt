@@ -29,7 +29,11 @@ class ArchiveManager {
                 )
                 entries.toList()
             } catch (t: Throwable) {
-                throw mapArchiveError(archive, password, t)
+                val mapped = mapArchiveError(archive, password, t)
+                if (mapped !is ZibZipException.PasswordRequired && mapped !is ZibZipException.WrongPassword) {
+                    AppLogger.log("Archive list failed (${ArchiveFormat.detect(archive.name)?.label ?: "unknown"}): ${archive.path}", mapped)
+                }
+                throw mapped
             }
         }
 
@@ -108,7 +112,9 @@ class ArchiveManager {
             if (job?.isCancelled == true || t is CancellationException || t.message?.contains("cancelled", ignoreCase = true) == true) {
                 throw CancellationException("Operation cancelled", t)
             }
-            throw mapArchiveError(archive, password, t)
+            val mapped = mapArchiveError(archive, password, t)
+            AppLogger.log("Archive extract failed (${ArchiveFormat.detect(archive.name)?.label ?: "unknown"}): ${archive.path}", mapped)
+            throw mapped
         }
     }
 
@@ -167,7 +173,9 @@ class ArchiveManager {
                 if (!outputExisted) output.delete()
                 throw CancellationException("Operation cancelled", t)
             }
-            throw mapArchiveError(output, password, t)
+            val mapped = mapArchiveError(output, password, t)
+            AppLogger.log("Archive create failed (${format.label}): ${output.path}", mapped)
+            throw mapped
         } finally {
             if (job?.isCancelled == true) {
                 if (!outputExisted) output.delete()
@@ -204,7 +212,9 @@ class ArchiveManager {
             if (job?.isCancelled == true || t is CancellationException || t.message?.contains("cancelled", ignoreCase = true) == true) {
                 throw CancellationException("Operation cancelled", t)
             }
-            throw mapArchiveError(archive, null, t)
+            val mapped = mapArchiveError(archive, null, t)
+            AppLogger.log("Archive remove entries failed: ${archive.path}", mapped)
+            throw mapped
         }
     }
 
@@ -242,7 +252,9 @@ class ArchiveManager {
             if (job?.isCancelled == true || t is CancellationException || t.message?.contains("cancelled", ignoreCase = true) == true) {
                 throw CancellationException("Operation cancelled", t)
             }
-            throw mapArchiveError(archive, password, t)
+            val mapped = mapArchiveError(archive, password, t)
+            AppLogger.log("Archive add entries failed: ${archive.path}", mapped)
+            throw mapped
         }
     }
 

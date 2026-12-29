@@ -236,6 +236,7 @@ class AppUpdater(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                AppLogger.log("Update check failed: ${e.message}", e)
                 if (!silent) {
                     _state.value = UpdateState.Error(
                         e.message?.takeIf { it.isNotBlank() } ?: context.getString(R.string.update_error_check),
@@ -264,6 +265,7 @@ class AppUpdater(
                 }
                 throw e
             } catch (e: Exception) {
+                AppLogger.log("Update download failed for ${release.tagName}: ${e.message}", e)
                 _state.value = UpdateState.Error(
                     e.message?.takeIf { it.isNotBlank() } ?: context.getString(R.string.update_error_download),
                 )

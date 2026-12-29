@@ -1,5 +1,6 @@
 package dev.neroices.zibzip.data
 
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -13,6 +14,11 @@ class CrashReportManagerTest {
 
     @get:Rule
     val tmp = TemporaryFolder()
+
+    @After
+    fun tearDown() {
+        AppLogger.resetForTest()
+    }
 
     @Test
     fun getPendingCrashReport_returnsNullWhenFileDoesNotExist() {
@@ -39,10 +45,10 @@ class CrashReportManagerTest {
         val diagnostics = "--------- system\nOS : Linux"
         val exception = IllegalStateException("Test crash message")
 
-        val report = CrashReportManager.buildCrashReport(diagnostics, exception)
+        val report = CrashReportManager.buildCrashReport(diagnostics, exception, "worker-1")
 
         assertTrue(report.contains("--------- crash"))
-        assertTrue(report.contains("FATAL EXCEPTION"))
+        assertTrue(report.contains("FATAL EXCEPTION: worker-1"))
         assertTrue(report.contains("OS : Linux"))
         assertTrue(report.contains("IllegalStateException: Test crash message"))
         assertTrue(report.contains("CrashReportManagerTest"))
@@ -51,15 +57,51 @@ class CrashReportManagerTest {
     @Test
     fun appLogger_recordsAndTruncatesToMaxEntries() {
         AppLogger.clear()
-        repeat(120) { i ->
+        repeat(AppLogger.MAX_ENTRIES + 25) { i ->
             AppLogger.log("Log event $i")
         }
 
         val logs = AppLogger.getRecentLogs()
-        assertEquals(100, logs.size)
-        assertTrue(logs.first().contains("Log event 20"))
-        assertTrue(logs.last().contains("Log event 119"))
-        AppLogger.clear()
+        assertEquals(AppLogger.MAX_ENTRIES, logs.size)
+        assertTrue(logs.first().contains("Log event 25"))
+        assertTrue(logs.last().contains("Log event ${AppLogger.MAX_ENTRIES + 24}"))
+    }
+
+    @Test
+    fun appLogger_persistsAndRotatesPreviousSessionLogs() {
+        val filesDir = tmp.newFolder()
+        AppLogger.init(filesDir)
+        AppLogger.log("first session event")
+        AppLogger.flush()
+
+        AppLogger.init(filesDir)
+        AppLogger.flush()
+        val prev = AppLogger.getPreviousSessionLogs()
+        assertTrue(prev.any { it.contains("first session event") })
+    }
+
+    @Test
+    fun appLogger_redactPathsHidesNamesWhileKeepingStorageAndExtension() {
+        val raw = buildString {
+            appendLine("Failed opening /storage/emulated/0/Download/SecretTax2026.tar.zst")
+            appendLine("Shizuku error on /storage/emulated/0/Android/data/com.example.app/files/private.7z")
+            appendLine("SD card read /storage/1A2B-3C4D/DCIM/Camera/IMG_9999.jpg failed")
+        }
+        val redacted = AppLogger.redactPaths(raw)
+        assertFalse(redacted.contains("SecretTax2026"))
+        assertFalse(redacted.contains("private.7z"))
+        assertFalse(redacted.contains("IMG_9999"))
+        assertTrue(redacted.contains("<internal>/<redacted>.tar.zst"))
+        assertTrue(redacted.contains("<android_data>/com.example.app/<redacted>.7z"))
+        assertTrue(redacted.contains("<sd>/<redacted>.jpg"))
+    }
+
+    @Test
+    fun buildGitHubIssueUrl_prefillsBugReportFields() {
+        val url = CrashReportManager.buildGitHubIssueUrl()
+        assertTrue(url.startsWith("https://github.com/neroices/zibzip/issues/new?template=bug_report.yml"))
+        assertTrue(url.contains("&version="))
+        assertTrue(url.contains("&android="))
     }
 
     @Test

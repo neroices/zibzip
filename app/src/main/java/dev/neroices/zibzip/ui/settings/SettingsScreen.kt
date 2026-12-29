@@ -1,5 +1,7 @@
 package dev.neroices.zibzip.ui.settings
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.os.Build
@@ -52,6 +54,7 @@ import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.BlurOn
 import androidx.compose.material.icons.outlined.BugReport
 import androidx.compose.material.icons.outlined.ColorLens
+import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.DeleteSweep
@@ -60,6 +63,7 @@ import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.LightMode
+import androidx.compose.material.icons.outlined.PrivacyTip
 import androidx.compose.material.icons.outlined.SettingsBrightness
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.SystemUpdate
@@ -1154,6 +1158,7 @@ private fun DiagnosticsPage(
     val scope = rememberCoroutineScope()
     val logFileName = remember { CrashReportManager.getLogFileName() }
     var isExporting by remember { mutableStateOf(false) }
+    var redactPaths by rememberSaveable { mutableStateOf(true) }
 
     val saveLogLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("text/plain"),
@@ -1163,7 +1168,7 @@ private fun DiagnosticsPage(
                 isExporting = true
                 try {
                     withContext(Dispatchers.IO) {
-                        val report = CrashReportManager.buildFullDiagnosticReport()
+                        val report = CrashReportManager.buildFullDiagnosticReport(context, redactPaths = redactPaths)
                         writeUtf8Text({ context.contentResolver.openOutputStream(uri) }, report)
                     }
                     context.zibZipApp.toast(resources.getString(R.string.settings_log_saved_toast))
@@ -1181,6 +1186,38 @@ private fun DiagnosticsPage(
     SettingsPageContainer(title = stringResource(R.string.settings_diagnostics_page_title), onBack = onBack) {
         SectionHeader(title = stringResource(R.string.settings_logs_section))
         SettingsCard {
+            SettingsSwitchRow(
+                title = stringResource(R.string.settings_redact_paths_title),
+                subtitle = stringResource(R.string.settings_redact_paths_subtitle),
+                icon = Icons.Outlined.PrivacyTip,
+                checked = redactPaths,
+                onCheckedChange = { redactPaths = it },
+            )
+
+            CardDivider()
+            SettingsActionRow(
+                title = stringResource(R.string.settings_copy_log_title),
+                subtitle = stringResource(R.string.settings_copy_log_subtitle),
+                icon = Icons.Outlined.ContentCopy,
+                enabled = !isExporting,
+                onClick = {
+                    scope.launch {
+                        isExporting = true
+                        try {
+                            val report = withContext(Dispatchers.IO) {
+                                CrashReportManager.buildFullDiagnosticReport(context, redactPaths = redactPaths)
+                            }
+                            val clipboard = context.getSystemService(ClipboardManager::class.java)
+                            clipboard?.setPrimaryClip(ClipData.newPlainText(logFileName, report))
+                            context.zibZipApp.toast(resources.getString(R.string.settings_log_copied_toast))
+                        } finally {
+                            isExporting = false
+                        }
+                    }
+                },
+            )
+
+            CardDivider()
             SettingsActionRow(
                 title = stringResource(R.string.settings_save_log_title),
                 subtitle = stringResource(R.string.settings_save_log_subtitle, logFileName),
@@ -1202,7 +1239,7 @@ private fun DiagnosticsPage(
                         isExporting = true
                         try {
                             val report = withContext(Dispatchers.IO) {
-                                CrashReportManager.buildFullDiagnosticReport()
+                                CrashReportManager.buildFullDiagnosticReport(context, redactPaths = redactPaths)
                             }
                             context.shareTextFile(report, logFileName)
                         } catch (e: CancellationException) {
@@ -1232,7 +1269,7 @@ private fun DiagnosticsPage(
                 },
                 trailing = { ExternalLinkTrailingIcon() },
                 onClick = {
-                    openExternalUri(context, uriHandler, "https://github.com/neroices/zibzip/issues/new?template=bug_report.yml")
+                    openExternalUri(context, uriHandler, CrashReportManager.buildGitHubIssueUrl())
                 },
             )
         }
