@@ -129,6 +129,7 @@ fun TrashScreen(
                         item = item,
                         onRestore = { vm.restoreFromTrash(item) },
                         onDeletePermanently = { itemToDeletePermanently = item },
+                        modifier = Modifier.animateItem(),
                     )
                 }
             }
@@ -241,6 +242,7 @@ private fun TrashedItemCard(
     item: TrashedItem,
     onRestore: () -> Unit,
     onDeletePermanently: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val cs = MaterialTheme.colorScheme
     val kind = FileTypes.kindOf(item.originalName, item.isDirectory)
@@ -250,7 +252,7 @@ private fun TrashedItemCard(
         shape = RoundedCornerShape(16.dp),
         color = cs.surfaceContainerLow,
         border = BorderStroke(1.dp, cs.outlineVariant.copy(alpha = 0.25f)),
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
     ) {
         Row(
             modifier = Modifier

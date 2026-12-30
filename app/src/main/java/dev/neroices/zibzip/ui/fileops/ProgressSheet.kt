@@ -2,11 +2,19 @@ package dev.neroices.zibzip.ui.fileops
 
 import android.provider.Settings
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -38,6 +46,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
@@ -295,9 +304,42 @@ fun ProgressSheet(
     onCancel: () -> Unit,
     onMinimize: () -> Unit,
 ) {
+    val context = LocalContext.current
+    val animationsOff = remember(context) {
+        runCatching {
+            Settings.Global.getFloat(
+                context.contentResolver,
+                Settings.Global.ANIMATOR_DURATION_SCALE,
+                1f,
+            ) == 0f
+        }.getOrDefault(false)
+    }
+
     val clamped = fraction.coerceIn(0f, 1f)
-    val percent = floor(clamped * 100f).toInt().coerceIn(0, 100)
+    val smoothFraction by animateFloatAsState(
+        targetValue = clamped,
+        animationSpec = tween(durationMillis = if (animationsOff) 0 else 220, easing = FastOutSlowInEasing),
+        label = "progressSheetFraction",
+    )
+    val percent = floor(smoothFraction * 100f).toInt().coerceIn(0, 100)
     val eta = formatEtaSeconds(doneBytes, totalBytes, speedBytesPerSec)
+    val percentColor by animateColorAsState(
+        targetValue = if (errorMessage != null) {
+            MaterialTheme.colorScheme.error
+        } else {
+            MaterialTheme.colorScheme.onSurface
+        },
+        animationSpec = tween(durationMillis = if (animationsOff) 0 else 200),
+        label = "progressPercentColor",
+    )
+    var renderedCurrentFile by remember { mutableStateOf(currentFile) }
+    if (currentFile.isNotEmpty()) {
+        renderedCurrentFile = currentFile
+    }
+    var renderedSpeed by remember { mutableStateOf(speedBytesPerSec) }
+    if (speedBytesPerSec > 0L) {
+        renderedSpeed = speedBytesPerSec
+    }
 
     val subtitle = when {
         errorMessage != null -> errorMessage
@@ -370,15 +412,15 @@ fun ProgressSheet(
                     letterSpacing = (-1).sp,
                     fontFeatureSettings = "tnum",
                 ),
-                color = if (errorMessage != null) {
-                    MaterialTheme.colorScheme.error
-                } else {
-                    MaterialTheme.colorScheme.onSurface
-                },
+                color = percentColor,
             )
-            if (speedBytesPerSec > 0L && errorMessage == null && !paused) {
+            AnimatedVisibility(
+                visible = speedBytesPerSec > 0L && errorMessage == null && !paused,
+                enter = fadeIn(tween(150)),
+                exit = fadeOut(tween(120)),
+            ) {
                 Text(
-                    text = "${formatSize(speedBytesPerSec)}/s",
+                    text = "${formatSize(renderedSpeed)}/s",
                     style = MaterialTheme.typography.titleSmall.copy(
                         fontWeight = FontWeight.Medium,
                         fontFeatureSettings = "tnum",
@@ -396,9 +438,18 @@ fun ProgressSheet(
             a11yDescription = a11yDescription,
         )
         Spacer(Modifier.height(12.dp))
-        if (currentFile.isNotEmpty()) {
+        AnimatedVisibility(
+            visible = currentFile.isNotEmpty(),
+            enter = expandVertically(
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioNoBouncy,
+                    stiffness = Spring.StiffnessMediumLow,
+                ),
+            ) + fadeIn(tween(160)),
+            exit = shrinkVertically(tween(140)) + fadeOut(tween(120)),
+        ) {
             SheetRow(
-                title = currentFile,
+                title = renderedCurrentFile,
                 leadingIcon = Icons.Rounded.Description,
                 showDivider = false,
             )
@@ -465,7 +516,11 @@ internal fun ZibbyProgressStage(
     )
 
     val cs = MaterialTheme.colorScheme
-    val zibbyTint = if (isError) cs.error else cs.primary
+    val zibbyTint by animateColorAsState(
+        targetValue = if (isError) cs.error else cs.primary,
+        animationSpec = tween(durationMillis = if (animationsOff) 0 else 200),
+        label = "zibbyTint",
+    )
     val breathScale = 1f + sin(elapsedSec * 4f) * 0.025f * waveStrength
     val directionSign = if (isExtracting) -1f else 1f
 
@@ -504,7 +559,7 @@ internal fun ZibbyProgressStage(
                     sweepFraction = sweepFraction,
                     waveAmplitude = 1.8.dp.toPx() * waveStrength,
                     phase = elapsedSec * 4.2f * directionSign,
-                    color = if (isError) cs.error else cs.primary,
+                    color = zibbyTint,
                     strokeWidth = strokePx,
                 )
             }
@@ -545,33 +600,62 @@ internal fun ZibbyProgressStage(
                 isDone -> Icons.Rounded.Check
                 else -> null
             }
+            var renderedBadge by remember { mutableStateOf(badgeIcon) }
             if (badgeIcon != null) {
-                val badgeBg = when {
+                renderedBadge = badgeIcon
+            }
+            val badgeBg by animateColorAsState(
+                targetValue = when {
                     isError -> cs.errorContainer
                     isDone -> cs.primaryContainer
                     else -> cs.surfaceContainerHighest
-                }
-                val badgeFg = when {
+                },
+                animationSpec = tween(if (animationsOff) 0 else 180),
+                label = "zibbyBadgeBg",
+            )
+            val badgeFg by animateColorAsState(
+                targetValue = when {
                     isError -> cs.onErrorContainer
                     isDone -> cs.onPrimaryContainer
                     else -> cs.onSurface
-                }
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .offset(x = 2.dp, y = 2.dp)
-                        .size(26.dp)
-                        .clip(CircleShape)
-                        .background(badgeBg)
-                        .border(2.dp, cs.surfaceContainer, CircleShape),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = badgeIcon,
-                        contentDescription = null,
-                        tint = badgeFg,
-                        modifier = Modifier.size(15.dp),
-                    )
+                },
+                animationSpec = tween(if (animationsOff) 0 else 180),
+                label = "zibbyBadgeFg",
+            )
+            AnimatedVisibility(
+                visible = badgeIcon != null,
+                enter = fadeIn(tween(if (animationsOff) 0 else 140)) + scaleIn(
+                    initialScale = 0.6f,
+                    animationSpec = if (animationsOff) {
+                        tween(0)
+                    } else {
+                        spring(dampingRatio = 0.62f, stiffness = Spring.StiffnessMedium)
+                    },
+                ),
+                exit = fadeOut(tween(if (animationsOff) 0 else 100)) + scaleOut(
+                    targetScale = 0.65f,
+                    animationSpec = tween(if (animationsOff) 0 else 100),
+                ),
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .offset(x = 2.dp, y = 2.dp),
+            ) {
+                renderedBadge?.let { icon ->
+                    Box(
+                        modifier = Modifier
+                            .size(26.dp)
+                            .clip(CircleShape)
+                            .background(badgeBg)
+                            .border(2.dp, cs.surfaceContainer, CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = null,
+                            tint = badgeFg,
+                            modifier = Modifier.size(15.dp),
+                        )
+                    }
                 }
             }
         }

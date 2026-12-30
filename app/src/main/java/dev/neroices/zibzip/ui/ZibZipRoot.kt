@@ -33,6 +33,8 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
@@ -481,10 +483,18 @@ fun ZibZipRoot(
                             )
                         }
                     }
-                    if (viewer != null) {
+                    AnimatedOverlay(
+                        value = viewer,
+                        enter = slideInHorizontally(
+                            animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
+                        ) { width -> width / 6 } + fadeIn(tween(180, easing = FastOutSlowInEasing)),
+                        exit = slideOutHorizontally(
+                            animationSpec = tween(durationMillis = 170, easing = FastOutSlowInEasing),
+                        ) { width -> width / 6 } + fadeOut(tween(140, easing = FastOutSlowInEasing)),
+                    ) { activeViewer ->
                         ArchiveViewerScreen(
                             vm = archivesVm,
-                            state = viewer,
+                            state = activeViewer,
                             onOpenImage = { path -> imageViewerArgs = ImageViewerArgs(listOf(path), 0) },
                             onOpenVideo = { path -> videoPlayerArgs = VideoPlayerArgs(path) },
                             onOpenText = { path -> textEditorArgs = TextEditorArgs(path, isReadOnly = true) },
@@ -514,10 +524,36 @@ fun ZibZipRoot(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp),
                         ) {
-                            if (filesUi.hasAccess && viewer == null && screen == AppScreen.Files && clipboard != null && pickRequest == null) {
+                            val activeClipboard = if (filesUi.hasAccess && viewer == null && screen == AppScreen.Files && pickRequest == null) {
+                                clipboard
+                            } else {
+                                null
+                            }
+                            AnimatedOverlay(
+                                value = activeClipboard,
+                                enter = slideInVertically(
+                                    animationSpec = spring(
+                                        dampingRatio = Spring.DampingRatioNoBouncy,
+                                        stiffness = Spring.StiffnessMediumLow,
+                                    ),
+                                ) { height -> height / 2 } + fadeIn(
+                                    animationSpec = tween(durationMillis = 180),
+                                ) + scaleIn(
+                                    initialScale = 0.94f,
+                                    animationSpec = tween(durationMillis = 180),
+                                ),
+                                exit = slideOutVertically(
+                                    animationSpec = tween(durationMillis = 140, easing = FastOutSlowInEasing),
+                                ) { height -> height / 2 } + fadeOut(
+                                    animationSpec = tween(durationMillis = 120),
+                                ) + scaleOut(
+                                    targetScale = 0.94f,
+                                    animationSpec = tween(durationMillis = 120),
+                                ),
+                            ) { clip ->
                                 PasteBar(
-                                    count = clipboard.paths.size,
-                                    cut = clipboard.cut,
+                                    count = clip.paths.size,
+                                    cut = clip.cut,
                                     onPaste = filesVm::paste,
                                     onCancel = filesVm::cancelClipboard,
                                 )
@@ -634,7 +670,22 @@ private fun RootViewerOverlays(
     onClosePdf: () -> Unit,
     onCloseDetails: () -> Unit,
 ) {
-    imageViewerArgs?.let { args ->
+    val mediaEnter = fadeIn(tween(180, easing = FastOutSlowInEasing)) + scaleIn(
+        initialScale = 0.96f,
+        animationSpec = tween(200, easing = FastOutSlowInEasing),
+    )
+    val mediaExit = fadeOut(tween(150, easing = FastOutSlowInEasing)) + scaleOut(
+        targetScale = 0.96f,
+        animationSpec = tween(150, easing = FastOutSlowInEasing),
+    )
+    val pageEnter = slideInHorizontally(
+        animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
+    ) { width -> width / 6 } + fadeIn(tween(180, easing = FastOutSlowInEasing))
+    val pageExit = slideOutHorizontally(
+        animationSpec = tween(durationMillis = 170, easing = FastOutSlowInEasing),
+    ) { width -> width / 6 } + fadeOut(tween(140, easing = FastOutSlowInEasing))
+
+    AnimatedOverlay(value = imageViewerArgs, enter = mediaEnter, exit = mediaExit) { args ->
         key(args) {
             ImageViewerScreen(
                 images = args.images,
@@ -645,7 +696,7 @@ private fun RootViewerOverlays(
         }
     }
 
-    textEditorArgs?.let { args ->
+    AnimatedOverlay(value = textEditorArgs, enter = pageEnter, exit = pageExit) { args ->
         Box(
             Modifier
                 .fillMaxSize()
@@ -659,14 +710,14 @@ private fun RootViewerOverlays(
         }
     }
 
-    videoPlayerArgs?.let { args ->
+    AnimatedOverlay(value = videoPlayerArgs, enter = mediaEnter, exit = mediaExit) { args ->
         VideoPlayerScreen(
             path = args.path,
             onClose = onCloseVideo,
         )
     }
 
-    pdfViewerArgs?.let { args ->
+    AnimatedOverlay(value = pdfViewerArgs, enter = pageEnter, exit = pageExit) { args ->
         Box(
             Modifier
                 .fillMaxSize()
@@ -679,7 +730,7 @@ private fun RootViewerOverlays(
         }
     }
 
-    fileDetailsPath?.let { path ->
+    AnimatedOverlay(value = fileDetailsPath, enter = pageEnter, exit = pageExit) { path ->
         Box(
             Modifier
                 .fillMaxSize()
@@ -690,6 +741,26 @@ private fun RootViewerOverlays(
                 onClose = onCloseDetails,
             )
         }
+    }
+}
+
+@Composable
+private fun <T : Any> AnimatedOverlay(
+    value: T?,
+    enter: EnterTransition,
+    exit: ExitTransition,
+    content: @Composable (T) -> Unit,
+) {
+    var cached by remember { mutableStateOf(value) }
+    if (value != null) {
+        cached = value
+    }
+    AnimatedVisibility(
+        visible = value != null,
+        enter = enter,
+        exit = exit,
+    ) {
+        cached?.let { content(it) }
     }
 }
 

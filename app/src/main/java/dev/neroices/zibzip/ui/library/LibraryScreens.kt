@@ -1,5 +1,13 @@
 package dev.neroices.zibzip.ui.library
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -138,92 +146,110 @@ fun LibraryScreen(
 ) {
     val ui by vm.ui.collectAsStateWithLifecycle()
 
-    when (val subpage = ui.subpage) {
-        LibrarySubpage.Hub -> LibraryHub(
-            ui = ui,
-            vm = vm,
-            settings = settings,
-            volumes = volumes,
-            activeVolumePath = activeVolumePath,
-            onOpenFolder = onOpenFolder,
-            onOpenTrash = onOpenTrash,
-            onTogglePin = onTogglePin,
-            onRefreshStorage = onRefreshStorage,
-            onOpenArchive = onOpenArchive,
-            onShowDetails = onShowDetails,
-            onOpenImage = onOpenImage,
-            onOpenVideo = onOpenVideo,
-            onOpenText = onOpenText,
-            onOpenPdf = onOpenPdf,
-            onBack = onBack,
-            modifier = modifier,
-        )
-
-        LibrarySubpage.AllRecents -> {
-            val visibleItems = remember(ui.recents, ui.query) { filterLibraryItems(ui.recents, ui.query) }
-            LibraryFileListScreen(
-                title = stringResource(R.string.library_recents),
-                subtitle = when {
-                    ui.scanning && ui.recents.isEmpty() -> stringResource(R.string.library_scanning)
-                    else -> itemsLabel(visibleItems.size)
-                },
-                items = visibleItems,
-                allBucketEmpty = ui.recents.isEmpty(),
+    AnimatedContent(
+        targetState = ui.subpage,
+        transitionSpec = {
+            val forward = targetState != LibrarySubpage.Hub
+            val slideSpec = tween<androidx.compose.ui.unit.IntOffset>(durationMillis = 200, easing = FastOutSlowInEasing)
+            val fadeSpec = tween<Float>(durationMillis = 180, easing = FastOutSlowInEasing)
+            val enter = slideInHorizontally(animationSpec = slideSpec) { width ->
+                if (forward) width / 6 else -width / 6
+            } + fadeIn(animationSpec = fadeSpec)
+            val exit = slideOutHorizontally(animationSpec = slideSpec) { width ->
+                if (forward) -width / 6 else width / 6
+            } + fadeOut(animationSpec = fadeSpec)
+            enter togetherWith exit
+        },
+        label = "library_subpage_navigation",
+        modifier = modifier.fillMaxSize(),
+    ) { subpage ->
+        when (subpage) {
+            LibrarySubpage.Hub -> LibraryHub(
                 ui = ui,
-                settings = settings,
-                emptyIcon = Icons.Rounded.Schedule,
-                emptyTitle = stringResource(R.string.library_no_recent_title),
-                emptyMessage = stringResource(R.string.library_no_recent_message),
-                showBack = true,
-                sortOption = null,
-                onSortChange = {},
-                onBack = vm::openHub,
                 vm = vm,
+                settings = settings,
+                volumes = volumes,
+                activeVolumePath = activeVolumePath,
+                onOpenFolder = onOpenFolder,
+                onOpenTrash = onOpenTrash,
+                onTogglePin = onTogglePin,
+                onRefreshStorage = onRefreshStorage,
                 onOpenArchive = onOpenArchive,
                 onShowDetails = onShowDetails,
                 onOpenImage = onOpenImage,
                 onOpenVideo = onOpenVideo,
                 onOpenText = onOpenText,
                 onOpenPdf = onOpenPdf,
-                modifier = modifier,
+                onBack = onBack,
+                modifier = Modifier.fillMaxSize(),
             )
-        }
 
-        is LibrarySubpage.Category -> {
-            val category = subpage.category
-            val rawItems = remember(ui.categories, category) { ui.categories[category].orEmpty() }
-            val visibleItems = remember(rawItems, ui.query) { filterLibraryItems(rawItems, ui.query) }
-            val totalBytes = remember(visibleItems) { visibleItems.sumOf { it.size } }
-            val visual = kindVisual(category.fileKind())
-            val emptyTitle = stringResource(category.emptyTitleRes)
-            val emptyMessage = stringResource(category.emptyMessageRes)
+            LibrarySubpage.AllRecents -> {
+                val visibleItems = remember(ui.recents, ui.query) { filterLibraryItems(ui.recents, ui.query) }
+                LibraryFileListScreen(
+                    title = stringResource(R.string.library_recents),
+                    subtitle = when {
+                        ui.scanning && ui.recents.isEmpty() -> stringResource(R.string.library_scanning)
+                        else -> itemsLabel(visibleItems.size)
+                    },
+                    items = visibleItems,
+                    allBucketEmpty = ui.recents.isEmpty(),
+                    ui = ui,
+                    settings = settings,
+                    emptyIcon = Icons.Rounded.Schedule,
+                    emptyTitle = stringResource(R.string.library_no_recent_title),
+                    emptyMessage = stringResource(R.string.library_no_recent_message),
+                    showBack = true,
+                    sortOption = null,
+                    onSortChange = {},
+                    onBack = vm::openHub,
+                    vm = vm,
+                    onOpenArchive = onOpenArchive,
+                    onShowDetails = onShowDetails,
+                    onOpenImage = onOpenImage,
+                    onOpenVideo = onOpenVideo,
+                    onOpenText = onOpenText,
+                    onOpenPdf = onOpenPdf,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
 
-            LibraryFileListScreen(
-                title = category.label(),
-                subtitle = when {
-                    ui.scanning && rawItems.isEmpty() -> stringResource(R.string.library_scanning)
-                    else -> "${itemsLabel(visibleItems.size)} · ${formatSize(totalBytes)}"
-                },
-                items = visibleItems,
-                allBucketEmpty = rawItems.isEmpty(),
-                ui = ui,
-                settings = settings,
-                emptyIcon = visual.icon,
-                emptyTitle = emptyTitle,
-                emptyMessage = emptyMessage,
-                showBack = true,
-                sortOption = ui.sort,
-                onSortChange = vm::setSort,
-                onBack = vm::openHub,
-                vm = vm,
-                onOpenArchive = onOpenArchive,
-                onShowDetails = onShowDetails,
-                onOpenImage = onOpenImage,
-                onOpenVideo = onOpenVideo,
-                onOpenText = onOpenText,
-                onOpenPdf = onOpenPdf,
-                modifier = modifier,
-            )
+            is LibrarySubpage.Category -> {
+                val category = subpage.category
+                val rawItems = remember(ui.categories, category) { ui.categories[category].orEmpty() }
+                val visibleItems = remember(rawItems, ui.query) { filterLibraryItems(rawItems, ui.query) }
+                val totalBytes = remember(visibleItems) { visibleItems.sumOf { it.size } }
+                val visual = kindVisual(category.fileKind())
+                val emptyTitle = stringResource(category.emptyTitleRes)
+                val emptyMessage = stringResource(category.emptyMessageRes)
+
+                LibraryFileListScreen(
+                    title = category.label(),
+                    subtitle = when {
+                        ui.scanning && rawItems.isEmpty() -> stringResource(R.string.library_scanning)
+                        else -> "${itemsLabel(visibleItems.size)} · ${formatSize(totalBytes)}"
+                    },
+                    items = visibleItems,
+                    allBucketEmpty = rawItems.isEmpty(),
+                    ui = ui,
+                    settings = settings,
+                    emptyIcon = visual.icon,
+                    emptyTitle = emptyTitle,
+                    emptyMessage = emptyMessage,
+                    showBack = true,
+                    sortOption = ui.sort,
+                    onSortChange = vm::setSort,
+                    onBack = vm::openHub,
+                    vm = vm,
+                    onOpenArchive = onOpenArchive,
+                    onShowDetails = onShowDetails,
+                    onOpenImage = onOpenImage,
+                    onOpenVideo = onOpenVideo,
+                    onOpenText = onOpenText,
+                    onOpenPdf = onOpenPdf,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
         }
     }
 }
@@ -862,6 +888,7 @@ private fun LibraryFileListScreen(
                                 dimmed = item.isHidden,
                                 path = item.path,
                                 lastModified = item.lastModified,
+                                modifier = Modifier.animateItem(),
                             )
                         }
                     }

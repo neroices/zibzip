@@ -1222,6 +1222,7 @@ private fun FileList(
                                             path = item.path,
                                             lastModified = item.lastModified,
                                             itemSize = settings.itemSize,
+                                            modifier = Modifier.animateItem(),
                                         )
                                     } else {
                                         FileRow(
@@ -1237,6 +1238,7 @@ private fun FileList(
                                             path = item.path,
                                             lastModified = item.lastModified,
                                             itemSize = settings.itemSize,
+                                            modifier = Modifier.animateItem(),
                                         )
                                     }
                                 }

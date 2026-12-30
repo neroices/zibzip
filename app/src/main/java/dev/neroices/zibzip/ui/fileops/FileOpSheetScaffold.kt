@@ -2,6 +2,9 @@ package dev.neroices.zibzip.ui.fileops
 
 import android.system.Os
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -398,7 +401,16 @@ internal fun SheetRadioRow(
                 selected = selected,
                 onClick = null,
             )
-            Column(modifier = Modifier.weight(1f)) {
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .animateContentSize(
+                        animationSpec = spring(
+                            dampingRatio = Spring.DampingRatioNoBouncy,
+                            stiffness = Spring.StiffnessMediumLow,
+                        ),
+                    ),
+            ) {
                 Text(
                     text = label,
                     style = MaterialTheme.typography.bodyLarge,
