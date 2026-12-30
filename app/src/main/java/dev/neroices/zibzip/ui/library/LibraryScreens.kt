@@ -87,6 +87,7 @@ import dev.neroices.zibzip.ui.components.LoadingState
 import dev.neroices.zibzip.ui.components.MascotExpression
 import dev.neroices.zibzip.ui.components.SortMenuButton
 import dev.neroices.zibzip.ui.components.TopBarBlurSurface
+import dev.neroices.zibzip.ui.components.TopBarOperationsButton
 import dev.neroices.zibzip.ui.components.formatDate
 import dev.neroices.zibzip.ui.components.kindVisual
 import dev.neroices.zibzip.ui.components.rememberThumbnail
@@ -728,6 +729,7 @@ private fun LibrarySelectionHeader(
                 .weight(1f)
                 .padding(horizontal = 4.dp),
         )
+        TopBarOperationsButton()
         IconButton(onClick = onSelectAll) {
             Icon(Icons.Rounded.SelectAll, contentDescription = stringResource(R.string.action_select_all), tint = cs.primary)
         }
@@ -946,6 +948,7 @@ private fun LibraryTopSection(
                         .weight(1f)
                         .padding(horizontal = 4.dp),
                 )
+                TopBarOperationsButton()
                 IconButton(onClick = { vm.selectAll(visibleItems) }) {
                     Icon(Icons.Rounded.SelectAll, contentDescription = stringResource(R.string.action_select_all), tint = cs.primary)
                 }
@@ -1062,6 +1065,7 @@ private fun LibraryHeaderBar(
                 overflow = TextOverflow.Ellipsis,
             )
         }
+        TopBarOperationsButton()
         if (searchEnabled) {
             IconButton(onClick = onSearch) {
                 Icon(Icons.Rounded.Search, contentDescription = stringResource(R.string.action_search), tint = cs.primary)

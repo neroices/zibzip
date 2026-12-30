@@ -14,7 +14,9 @@ import androidx.compose.runtime.setValue
 import androidx.core.content.IntentCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.neroices.zibzip.domain.FilePickRequest
+import dev.neroices.zibzip.service.OperationService
 import dev.neroices.zibzip.ui.ZibZipRoot
+import dev.neroices.zibzip.ui.fileops.FileOpHostCoordinator
 import dev.neroices.zibzip.ui.uriFor
 import dev.neroices.zibzip.ui.theme.ZibZipTheme
 import java.io.File
@@ -46,6 +48,9 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handleIntent(intent: Intent?) {
+        if (intent?.getBooleanExtra(OperationService.EXTRA_SHOW_OPERATIONS, false) == true) {
+            FileOpHostCoordinator.requestShowRunning(zibZipApp.runner.tasks.value)
+        }
         if (intent?.action == Intent.ACTION_GET_CONTENT) {
             zibZipApp.consumeIncoming()
             pickRequest = FilePickRequest(

@@ -138,6 +138,7 @@ import dev.neroices.zibzip.ui.components.LoadingState
 import dev.neroices.zibzip.ui.components.LocalBlur
 import dev.neroices.zibzip.ui.components.SortMenuButton
 import dev.neroices.zibzip.ui.components.SortToggleMenuItem
+import dev.neroices.zibzip.ui.components.TopBarOperationsButton
 import dev.neroices.zibzip.ui.components.ToolbarIconButton
 import dev.neroices.zibzip.ui.components.TopBarBlurSurface
 import dev.neroices.zibzip.ui.components.formatDate
@@ -398,6 +399,7 @@ private fun FilesTopBar(
                             modifier = Modifier.weight(1f),
                         )
                         if (pickRequest == null) {
+                            TopBarOperationsButton()
                             IconButton(onClick = vm::selectAll) {
                                 Icon(Icons.Rounded.SelectAll, stringResource(R.string.action_select_all), tint = cs.primary)
                             }
@@ -458,6 +460,7 @@ private fun FilesTopBar(
                                 onClick = onCancelPick,
                             )
                         } else {
+                            TopBarOperationsButton()
                             ToolbarIconButton(
                                 icon = Icons.Rounded.GridView,
                                 description = stringResource(R.string.nav_library),
@@ -488,6 +491,7 @@ private fun FilesTopBar(
                                 .padding(start = 12.dp, end = 4.dp),
                         )
                         if (pickRequest == null) {
+                            TopBarOperationsButton()
                             ToolbarIconButton(
                                 icon = Icons.Rounded.GridView,
                                 description = stringResource(R.string.nav_library),

@@ -90,12 +90,18 @@ object FileOpHostCoordinator {
     internal data class HostEntry(val id: String, val priority: Int)
 
     private val entries = MutableStateFlow<List<HostEntry>>(emptyList())
+    private val popoverAnchors = MutableStateFlow<List<HostEntry>>(emptyList())
     private val _minimizedTaskIds = MutableStateFlow<Set<String>>(emptySet())
     private val _preferredTaskId = MutableStateFlow<String?>(null)
+    private val _showOperationsPopover = MutableStateFlow(false)
+    private val _minimizePulseEpoch = MutableStateFlow(0L)
 
     internal val hostListFlow: StateFlow<List<HostEntry>> = entries.asStateFlow()
+    internal val popoverAnchorsFlow: StateFlow<List<HostEntry>> = popoverAnchors.asStateFlow()
     val minimizedTaskIds: StateFlow<Set<String>> = _minimizedTaskIds.asStateFlow()
     val preferredTaskId: StateFlow<String?> = _preferredTaskId.asStateFlow()
+    val showOperationsPopover: StateFlow<Boolean> = _showOperationsPopover.asStateFlow()
+    val minimizePulseEpoch: StateFlow<Long> = _minimizePulseEpoch.asStateFlow()
 
     internal fun register(id: String, priority: Int) {
         entries.update { current -> current.filterNot { it.id == id } + HostEntry(id, priority) }
@@ -111,19 +117,59 @@ object FileOpHostCoordinator {
         return top?.id == id
     }
 
+    internal fun registerPopoverAnchor(id: String, priority: Int) {
+        popoverAnchors.update { current -> current.filterNot { it.id == id } + HostEntry(id, priority) }
+    }
+
+    internal fun unregisterPopoverAnchor(id: String) {
+        popoverAnchors.update { current -> current.filterNot { it.id == id } }
+    }
+
+    internal fun isActivePopoverAnchor(id: String): Boolean {
+        val top = popoverAnchors.value.maxWithOrNull(compareBy<HostEntry> { it.priority }.thenBy { it.id })
+        return top?.id == id
+    }
+
     fun minimizeTask(taskId: String) {
+        _showOperationsPopover.value = false
         _minimizedTaskIds.update { it + taskId }
         _preferredTaskId.update { if (it == taskId) null else it }
+        _minimizePulseEpoch.update { it + 1L }
     }
 
     fun expandTask(taskId: String) {
+        _showOperationsPopover.value = false
         _minimizedTaskIds.update { it - taskId }
         _preferredTaskId.value = taskId
+    }
+
+    fun openOperationsPopover() {
+        _showOperationsPopover.value = true
+    }
+
+    fun closeOperationsPopover() {
+        _showOperationsPopover.value = false
+    }
+
+    fun toggleOperationsPopover() {
+        _showOperationsPopover.update { !it }
+    }
+
+    fun requestShowRunning(tasks: List<OpState.Running>) {
+        val single = tasks.singleOrNull()
+        if (single != null && (single.kind == OperationKind.Compress || single.kind == OperationKind.Extract)) {
+            expandTask(single.id)
+        } else if (tasks.isNotEmpty()) {
+            openOperationsPopover()
+        }
     }
 
     fun pruneInactive(activeIds: Set<String>) {
         _minimizedTaskIds.update { hidden -> hidden.intersect(activeIds) }
         _preferredTaskId.update { pref -> if (pref != null && pref in activeIds) pref else null }
+        if (activeIds.isEmpty()) {
+            _showOperationsPopover.value = false
+        }
     }
 
     fun activeSheetTaskId(

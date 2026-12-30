@@ -123,4 +123,51 @@ class FileOpHelpersTest {
         assertTrue(FileOpHostCoordinator.minimizedTaskIds.value.isEmpty())
         assertNull(FileOpHostCoordinator.preferredTaskId.value)
     }
+
+    @Test
+    fun hostCoordinator_requestShowRunningAndPopoverAnchorState() {
+        val compress = OpState.Running(title = "Compressing a.7z", id = "t1", kind = OperationKind.Compress)
+        val extract = OpState.Running(title = "Extracting b.zip", id = "t2", kind = OperationKind.Extract)
+        val copy = OpState.Running(title = "Copying", id = "t3", kind = OperationKind.Other)
+
+        val lowAnchor = "anchor-low"
+        val highAnchor = "anchor-high"
+        FileOpHostCoordinator.registerPopoverAnchor(lowAnchor, priority = 0)
+        FileOpHostCoordinator.registerPopoverAnchor(highAnchor, priority = 1)
+        try {
+            assertTrue(FileOpHostCoordinator.isActivePopoverAnchor(highAnchor))
+            assertFalse(FileOpHostCoordinator.isActivePopoverAnchor(lowAnchor))
+
+            val pulseBefore = FileOpHostCoordinator.minimizePulseEpoch.value
+            FileOpHostCoordinator.minimizeTask("t1")
+            assertEquals(pulseBefore + 1L, FileOpHostCoordinator.minimizePulseEpoch.value)
+
+            FileOpHostCoordinator.requestShowRunning(listOf(compress))
+            assertFalse("t1" in FileOpHostCoordinator.minimizedTaskIds.value)
+            assertEquals("t1", FileOpHostCoordinator.preferredTaskId.value)
+            assertFalse(FileOpHostCoordinator.showOperationsPopover.value)
+
+            FileOpHostCoordinator.requestShowRunning(listOf(copy))
+            assertTrue(FileOpHostCoordinator.showOperationsPopover.value)
+
+            FileOpHostCoordinator.toggleOperationsPopover()
+            assertFalse(FileOpHostCoordinator.showOperationsPopover.value)
+
+            FileOpHostCoordinator.requestShowRunning(listOf(compress, extract))
+            assertTrue(FileOpHostCoordinator.showOperationsPopover.value)
+
+            FileOpHostCoordinator.expandTask("t2")
+            assertFalse(FileOpHostCoordinator.showOperationsPopover.value)
+            assertEquals("t2", FileOpHostCoordinator.preferredTaskId.value)
+
+            FileOpHostCoordinator.openOperationsPopover()
+            assertTrue(FileOpHostCoordinator.showOperationsPopover.value)
+            FileOpHostCoordinator.pruneInactive(emptySet())
+            assertFalse(FileOpHostCoordinator.showOperationsPopover.value)
+        } finally {
+            FileOpHostCoordinator.unregisterPopoverAnchor(highAnchor)
+            FileOpHostCoordinator.unregisterPopoverAnchor(lowAnchor)
+            FileOpHostCoordinator.pruneInactive(emptySet())
+        }
+    }
 }

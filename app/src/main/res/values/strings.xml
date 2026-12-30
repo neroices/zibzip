@@ -782,6 +782,7 @@
     <string name="fileop_progress_a11y_paused">%1$s, paused at %2$d percent</string>
     <string name="fileop_progress_a11y_error">%1$s, error: %2$s</string>
     <string name="fileop_password_enter_hint">Enter password</string>
+    <string name="op_progress_bubble_desc">Active operations progress</string>
 
     <!-- Updates & audio playback fallbacks -->
     <string name="update_error_check">Unable to check updates</string>

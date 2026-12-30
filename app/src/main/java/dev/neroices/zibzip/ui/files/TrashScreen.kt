@@ -59,6 +59,7 @@ import dev.chrisbanes.haze.rememberHazeState
 import dev.neroices.zibzip.ui.components.ConfirmDialog
 import dev.neroices.zibzip.ui.components.EmptyState
 import dev.neroices.zibzip.ui.components.TopBarBlurSurface
+import dev.neroices.zibzip.ui.components.TopBarOperationsButton
 import dev.neroices.zibzip.ui.components.formatDate
 import dev.neroices.zibzip.ui.components.kindVisual
 import dev.neroices.zibzip.ui.components.mouseDragScroll
@@ -175,6 +176,7 @@ fun TrashScreen(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
+                TopBarOperationsButton()
                 if (trashItems.isNotEmpty()) {
                     TextButton(
                         onClick = { vm.restoreAllFromTrash() },

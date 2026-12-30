@@ -2,7 +2,6 @@ package dev.neroices.zibzip.ui.components
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -18,7 +17,6 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -26,17 +24,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.NoteAdd
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
@@ -69,7 +63,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PlainTooltip
@@ -110,10 +103,8 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import dev.neroices.zibzip.R
 import dev.neroices.zibzip.domain.FileKind
-import dev.neroices.zibzip.domain.OpState
 import dev.neroices.zibzip.domain.SortField
 import dev.neroices.zibzip.domain.SortOption
-import dev.neroices.zibzip.domain.formatSize
 import dev.neroices.zibzip.ui.UiText
 import dev.neroices.zibzip.ui.asString
 import dev.neroices.zibzip.ui.labelRes
@@ -1061,285 +1052,6 @@ fun PasteBar(count: Int, cut: Boolean, onPaste: () -> Unit, onCancel: () -> Unit
                 )
             }
             BarAction(Icons.Rounded.Close, stringResource(R.string.action_cancel), tint = cs.onSurfaceVariant, onClick = onCancel)
-        }
-    }
-}
-
-/** Progress for the running operation, with speed and cancel. */
-@Composable
-fun OperationCard(
-    state: OpState.Running,
-    onCancel: () -> Unit,
-    modifier: Modifier = Modifier,
-    onClick: (() -> Unit)? = null,
-) {
-    val cs = MaterialTheme.colorScheme
-    FloatingBlurSurface(
-        shape = RoundedCornerShape(24.dp),
-        modifier = modifier
-            .animateContentSize(
-                animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioNoBouncy,
-                    stiffness = Spring.StiffnessMediumLow,
-                ),
-            )
-            .let { base -> if (onClick != null) base.clickable(onClick = onClick) else base },
-    ) {
-        Column(Modifier.padding(start = 16.dp, end = 12.dp, top = 12.dp, bottom = 16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = state.title,
-                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                    color = cs.onSurface,
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(end = 8.dp),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                // Real-time speed and percentage indicator
-                val speedText = if (state.speedBytesPerSec > 0) " · ${formatSize(state.speedBytesPerSec)}/s" else ""
-                val progressLabel = if (state.total > 0) "${state.percentage}%$speedText" else if (speedText.isNotEmpty()) speedText.removePrefix(" · ") else ""
-                if (progressLabel.isNotEmpty()) {
-                    Text(
-                        text = progressLabel,
-                        style = MaterialTheme.typography.labelMedium.copy(
-                            fontWeight = FontWeight.SemiBold,
-                            fontFeatureSettings = "tnum",
-                        ),
-                        color = cs.primary,
-                    )
-                }
-                TextButton(onClick = onCancel) {
-                    Text(
-                        stringResource(R.string.action_cancel),
-                        color = cs.error,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                }
-            }
-            val fraction = state.fraction
-            if (fraction != null) {
-                val animatedFraction by animateFloatAsState(
-                    targetValue = fraction,
-                    label = "operationProgress",
-                )
-                LinearProgressIndicator(
-                    progress = { animatedFraction },
-                    modifier = Modifier
-                        .padding(top = 4.dp, end = 4.dp)
-                        .fillMaxWidth(),
-                    color = cs.primary,
-                    trackColor = cs.surfaceContainerLow,
-                )
-            } else {
-                LinearProgressIndicator(
-                    modifier = Modifier
-                        .padding(top = 4.dp, end = 4.dp)
-                        .fillMaxWidth(),
-                    color = cs.primary,
-                    trackColor = cs.surfaceContainerLow,
-                )
-            }
-            if (state.current.isNotEmpty()) {
-                Text(
-                    text = state.current,
-                    modifier = Modifier.padding(top = 6.dp, end = 4.dp),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = cs.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-    }
-}
-
-/** Container that renders a single card for 1 task, or a multi-task list for multiple concurrent tasks. */
-@Composable
-fun OperationsContainer(
-    tasks: List<OpState.Running>,
-    onCancelTask: (String) -> Unit,
-    onCancelAll: () -> Unit,
-    modifier: Modifier = Modifier,
-    onOpenTask: ((String) -> Unit)? = null,
-) {
-    if (tasks.isEmpty()) return
-
-    if (tasks.size == 1) {
-        val task = tasks.first()
-        OperationCard(
-            state = task,
-            onCancel = { onCancelTask(task.id) },
-            onClick = onOpenTask?.let { cb -> { cb(task.id) } },
-            modifier = modifier,
-        )
-    } else {
-        MultiOperationCard(
-            tasks = tasks,
-            onCancelTask = onCancelTask,
-            onCancelAll = onCancelAll,
-            onOpenTask = onOpenTask,
-            modifier = modifier,
-        )
-    }
-}
-
-@Composable
-fun MultiOperationCard(
-    tasks: List<OpState.Running>,
-    onCancelTask: (String) -> Unit,
-    onCancelAll: () -> Unit,
-    modifier: Modifier = Modifier,
-    onOpenTask: ((String) -> Unit)? = null,
-) {
-    val cs = MaterialTheme.colorScheme
-    FloatingBlurSurface(
-        shape = RoundedCornerShape(24.dp),
-        modifier = modifier.animateContentSize(
-            animationSpec = spring(
-                dampingRatio = Spring.DampingRatioNoBouncy,
-                stiffness = Spring.StiffnessMediumLow,
-            ),
-        ),
-    ) {
-        Column(
-            Modifier.padding(start = 16.dp, end = 12.dp, top = 10.dp, bottom = 12.dp)
-        ) {
-            // Header
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 6.dp),
-            ) {
-                Text(
-                    text = pluralStringResource(R.plurals.active_tasks, tasks.size, tasks.size),
-                    style = MaterialTheme.typography.titleSmall.copy(
-                        fontWeight = FontWeight.SemiBold,
-                        fontFeatureSettings = "tnum",
-                    ),
-                    color = cs.onSurface,
-                    modifier = Modifier.weight(1f),
-                )
-                TextButton(
-                    onClick = onCancelAll,
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
-                ) {
-                    Text(
-                        stringResource(R.string.action_cancel_all),
-                        color = cs.error,
-                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                    )
-                }
-            }
-
-            // Task list with max height so it never overwhelms the screen
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = 200.dp)
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                tasks.forEachIndexed { index, task ->
-                    if (index > 0) {
-                        HorizontalDivider(
-                            modifier = Modifier.padding(vertical = 2.dp),
-                            color = cs.outlineVariant.copy(alpha = 0.5f),
-                        )
-                    }
-                    OperationTaskRow(
-                        task = task,
-                        onCancel = { onCancelTask(task.id) },
-                        onClick = onOpenTask?.let { cb -> { cb(task.id) } },
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun OperationTaskRow(
-    task: OpState.Running,
-    onCancel: () -> Unit,
-    onClick: (() -> Unit)? = null,
-) {
-    val cs = MaterialTheme.colorScheme
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .let { base -> if (onClick != null) base.clickable(onClick = onClick) else base },
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = task.title,
-                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                color = cs.onSurface,
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(end = 6.dp),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            val speedText = if (task.speedBytesPerSec > 0) " · ${formatSize(task.speedBytesPerSec)}/s" else ""
-            val progressLabel = if (task.total > 0) "${task.percentage}%$speedText" else if (speedText.isNotEmpty()) speedText.removePrefix(" · ") else ""
-            if (progressLabel.isNotEmpty()) {
-                Text(
-                    text = progressLabel,
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontWeight = FontWeight.SemiBold,
-                        fontFeatureSettings = "tnum",
-                    ),
-                    color = cs.primary,
-                    modifier = Modifier.padding(end = 4.dp),
-                )
-            }
-            IconButton(
-                onClick = onCancel,
-                modifier = Modifier.size(28.dp),
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.Close,
-                    contentDescription = stringResource(R.string.action_cancel_task),
-                    tint = cs.error,
-                    modifier = Modifier.size(16.dp),
-                )
-            }
-        }
-        val fraction = task.fraction
-        if (fraction != null) {
-            val animatedFraction by animateFloatAsState(
-                targetValue = fraction,
-                label = "taskProgress",
-            )
-            LinearProgressIndicator(
-                progress = { animatedFraction },
-                modifier = Modifier
-                    .padding(top = 2.dp, end = 4.dp)
-                    .fillMaxWidth(),
-                color = cs.primary,
-                trackColor = cs.surfaceContainerLow,
-            )
-        } else {
-            LinearProgressIndicator(
-                modifier = Modifier
-                    .padding(top = 2.dp, end = 4.dp)
-                    .fillMaxWidth(),
-                color = cs.primary,
-                trackColor = cs.surfaceContainerLow,
-            )
-        }
-        if (task.current.isNotEmpty()) {
-            Text(
-                text = task.current,
-                modifier = Modifier.padding(top = 2.dp, end = 4.dp),
-                style = MaterialTheme.typography.labelSmall,
-                color = cs.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
         }
     }
 }

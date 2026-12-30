@@ -75,6 +75,7 @@ import dev.neroices.zibzip.ui.components.FloatingMenuItem
 import dev.neroices.zibzip.ui.components.LoadingState
 import dev.neroices.zibzip.ui.components.MascotExpression
 import dev.neroices.zibzip.ui.components.TopBarBlurSurface
+import dev.neroices.zibzip.ui.components.TopBarOperationsButton
 import dev.neroices.zibzip.ui.components.isZipThumbnailEligible
 import dev.neroices.zibzip.ui.components.rememberArchiveEntryThumbnail
 import dev.neroices.zibzip.ui.fileops.ArchivePasswordSheet
@@ -403,6 +404,7 @@ private fun ViewerTopBar(vm: ArchivesViewModel, state: ViewerState, canAdd: Bool
                 color = cs.onSurface,
                 modifier = Modifier.weight(1f),
             )
+            TopBarOperationsButton(anchorPriority = 1)
             if (state.canEdit) {
                 IconButton(onClick = { vm.showDialog(ViewerDialog.DeleteEntries) }) {
                     Icon(Icons.Rounded.Delete, stringResource(R.string.archive_remove_from_archive_cd), tint = cs.error)
@@ -442,6 +444,7 @@ private fun ViewerTopBar(vm: ArchivesViewModel, state: ViewerState, canAdd: Bool
                     overflow = TextOverflow.Ellipsis,
                 )
             }
+            TopBarOperationsButton(anchorPriority = 1)
             IconButton(
                 onClick = { vm.showDialog(ViewerDialog.Extract(selectionOnly = false)) },
                 enabled = state.error == null && !state.loading && !state.isExternal,

@@ -14,6 +14,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -51,6 +52,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -93,8 +95,6 @@ import dev.neroices.zibzip.data.OpResult
 import dev.neroices.zibzip.data.withToggledPinnedShortcut
 import dev.neroices.zibzip.domain.FileItem
 import dev.neroices.zibzip.domain.FilePickRequest
-import dev.neroices.zibzip.domain.OpState
-import dev.neroices.zibzip.domain.OperationKind
 import dev.neroices.zibzip.zibZipApp
 import dev.neroices.zibzip.ui.archive.ArchiveViewerScreen
 import dev.neroices.zibzip.ui.archive.ArchivesViewModel
@@ -114,11 +114,10 @@ import dev.neroices.zibzip.ui.components.FloatingPillTransition
 import dev.neroices.zibzip.ui.components.resolveBottomBarMode
 import dev.neroices.zibzip.ui.components.LocalBlur
 import dev.neroices.zibzip.ui.components.LoadingState
-import dev.neroices.zibzip.ui.components.OperationsContainer
 import dev.neroices.zibzip.ui.components.PasteBar
 import dev.neroices.zibzip.ui.components.PickFilesBar
 import dev.neroices.zibzip.ui.components.UpdateBottomSheet
-import dev.neroices.zibzip.ui.fileops.FileOpHostCoordinator
+import dev.neroices.zibzip.ui.fileops.FileOperationProgressHost
 import dev.neroices.zibzip.ui.files.FileDialog
 import dev.neroices.zibzip.ui.files.FileDetailsScreen
 import dev.neroices.zibzip.ui.files.FilesScreen
@@ -161,7 +160,6 @@ fun ZibZipRoot(
     val viewerState by archivesVm.viewer.collectAsStateWithLifecycle()
     val libraryUi by libraryVm.ui.collectAsStateWithLifecycle()
     val runningTasks by app.runner.tasks.collectAsStateWithLifecycle()
-    val pillTasks = rememberMinimizedPillTasks(runningTasks)
     val clipboardState by filesVm.clipboard.collectAsStateWithLifecycle()
     val settings by app.settings.settings.collectAsStateWithLifecycle()
     val importing by app.importing.collectAsStateWithLifecycle()
@@ -179,8 +177,6 @@ fun ZibZipRoot(
     var floatingChromeHeightPx by remember { mutableIntStateOf(0) }
     var navBaseHeightPx by remember { mutableIntStateOf(0) }
     var expandedAudioHeightPx by remember { mutableIntStateOf(0) }
-    var tasksHeightPx by remember { mutableIntStateOf(0) }
-    val hasTasks = pillTasks.isNotEmpty()
 
     var screen by rememberSaveable { mutableStateOf(AppScreen.Files) }
     var trashReturnScreen by rememberSaveable { mutableStateOf(AppScreen.Files) }
@@ -230,16 +226,10 @@ fun ZibZipRoot(
         ),
         label = "audioColumnSpacerHeight",
     )
-    val tasksExtra = when {
-        !hasTasks -> 0.dp
-        tasksHeightPx > 0 -> with(density) { tasksHeightPx.toDp() } + 12.dp
-        else -> 64.dp
-    }
     val navFabAnchor = navBaseHeight + 18.dp
     val navBarBottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val fallbackChromeHeight = (if (hasBottomBar) 80.dp else 0.dp) +
-        (if (isExpandedAudioVisible) expandedAudioExtra else 0.dp) +
-        tasksExtra
+        (if (isExpandedAudioVisible) expandedAudioExtra else 0.dp)
     val effectiveChromeHeight = if (floatingChromeHeightPx > 0) with(density) { floatingChromeHeightPx.toDp() } else fallbackChromeHeight
     val targetClearance = effectiveChromeHeight + navBarBottomInset + 24.dp
     val bottomClearance by animateDpAsState(
@@ -516,13 +506,6 @@ fun ZibZipRoot(
                         verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp),
                     ) {
                         BlurredSnackbarHost(snackbar)
-                        AnimatedOperationsPill(
-                            tasks = pillTasks,
-                            onCancelTask = { id -> app.runner.cancel(id) },
-                            onCancelAll = app.runner::cancelAll,
-                            onOpenTask = { id -> expandArchiveTaskIfEligible(pillTasks, id) },
-                            onMeasuredHeightPx = { tasksHeightPx = it },
-                        )
                         if (audioColumnSpacerHeight > 0.dp) {
                             Spacer(modifier = Modifier.height(audioColumnSpacerHeight))
                         }
@@ -600,63 +583,24 @@ fun ZibZipRoot(
             }
         }
 
-        imageViewerArgs?.let { args ->
-            key(args) {
-                ImageViewerScreen(
-                    images = args.images,
-                    initialIndex = args.initialIndex,
-                    onClose = { imageViewerArgs = null },
-                    onOpenImage = { path -> imageViewerArgs = ImageViewerArgs(listOf(path), 0) },
-                )
-            }
-        }
+        FileOperationProgressHost(
+            app = app,
+            priority = -1,
+        )
 
-        textEditorArgs?.let { args ->
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
-            ) {
-                TextEditorScreen(
-                    path = args.path,
-                    isReadOnly = args.isReadOnly,
-                    onClose = { textEditorArgs = null },
-                )
-            }
-        }
-
-        videoPlayerArgs?.let { args ->
-            VideoPlayerScreen(
-                path = args.path,
-                onClose = { videoPlayerArgs = null },
-            )
-        }
-
-        pdfViewerArgs?.let { args ->
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
-            ) {
-                PdfViewerScreen(
-                    path = args.path,
-                    onClose = { pdfViewerArgs = null },
-                )
-            }
-        }
-
-        fileDetailsPath?.let { path ->
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
-            ) {
-                FileDetailsScreen(
-                    path = path,
-                    onClose = { fileDetailsPath = null },
-                )
-            }
-        }
+        RootViewerOverlays(
+            imageViewerArgs = imageViewerArgs,
+            textEditorArgs = textEditorArgs,
+            videoPlayerArgs = videoPlayerArgs,
+            pdfViewerArgs = pdfViewerArgs,
+            fileDetailsPath = fileDetailsPath,
+            onCloseImage = { imageViewerArgs = null },
+            onOpenImage = { path -> imageViewerArgs = ImageViewerArgs(listOf(path), 0) },
+            onCloseText = { textEditorArgs = null },
+            onCloseVideo = { videoPlayerArgs = null },
+            onClosePdf = { pdfViewerArgs = null },
+            onCloseDetails = { fileDetailsPath = null },
+        )
 
         pendingCrashReport?.let { report ->
             PendingCrashReportDialog(
@@ -677,70 +621,75 @@ fun ZibZipRoot(
 }
 
 @Composable
-private fun rememberMinimizedPillTasks(runningTasks: List<OpState.Running>): List<OpState.Running> {
-    val minimizedTaskIds by FileOpHostCoordinator.minimizedTaskIds.collectAsStateWithLifecycle()
-    val preferredTaskId by FileOpHostCoordinator.preferredTaskId.collectAsStateWithLifecycle()
-    val expandedSheetTaskId = remember(runningTasks, minimizedTaskIds, preferredTaskId) {
-        FileOpHostCoordinator.activeSheetTaskId(runningTasks, minimizedTaskIds, preferredTaskId)
-    }
-    return remember(runningTasks, expandedSheetTaskId) {
-        runningTasks.filterNot { it.id == expandedSheetTaskId }
-    }
-}
-
-private fun expandArchiveTaskIfEligible(tasks: List<OpState.Running>, taskId: String) {
-    val task = tasks.firstOrNull { it.id == taskId } ?: return
-    if (task.kind == OperationKind.Compress || task.kind == OperationKind.Extract) {
-        FileOpHostCoordinator.expandTask(taskId)
-    }
-}
-
-@Composable
-private fun AnimatedOperationsPill(
-    tasks: List<OpState.Running>,
-    onCancelTask: (String) -> Unit,
-    onCancelAll: () -> Unit,
-    onOpenTask: (String) -> Unit,
-    onMeasuredHeightPx: (Int) -> Unit,
+private fun RootViewerOverlays(
+    imageViewerArgs: ImageViewerArgs?,
+    textEditorArgs: TextEditorArgs?,
+    videoPlayerArgs: VideoPlayerArgs?,
+    pdfViewerArgs: PdfViewerArgs?,
+    fileDetailsPath: String?,
+    onCloseImage: () -> Unit,
+    onOpenImage: (String) -> Unit,
+    onCloseText: () -> Unit,
+    onCloseVideo: () -> Unit,
+    onClosePdf: () -> Unit,
+    onCloseDetails: () -> Unit,
 ) {
-    var renderedTasks by remember { mutableStateOf(tasks) }
-    if (tasks.isNotEmpty()) {
-        renderedTasks = tasks
+    imageViewerArgs?.let { args ->
+        key(args) {
+            ImageViewerScreen(
+                images = args.images,
+                initialIndex = args.initialIndex,
+                onClose = onCloseImage,
+                onOpenImage = onOpenImage,
+            )
+        }
     }
-    AnimatedVisibility(
-        visible = tasks.isNotEmpty(),
-        enter = slideInVertically(
-            animationSpec = spring(
-                dampingRatio = Spring.DampingRatioNoBouncy,
-                stiffness = Spring.StiffnessMediumLow,
-            ),
-        ) { height -> height / 2 } + fadeIn(
-            animationSpec = tween(durationMillis = 180),
-        ) + scaleIn(
-            initialScale = 0.94f,
-            animationSpec = tween(durationMillis = 180),
-        ),
-        exit = slideOutVertically(
-            animationSpec = tween(durationMillis = 150, easing = FastOutSlowInEasing),
-        ) { height -> height / 2 } + fadeOut(
-            animationSpec = tween(durationMillis = 130),
-        ) + scaleOut(
-            targetScale = 0.94f,
-            animationSpec = tween(durationMillis = 130),
-        ),
-        modifier = Modifier
-            .widthIn(max = 352.dp)
-            .fillMaxWidth(),
-    ) {
-        OperationsContainer(
-            tasks = renderedTasks,
-            onCancelTask = onCancelTask,
-            onCancelAll = onCancelAll,
-            onOpenTask = onOpenTask,
-            modifier = Modifier
-                .fillMaxWidth()
-                .onSizeChanged { onMeasuredHeightPx(it.height) },
+
+    textEditorArgs?.let { args ->
+        Box(
+            Modifier
+                .fillMaxSize()
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
+        ) {
+            TextEditorScreen(
+                path = args.path,
+                isReadOnly = args.isReadOnly,
+                onClose = onCloseText,
+            )
+        }
+    }
+
+    videoPlayerArgs?.let { args ->
+        VideoPlayerScreen(
+            path = args.path,
+            onClose = onCloseVideo,
         )
+    }
+
+    pdfViewerArgs?.let { args ->
+        Box(
+            Modifier
+                .fillMaxSize()
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
+        ) {
+            PdfViewerScreen(
+                path = args.path,
+                onClose = onClosePdf,
+            )
+        }
+    }
+
+    fileDetailsPath?.let { path ->
+        Box(
+            Modifier
+                .fillMaxSize()
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
+        ) {
+            FileDetailsScreen(
+                path = path,
+                onClose = onCloseDetails,
+            )
+        }
     }
 }
 
@@ -757,12 +706,35 @@ private fun BlurredSnackbarHost(snackbar: SnackbarHostState) {
             shadowElevation = 6.dp,
             translucent = true,
         ) {
-            Text(
-                text = data.visuals.message,
-                modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp),
-                color = MaterialTheme.colorScheme.onSurface,
-                style = MaterialTheme.typography.bodyMedium,
-            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(
+                        start = 20.dp,
+                        end = if (data.visuals.actionLabel != null) 8.dp else 20.dp,
+                        top = 10.dp,
+                        bottom = 10.dp,
+                    ),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = data.visuals.message,
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(vertical = 6.dp),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                data.visuals.actionLabel?.let { label ->
+                    TextButton(onClick = { data.performAction() }) {
+                        Text(
+                            text = label,
+                            color = MaterialTheme.colorScheme.primary,
+                            style = MaterialTheme.typography.labelLarge,
+                        )
+                    }
+                }
+            }
         }
     }
 }

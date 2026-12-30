@@ -137,6 +137,7 @@ import dev.neroices.zibzip.ui.UiText
 import dev.neroices.zibzip.ui.asString
 import dev.neroices.zibzip.ui.components.ConfirmDialog
 import dev.neroices.zibzip.ui.components.TopBarBlurSurface
+import dev.neroices.zibzip.ui.components.TopBarOperationsButton
 import dev.neroices.zibzip.ui.components.FloatingDropdownMenu
 import dev.neroices.zibzip.ui.components.FloatingMenuItem
 import dev.neroices.zibzip.ui.components.MascotExpression
@@ -1548,10 +1549,14 @@ private fun SubpageTopBar(title: String, onBack: () -> Unit) {
             text = title,
             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
             color = cs.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
             modifier = Modifier
+                .weight(1f)
                 .padding(start = 4.dp)
                 .semantics { heading() },
         )
+        TopBarOperationsButton()
     }
 }
 

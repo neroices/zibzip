@@ -7,7 +7,6 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
@@ -94,7 +93,10 @@ class OperationService : Service() {
         val openIntent = PendingIntent.getActivity(
             this,
             0,
-            Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            Intent(this, MainActivity::class.java).apply {
+                addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                putExtra(EXTRA_SHOW_OPERATIONS, true)
+            },
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
 
@@ -196,6 +198,7 @@ class OperationService : Service() {
         private const val ACTION_CANCEL = "dev.neroices.zibzip.CANCEL"
         private const val ACTION_CANCEL_ALL = "dev.neroices.zibzip.CANCEL_ALL"
         private const val EXTRA_TASK_ID = "extra_task_id"
+        const val EXTRA_SHOW_OPERATIONS = "extra_show_operations"
 
         fun start(context: Context) {
             try {
@@ -204,11 +207,5 @@ class OperationService : Service() {
                 // Background start restriction
             }
         }
-
-        @Suppress("unused")
-        fun canNotify(context: Context): Boolean =
-            Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
-                ContextCompat.checkSelfPermission(context, android.Manifest.permission.POST_NOTIFICATIONS) ==
-                PackageManager.PERMISSION_GRANTED
     }
 }
