@@ -267,11 +267,14 @@
     <string name="audio_next">Next</string>
 
     <!-- Storage permission screen -->
-    <string name="permission_storage_title">Storage access required</string>
-    <string name="permission_storage_description">ZibZip needs \u201CAll files access\u201D to browse your storage, inspect folders, and manage archive files.</string>
-    <string name="permission_grant">Grant permission</string>
-    <string name="permission_open_file">Open a file</string>
-    <string name="permission_pick_photo">Pick a photo</string>
+    <string name="permission_storage_title">Allow file access</string>
+    <string name="permission_storage_description">ZibZip needs All files access to browse folders, manage files, and create or extract archives.</string>
+    <string name="permission_point_browse">Browse internal storage, SD cards, and USB drives</string>
+    <string name="permission_point_offline">Everything runs offline on your device</string>
+    <string name="permission_grant">Allow access</string>
+    <string name="permission_fallback_label">Or view a single item without granting full access</string>
+    <string name="permission_open_file">Open file</string>
+    <string name="permission_pick_photo">Open photo</string>
 
     <!-- System intents & crash log feedback -->
     <string name="intent_apk_missing">APK file no longer exists</string>

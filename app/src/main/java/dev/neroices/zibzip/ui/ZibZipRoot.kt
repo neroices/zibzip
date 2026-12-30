@@ -434,7 +434,6 @@ fun ZibZipRoot(
                                 !filesUi.hasAccess && (importing || incomingFile != null) ->
                                     LoadingState(Modifier.fillMaxSize())
                                 !filesUi.hasAccess -> PermissionScreen(
-                                    onPermissionResult = filesVm::onResume,
                                     onOpenFile = launchOpenFile,
                                     onPickPhoto = launchPhotoPicker,
                                     showImportActions = pickRequest == null,
