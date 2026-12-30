@@ -6,6 +6,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
@@ -29,11 +30,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.unit.dp
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 import dev.neroices.zibzip.R
 import dev.neroices.zibzip.domain.ProtectedStoragePaths
 import dev.neroices.zibzip.domain.formatSize
+import dev.neroices.zibzip.ui.components.TopBarBlurSurface
 import dev.neroices.zibzip.ui.openFile
 import dev.neroices.zibzip.ui.shareFiles
 import dev.neroices.zibzip.ui.userMessage
@@ -274,15 +282,16 @@ fun TextEditorScreen(
         }
     }
 
-    Surface(
-        modifier = Modifier.fillMaxSize(),
-        color = colors.editorBackground,
-    ) {
+    val useBlurredPreviewBar = !isLoading && loadError == null && isMarkdown && showMarkdownPreview
+    val previewHaze = rememberHazeState()
+    var previewTopBarHeightPx by remember { mutableIntStateOf(0) }
+    val previewTopBarHeightDp = with(LocalDensity.current) { previewTopBarHeightPx.toDp() }
+
+    val editorTopChrome: @Composable (Color) -> Unit = { barBackground ->
         Column(
             modifier = Modifier
-                .fillMaxSize()
-                .statusBarsPadding()
-                .imePadding(),
+                .fillMaxWidth()
+                .statusBarsPadding(),
         ) {
             TextEditorTopBar(
                 fileName = fileName,
@@ -301,7 +310,7 @@ fun TextEditorScreen(
                 canUndo = canUndo,
                 canRedo = canRedo,
                 fontSizeSp = fontSizeSp,
-                editorBackgroundColor = colors.editorBackground,
+                editorBackgroundColor = barBackground,
                 onBack = {
                     if (isDirty) showUnsavedDialog = true else onClose()
                 },
@@ -379,69 +388,107 @@ fun TextEditorScreen(
                     searchQuery = ""
                 },
             )
+        }
+    }
 
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth(),
-            ) {
-                if (isLoading) {
-                    Box(
-                        modifier = Modifier.fillMaxSize(),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        CircularProgressIndicator(color = colorScheme.primary)
-                    }
-                } else if (loadError != null) {
-                    TextEditorErrorView(
-                        errorMessage = loadError ?: "",
-                        onOpenExternal = { launchExternalAction(share = false) },
-                    )
-                } else if (isMarkdown && showMarkdownPreview) {
+    Surface(
+        modifier = Modifier.fillMaxSize(),
+        color = colors.editorBackground,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .imePadding(),
+        ) {
+            if (useBlurredPreviewBar) {
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
+                ) {
                     MarkdownViewer(
                         content = editorInstance?.text?.toString() ?: fileContent,
                         colors = colors,
                         searchQuery = searchQuery,
                         searchCaseSensitive = searchCaseSensitive,
                         listState = markdownListState,
-                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(
+                            start = 16.dp,
+                            end = 16.dp,
+                            top = previewTopBarHeightDp + 12.dp,
+                            bottom = 12.dp,
+                        ),
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .hazeSource(previewHaze),
                     )
-                } else {
-                    SoraEditorView(
-                        text = fileContent,
-                        onTextChanged = { newText ->
-                            isDirty = newText != originalContent
-                            canUndo = editorInstance?.canUndo() ?: false
-                            canRedo = editorInstance?.canRedo() ?: false
-                        },
-                        isReadOnly = isReadOnly || isReadOnlyLock,
-                        showLineNumbers = showLineNumbers,
-                        wordWrap = wordWrap,
-                        fontSizeSp = fontSizeSp,
-                        language = language,
-                        colors = colors,
-                        isDark = isDark,
-                        searchQuery = searchQuery,
-                        searchCaseSensitive = searchCaseSensitive,
-                        onEditorReady = { editor ->
-                            editorInstance = editor
-                            canUndo = editor.canUndo()
-                            canRedo = editor.canRedo()
-                        },
-                        onCursorChange = { line, col, selected, linesCount ->
-                            cursorLine = line
-                            cursorCol = col
-                            selectedChars = selected
-                            totalLines = linesCount
-                            canUndo = editorInstance?.canUndo() ?: false
-                            canRedo = editorInstance?.canRedo() ?: false
-                        },
-                        onSearchMatchesCountChange = { count, activeIndex ->
-                            searchMatchesCount = count
-                            activeMatchIndex = activeIndex
-                        },
-                        modifier = Modifier.fillMaxSize(),
-                    )
+                    TopBarBlurSurface(
+                        hazeState = previewHaze,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .align(Alignment.TopCenter)
+                            .onSizeChanged { previewTopBarHeightPx = it.height },
+                    ) {
+                        editorTopChrome(Color.Transparent)
+                    }
+                }
+            } else {
+                editorTopChrome(colors.editorBackground)
+
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
+                ) {
+                    if (isLoading) {
+                        Box(
+                            modifier = Modifier.fillMaxSize(),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            CircularProgressIndicator(color = colorScheme.primary)
+                        }
+                    } else if (loadError != null) {
+                        TextEditorErrorView(
+                            errorMessage = loadError ?: "",
+                            onOpenExternal = { launchExternalAction(share = false) },
+                        )
+                    } else {
+                        SoraEditorView(
+                            text = fileContent,
+                            onTextChanged = { newText ->
+                                isDirty = newText != originalContent
+                                canUndo = editorInstance?.canUndo() ?: false
+                                canRedo = editorInstance?.canRedo() ?: false
+                            },
+                            isReadOnly = isReadOnly || isReadOnlyLock,
+                            showLineNumbers = showLineNumbers,
+                            wordWrap = wordWrap,
+                            fontSizeSp = fontSizeSp,
+                            language = language,
+                            colors = colors,
+                            isDark = isDark,
+                            searchQuery = searchQuery,
+                            searchCaseSensitive = searchCaseSensitive,
+                            onEditorReady = { editor ->
+                                editorInstance = editor
+                                canUndo = editor.canUndo()
+                                canRedo = editor.canRedo()
+                            },
+                            onCursorChange = { line, col, selected, linesCount ->
+                                cursorLine = line
+                                cursorCol = col
+                                selectedChars = selected
+                                totalLines = linesCount
+                                canUndo = editorInstance?.canUndo() ?: false
+                                canRedo = editorInstance?.canRedo() ?: false
+                            },
+                            onSearchMatchesCountChange = { count, activeIndex ->
+                                searchMatchesCount = count
+                                activeMatchIndex = activeIndex
+                            },
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
                 }
             }
 
