@@ -90,6 +90,33 @@ class StorageShortcutsTest {
     }
 
     @Test
+    fun `storage volume roots are not pinnable and are excluded from quick shortcuts`() {
+        val volumes = listOf(
+            StorageVolumeInfo("Internal storage", "/storage/emulated/0", isRemovable = false, totalBytes = 100L, freeBytes = 50L),
+            StorageVolumeInfo("SD card", "/storage/1234-5678", isRemovable = true, totalBytes = 200L, freeBytes = 100L),
+        )
+        assertFalse(isPinnableShortcutPath(null, volumes, "/storage/emulated/0"))
+        assertFalse(isPinnableShortcutPath("/", volumes, "/storage/emulated/0"))
+        assertFalse(isPinnableShortcutPath("/storage/emulated/0", volumes, "/storage/emulated/0"))
+        assertFalse(isPinnableShortcutPath("/storage/emulated/0/", volumes, "/storage/emulated/0"))
+        assertFalse(isPinnableShortcutPath("/storage/1234-5678", volumes, "/storage/emulated/0"))
+        assertTrue(isPinnableShortcutPath("/storage/emulated/0/Projects", volumes, "/storage/emulated/0"))
+        assertTrue(isPinnableShortcutPath("/storage/1234-5678/Backups", volumes, "/storage/emulated/0"))
+
+        val shortcuts = buildQuickShortcuts(
+            primaryRootPath = "/storage/emulated/0",
+            pinnedPaths = listOf(
+                "/storage/emulated/0",
+                "/storage/1234-5678",
+                "/storage/emulated/0/Projects",
+            ),
+            volumeRootPaths = volumes.map { it.path },
+            existingOnly = false,
+        )
+        assertEquals(listOf("Projects", "Download", "Camera", "Documents"), shortcuts.map { it.title })
+    }
+
+    @Test
     fun `formatFolderStatusSummary distinguishes folders and direct files`() {
         val dir = FileItem("/storage/emulated/0/Docs", "Docs", isDirectory = true, size = 0L, lastModified = 0L, isHidden = false)
         val fileA = FileItem("/storage/emulated/0/a.zip", "a.zip", isDirectory = false, size = 1024L, lastModified = 0L, isHidden = false)

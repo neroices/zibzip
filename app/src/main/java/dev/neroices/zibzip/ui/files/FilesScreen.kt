@@ -647,8 +647,12 @@ private fun StorageMenuChip(
     val activeVolumePath = remember(currentPath, volumes) {
         resolveActiveVolumePath(currentPath, volumes)
     }
-    val shortcuts = remember(primary, pinnedShortcuts) {
-        buildQuickShortcuts(primaryRootPath = primary, pinnedPaths = pinnedShortcuts)
+    val shortcuts = remember(primary, pinnedShortcuts, volumes) {
+        buildQuickShortcuts(
+            primaryRootPath = primary,
+            pinnedPaths = pinnedShortcuts,
+            volumeRootPaths = volumes.map { it.path },
+        )
     }
     val (pinnedMenuShortcuts, defaultMenuShortcuts) = remember(shortcuts) {
         shortcuts.partition { it.pinned }

@@ -107,18 +107,40 @@ internal fun resolveActiveVolumePath(
         ?.path
 }
 
+internal fun isPinnableShortcutPath(
+    path: String?,
+    volumes: List<StorageVolumeInfo>,
+    primaryRootPath: String? = null,
+): Boolean {
+    if (path.isNullOrBlank()) return false
+    val normalized = normalizeShortcutPath(path)
+    if (normalized.isEmpty() || normalized == "/") return false
+    if (primaryRootPath != null && normalized == normalizeShortcutPath(primaryRootPath)) return false
+    return volumes.none { normalizeShortcutPath(it.path) == normalized }
+}
+
 internal fun buildQuickShortcuts(
     primaryRootPath: String,
     pinnedPaths: List<String>,
+    volumeRootPaths: Collection<String> = emptyList(),
     existingOnly: Boolean = true,
     isDir: (String) -> Boolean = { File(it).isDirectory },
 ): List<QuickAccessShortcut> {
     val result = ArrayList<QuickAccessShortcut>(pinnedPaths.size + DefaultShortcutSpecs.size)
+    val excludedRoots = HashSet<String>(volumeRootPaths.size + 2).apply {
+        add("/")
+        val normalizedPrimary = normalizeShortcutPath(primaryRootPath)
+        if (normalizedPrimary.isNotEmpty()) add(normalizedPrimary)
+        for (raw in volumeRootPaths) {
+            val normalized = normalizeShortcutPath(raw)
+            if (normalized.isNotEmpty()) add(normalized)
+        }
+    }
     val seen = HashSet<String>()
 
     for (rawPath in pinnedPaths) {
         val path = normalizeShortcutPath(rawPath)
-        if (path.isEmpty() || !seen.add(path)) continue
+        if (path.isEmpty() || path in excludedRoots || !seen.add(path)) continue
         if (existingOnly && !isDir(path)) continue
         val title = File(path).name.ifEmpty { path }
         result.add(QuickAccessShortcut(title = title, path = path, icon = Icons.Rounded.Folder, pinned = true))
@@ -161,8 +183,12 @@ fun StorageNavigationContent(
     val activeVolumePath = remember(currentPath, volumes) {
         resolveActiveVolumePath(currentPath, volumes)
     }
-    val shortcuts = remember(primary, pinnedShortcuts) {
-        buildQuickShortcuts(primaryRootPath = primary, pinnedPaths = pinnedShortcuts)
+    val shortcuts = remember(primary, pinnedShortcuts, volumes) {
+        buildQuickShortcuts(
+            primaryRootPath = primary,
+            pinnedPaths = pinnedShortcuts,
+            volumeRootPaths = volumes.map { it.path },
+        )
     }
 
     Column(

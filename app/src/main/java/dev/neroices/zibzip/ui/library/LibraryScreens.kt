@@ -284,8 +284,12 @@ private fun LibraryHub(
     val app = context.zibZipApp
     val cs = MaterialTheme.colorScheme
     val primary = remember { app.storage.primaryRoot.path }
-    val shortcuts = remember(primary, settings.pinnedShortcuts) {
-        buildQuickShortcuts(primaryRootPath = primary, pinnedPaths = settings.pinnedShortcuts)
+    val shortcuts = remember(primary, settings.pinnedShortcuts, volumes) {
+        buildQuickShortcuts(
+            primaryRootPath = primary,
+            pinnedPaths = settings.pinnedShortcuts,
+            volumeRootPaths = volumes.map { it.path },
+        )
     }
     LaunchedEffect(Unit) {
         onRefreshStorage()

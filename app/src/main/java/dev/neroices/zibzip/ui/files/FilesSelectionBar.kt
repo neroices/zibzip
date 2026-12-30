@@ -32,7 +32,8 @@ internal fun FilesWorkspaceActionBar(
     val ui by vm.ui.collectAsStateWithLifecycle()
     val appSettings by app.settings.settings.collectAsStateWithLifecycle()
     val currentPath = ui.path
-    val isPinned = currentPath != null && appSettings.isShortcutPinned(currentPath)
+    val canPinCurrent = isPinnableShortcutPath(currentPath, ui.volumes, app.storage.primaryRoot.path)
+    val isPinned = canPinCurrent && currentPath != null && appSettings.isShortcutPinned(currentPath)
 
     FilesActionBar(
         onNewFolder = { vm.showDialog(FileDialog.NewFolder) },
@@ -44,7 +45,7 @@ internal fun FilesWorkspaceActionBar(
         onOpenFile = onOpenFile,
         onPickPhoto = onPickPhoto,
         onSelectAll = vm::selectAll,
-        onTogglePin = currentPath?.let { path ->
+        onTogglePin = currentPath?.takeIf { canPinCurrent }?.let { path ->
             {
                 val label = File(path).name.ifEmpty { resources.getString(R.string.nav_storage) }
                 app.settings.update { it.withToggledPinnedShortcut(path) }
@@ -122,7 +123,9 @@ internal fun ItemsSelectionBar(
     val app = context.zibZipApp
     val appSettings by app.settings.settings.collectAsStateWithLifecycle()
     val single = selected.singleOrNull()
-    val singleDir = single?.takeIf { it.isDirectory }
+    val singleDir = single?.takeIf {
+        it.isDirectory && isPinnableShortcutPath(it.path, emptyList(), app.storage.primaryRoot.path)
+    }
     val singlePinned = singleDir != null && appSettings.isShortcutPinned(singleDir.path)
 
     SelectionBar(
