@@ -12,7 +12,6 @@ import dev.neroices.zibzip.R
 import dev.neroices.zibzip.data.isShortcutPinned
 import dev.neroices.zibzip.data.withToggledPinnedShortcut
 import dev.neroices.zibzip.domain.FileItem
-import dev.neroices.zibzip.domain.FileKind
 import dev.neroices.zibzip.ui.components.FilesActionBar
 import dev.neroices.zibzip.ui.components.SelectionBar
 import dev.neroices.zibzip.ui.openFileWith
@@ -128,8 +127,7 @@ internal fun ItemsSelectionBar(
 
     SelectionBar(
         single = single != null,
-        singleIsArchive = single != null && single.kind == FileKind.Archive,
-        singleIsDirectory = singleDir != null,
+        singleKind = single?.kind,
         singlePinned = singlePinned,
         onCopy = onCopy,
         onCut = onCut,

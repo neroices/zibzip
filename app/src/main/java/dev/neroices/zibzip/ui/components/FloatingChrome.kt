@@ -19,6 +19,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -91,6 +93,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
@@ -106,6 +109,7 @@ import dev.chrisbanes.haze.blur.hazeBlur
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import dev.neroices.zibzip.R
+import dev.neroices.zibzip.domain.FileKind
 import dev.neroices.zibzip.domain.OpState
 import dev.neroices.zibzip.domain.SortField
 import dev.neroices.zibzip.domain.SortOption
@@ -551,8 +555,26 @@ fun ToolbarIconButton(
 ) {
     val blur = LocalBlur.current
     val cs = MaterialTheme.colorScheme
-    val activeBg = cs.primaryContainer.copy(alpha = if (blur.enabled) 0.56f else 0.65f)
-    val resolvedTint = if (active) cs.onPrimaryContainer else tint
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val pressScale by animateFloatAsState(
+        targetValue = if (pressed) 0.90f else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMedium,
+        ),
+        label = "toolbarBtnPress",
+    )
+    val bgColor by animateColorAsState(
+        targetValue = if (active) cs.primaryContainer.copy(alpha = if (blur.enabled) 0.56f else 0.65f) else Color.Transparent,
+        animationSpec = tween(160),
+        label = "toolbarBtnBg",
+    )
+    val resolvedTint by animateColorAsState(
+        targetValue = if (active) cs.onPrimaryContainer else tint,
+        animationSpec = tween(160),
+        label = "toolbarBtnTint",
+    )
 
     TooltipBox(
         positionProvider = TooltipDefaults.rememberTooltipPositionProvider(
@@ -579,11 +601,19 @@ fun ToolbarIconButton(
         Box(
             modifier = Modifier
                 .size(48.dp)
+                .graphicsLayer {
+                    scaleX = pressScale
+                    scaleY = pressScale
+                }
                 .clip(CircleShape)
-                .then(if (active) Modifier.background(activeBg) else Modifier),
+                .background(bgColor),
             contentAlignment = Alignment.Center,
         ) {
-            IconButton(onClick = onClick, modifier = Modifier.size(48.dp)) {
+            IconButton(
+                onClick = onClick,
+                interactionSource = interactionSource,
+                modifier = Modifier.size(48.dp),
+            ) {
                 Icon(
                     imageVector = icon,
                     contentDescription = description,
@@ -745,12 +775,38 @@ internal fun folderActionMenuEntries(
     if (onDetails != null) add(SelectionMenuEntry(UiText.res(R.string.action_details), Icons.Rounded.Info, onDetails))
 }
 
+internal enum class SelectionPrimaryAction {
+    Compress,
+    Extract,
+    Share,
+}
+
+internal fun resolveSelectionPrimaryAction(
+    single: Boolean,
+    singleKind: FileKind?,
+): SelectionPrimaryAction {
+    if (!single || singleKind == null) return SelectionPrimaryAction.Compress
+    return when (singleKind) {
+        FileKind.Archive -> SelectionPrimaryAction.Extract
+        FileKind.Image,
+        FileKind.Video,
+        FileKind.Audio,
+        FileKind.Apk,
+        -> SelectionPrimaryAction.Share
+        FileKind.Folder,
+        FileKind.Document,
+        FileKind.Code,
+        FileKind.Other,
+        -> SelectionPrimaryAction.Compress
+    }
+}
+
 internal fun selectionMenuEntries(
     single: Boolean,
-    singleIsArchive: Boolean,
-    singleIsDirectory: Boolean = false,
+    singleKind: FileKind? = null,
     singlePinned: Boolean = false,
     onExtract: () -> Unit = {},
+    onCompress: () -> Unit = {},
     onOpenLocation: (() -> Unit)? = null,
     onRename: () -> Unit = {},
     onTogglePin: (() -> Unit)? = null,
@@ -758,7 +814,15 @@ internal fun selectionMenuEntries(
     onOpenWith: (() -> Unit)? = null,
     onDetails: () -> Unit = {},
 ): List<SelectionMenuEntry> = buildList {
-    if (singleIsArchive) add(SelectionMenuEntry(UiText.res(R.string.action_extract), Icons.Rounded.Unarchive, onExtract))
+    val primaryAction = resolveSelectionPrimaryAction(single = single, singleKind = singleKind)
+    val singleIsArchive = single && singleKind == FileKind.Archive
+    val singleIsDirectory = single && singleKind == FileKind.Folder
+    if (singleIsArchive && primaryAction != SelectionPrimaryAction.Extract) {
+        add(SelectionMenuEntry(UiText.res(R.string.action_extract), Icons.Rounded.Unarchive, onExtract))
+    }
+    if (primaryAction != SelectionPrimaryAction.Compress) {
+        add(SelectionMenuEntry(UiText.res(R.string.action_compress), Icons.Rounded.Archive, onCompress))
+    }
     if (single && onOpenLocation != null) {
         add(SelectionMenuEntry(UiText.res(R.string.action_open_location), Icons.Rounded.FolderOpen, onOpenLocation))
     }
@@ -772,7 +836,9 @@ internal fun selectionMenuEntries(
             ),
         )
     }
-    add(SelectionMenuEntry(UiText.res(R.string.action_share), Icons.Rounded.Share, onShare))
+    if (primaryAction != SelectionPrimaryAction.Share) {
+        add(SelectionMenuEntry(UiText.res(R.string.action_share), Icons.Rounded.Share, onShare))
+    }
     if (single && onOpenWith != null) {
         add(SelectionMenuEntry(UiText.res(R.string.action_open_with), Icons.AutoMirrored.Rounded.OpenInNew, onOpenWith))
     }
@@ -816,7 +882,7 @@ private fun BarMoreMenu(
 @Composable
 fun SelectionBar(
     single: Boolean,
-    singleIsArchive: Boolean,
+    singleKind: FileKind?,
     onCopy: () -> Unit,
     onCut: () -> Unit,
     onDelete: () -> Unit,
@@ -826,19 +892,19 @@ fun SelectionBar(
     onDetails: () -> Unit,
     onExtract: () -> Unit,
     modifier: Modifier = Modifier,
-    singleIsDirectory: Boolean = false,
     singlePinned: Boolean = false,
     onOpenLocation: (() -> Unit)? = null,
     onTogglePin: (() -> Unit)? = null,
     onOpenWith: (() -> Unit)? = null,
 ) {
     val cs = MaterialTheme.colorScheme
+    val primaryAction = resolveSelectionPrimaryAction(single = single, singleKind = singleKind)
     val menuEntries = selectionMenuEntries(
         single = single,
-        singleIsArchive = singleIsArchive,
-        singleIsDirectory = singleIsDirectory,
+        singleKind = singleKind,
         singlePinned = singlePinned,
         onExtract = onExtract,
+        onCompress = onCompress,
         onOpenLocation = onOpenLocation,
         onRename = onRename,
         onTogglePin = onTogglePin,
@@ -861,7 +927,45 @@ fun SelectionBar(
                 BarAction(Icons.Rounded.ContentCut, stringResource(R.string.action_move), tint = cs.primary, onClick = onCut)
             }
             Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                BarAction(Icons.Rounded.Archive, stringResource(R.string.action_compress), tint = cs.primary, onClick = onCompress)
+                AnimatedContent(
+                    targetState = primaryAction,
+                    transitionSpec = {
+                        val enter = fadeIn(tween(160)) + scaleIn(
+                            initialScale = 0.72f,
+                            animationSpec = spring(
+                                dampingRatio = Spring.DampingRatioMediumBouncy,
+                                stiffness = Spring.StiffnessMedium,
+                            ),
+                        )
+                        val exit = fadeOut(tween(110)) + scaleOut(
+                            targetScale = 0.72f,
+                            animationSpec = tween(110),
+                        )
+                        enter togetherWith exit
+                    },
+                    label = "selectionCenterAction",
+                ) { action ->
+                    when (action) {
+                        SelectionPrimaryAction.Extract -> BarAction(
+                            icon = Icons.Rounded.Unarchive,
+                            description = stringResource(R.string.action_extract),
+                            tint = cs.primary,
+                            onClick = onExtract,
+                        )
+                        SelectionPrimaryAction.Share -> BarAction(
+                            icon = Icons.Rounded.Share,
+                            description = stringResource(R.string.action_share),
+                            tint = cs.primary,
+                            onClick = onShare,
+                        )
+                        SelectionPrimaryAction.Compress -> BarAction(
+                            icon = Icons.Rounded.Archive,
+                            description = stringResource(R.string.action_compress),
+                            tint = cs.primary,
+                            onClick = onCompress,
+                        )
+                    }
+                }
             }
             Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                 BarAction(Icons.Rounded.Delete, stringResource(R.string.action_delete), tint = cs.error, onClick = onDelete)

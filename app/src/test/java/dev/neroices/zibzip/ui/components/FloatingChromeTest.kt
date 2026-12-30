@@ -1,6 +1,7 @@
 package dev.neroices.zibzip.ui.components
 
 import dev.neroices.zibzip.R
+import dev.neroices.zibzip.domain.FileKind
 import dev.neroices.zibzip.ui.UiText
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -92,15 +93,47 @@ class FloatingChromeTest {
     }
 
     @Test
-    fun `selectionMenuEntries orders actions consistently for archive, single file, and multi-select`() {
+    fun `resolveSelectionPrimaryAction picks contextual center action by file kind`() {
+        assertEquals(
+            SelectionPrimaryAction.Extract,
+            resolveSelectionPrimaryAction(single = true, singleKind = FileKind.Archive),
+        )
+        listOf(FileKind.Image, FileKind.Video, FileKind.Audio, FileKind.Apk).forEach { kind ->
+            assertEquals(
+                SelectionPrimaryAction.Share,
+                resolveSelectionPrimaryAction(single = true, singleKind = kind),
+            )
+        }
+        listOf(FileKind.Folder, FileKind.Document, FileKind.Code, FileKind.Other).forEach { kind ->
+            assertEquals(
+                SelectionPrimaryAction.Compress,
+                resolveSelectionPrimaryAction(single = true, singleKind = kind),
+            )
+        }
+        assertEquals(
+            SelectionPrimaryAction.Compress,
+            resolveSelectionPrimaryAction(single = false, singleKind = FileKind.Archive),
+        )
+    }
+
+    @Test
+    fun `selectionMenuEntries orders actions consistently for archive, media, code, and multi-select`() {
         assertEquals(
             listOf(
-                UiText.res(R.string.action_extract),
+                UiText.res(R.string.action_compress),
                 UiText.res(R.string.action_rename),
                 UiText.res(R.string.action_share),
                 UiText.res(R.string.action_details),
             ),
-            selectionMenuEntries(single = true, singleIsArchive = true).map { it.label },
+            selectionMenuEntries(single = true, singleKind = FileKind.Archive).map { it.label },
+        )
+        assertEquals(
+            listOf(
+                UiText.res(R.string.action_compress),
+                UiText.res(R.string.action_rename),
+                UiText.res(R.string.action_details),
+            ),
+            selectionMenuEntries(single = true, singleKind = FileKind.Image).map { it.label },
         )
         assertEquals(
             listOf(
@@ -108,14 +141,14 @@ class FloatingChromeTest {
                 UiText.res(R.string.action_share),
                 UiText.res(R.string.action_details),
             ),
-            selectionMenuEntries(single = true, singleIsArchive = false).map { it.label },
+            selectionMenuEntries(single = true, singleKind = FileKind.Code).map { it.label },
         )
         assertEquals(
             listOf(
                 UiText.res(R.string.action_share),
                 UiText.res(R.string.action_details),
             ),
-            selectionMenuEntries(single = false, singleIsArchive = false).map { it.label },
+            selectionMenuEntries(single = false, singleKind = null).map { it.label },
         )
     }
 
@@ -130,8 +163,7 @@ class FloatingChromeTest {
             ),
             selectionMenuEntries(
                 single = true,
-                singleIsArchive = false,
-                singleIsDirectory = true,
+                singleKind = FileKind.Folder,
                 singlePinned = false,
                 onTogglePin = {},
             ).map { it.label },
@@ -145,8 +177,7 @@ class FloatingChromeTest {
             ),
             selectionMenuEntries(
                 single = true,
-                singleIsArchive = false,
-                singleIsDirectory = true,
+                singleKind = FileKind.Folder,
                 singlePinned = true,
                 onTogglePin = {},
             ).map { it.label },
@@ -164,13 +195,13 @@ class FloatingChromeTest {
             ),
             selectionMenuEntries(
                 single = true,
-                singleIsArchive = false,
+                singleKind = FileKind.Document,
                 onOpenLocation = {},
             ).map { it.label },
         )
         assertEquals(
             listOf(
-                UiText.res(R.string.action_extract),
+                UiText.res(R.string.action_compress),
                 UiText.res(R.string.action_open_location),
                 UiText.res(R.string.action_rename),
                 UiText.res(R.string.action_share),
@@ -178,7 +209,7 @@ class FloatingChromeTest {
             ),
             selectionMenuEntries(
                 single = true,
-                singleIsArchive = true,
+                singleKind = FileKind.Archive,
                 onOpenLocation = {},
             ).map { it.label },
         )
@@ -189,7 +220,7 @@ class FloatingChromeTest {
             ),
             selectionMenuEntries(
                 single = false,
-                singleIsArchive = false,
+                singleKind = null,
                 onOpenLocation = {},
             ).map { it.label },
         )
